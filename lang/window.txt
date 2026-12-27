@@ -245,3 +245,5 @@ Nyx будет спрашивать про каждую отправку ⇒ Nyx
 Телефону снова можно ⇒ Allowed for the phone again
 Телефону больше нельзя ⇒ Blocked for the phone
 Папка сохранена ⇒ Folder saved
+Музыка и громкость ⇒ Music and volume
+Видеть, что играет, переключать и менять громкость ⇒ See what is playing, switch tracks and change the volume

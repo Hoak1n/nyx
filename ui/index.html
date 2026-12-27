@@ -410,6 +410,10 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
       <div><div class="rt">Игры и программы</div><div class="rs">Запускать и закрывать</div></div>
       <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Игры и программы" id="sw-a-apps"></button>
     </div>
+    <div class="row">
+      <div><div class="rt">Музыка и громкость</div><div class="rs">Видеть, что играет, переключать и менять громкость</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Музыка и громкость" id="sw-a-media"></button>
+    </div>
     <div class="sec">Файлы с телефона</div>
     <div class="row">
       <div class="grow"><div class="rt">Папка</div><div class="rs path" id="inbox-p"></div></div>
@@ -1176,7 +1180,7 @@ function showCode(text) {
     { duration: 260, delay: 90 + i * 28, easing: 'cubic-bezier(.2,.9,.3,1.25)', fill: 'backwards' }));
 }
 
-const ALLOW = ['screen', 'files', 'clip', 'power', 'apps'];
+const ALLOW = ['screen', 'files', 'clip', 'power', 'apps', 'media'];
 let known = null, glassOk = true;
 // окно отвечает, получилось ли стекло (до Windows 11 22H2 его нет)
 window.nyxGlass = (ok) => { glassOk = ok; if (!ok) { root.classList.remove('glass'); setSwitch($('sw-glass'), false); call('/api/local/settings', { glass: false }).catch(() => {}); toast(T('Стекло есть только в Windows 11'), true); } };

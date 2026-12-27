@@ -170,3 +170,7 @@ Nyx не запустился: {0} ⇒ Nyx did not start: {0}
 Это системная папка — выбери другую ⇒ This is a system folder. Choose another one
 Куда складывать файлы с телефона ⇒ Where to put files from the phone
 Нужна папка на этом ПК, а не в сети ⇒ Choose a folder on this PC, not on the network
+Плеер на ПК не отвечает ⇒ The player on the PC is not responding
+На ПК нет устройства для звука ⇒ The PC has no sound device
+На ПК сейчас ничего не играет ⇒ Nothing is playing on the PC right now
+Плеер на ПК не послушался ⇒ The player on the PC did not respond to the command

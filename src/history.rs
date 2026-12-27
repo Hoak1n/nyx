@@ -164,6 +164,14 @@ fn events(flags: impl Iterator<Item = bool>) -> u32 {
     n
 }
 
+/// Игра, которая идёт прямо сейчас: {id, name, mins}. По последнему замеру — процессы заново не перебираем.
+pub fn game_now() -> Value {
+    let last = lk(&H).games.back().filter(|g| now() - g.1 <= 2 * STEP_S + 5).cloned();
+    let Some((since, _, dir)) = last else { return Value::Null };
+    let (id, name) = crate::steam::by_folder(&dir).unwrap_or((Value::Null, json!(dir)));
+    json!({"id": id, "name": name, "mins": (now() - since).max(0) / 60})
+}
+
 pub fn get(range_s: i64) -> Value {
     let range_s = if RANGES.contains(&range_s) { range_s } else { 600 };
     let since = now() - range_s;

@@ -87,11 +87,15 @@ pub fn games() -> Vec<Value> {
                 continue;
             }
             let last = num("LastPlayed") as i64;
-            let mut game = json!({"id": id_n, "name": name, "last": last});
+            let mut game = json!({"id": id_n, "name": name, "last": last, "dir": acf.get("installdir").cloned().unwrap_or_default()});
             // качается = UpdateRunning(256) или UpdateStarted(1024), не на паузе (512)
             let (flags, todo, done) = (num("StateFlags"), num("BytesToDownload"), num("BytesDownloaded"));
             if flags & (256 | 1024) != 0 && flags & 512 == 0 && todo > 0 && done < todo {
                 game["update"] = json!(((done as f64 * 100.0 / todo as f64).round() as u64).min(100));
+            }
+            // 4 — установлена полностью; Steam сам пишет, когда закончил и сколько качал
+            if flags == 4 && todo > 0 {
+                game["got"] = json!([num("LastUpdated"), todo]);
             }
             out.push((last, name.to_lowercase(), game));
         }
@@ -138,6 +142,20 @@ pub fn running_games() -> Vec<String> {
     }
     found.sort(); // порядок процессов случайный — без сортировки имя игры на графике прыгало бы
     found
+}
+
+/// Что Steam докачал позже since (unix, с). Мелкие обновления не считаем: они идут почти каждый день.
+pub fn done_since(since: i64) -> Vec<Value> {
+    const MIN: u64 = 20 << 20;
+    games().iter().filter_map(|g| {
+        let at = g["got"][0].as_i64()?;
+        (at > since && g["got"][1].as_u64()? >= MIN).then(|| json!({"id": g["id"], "name": g["name"], "at": at}))
+    }).collect()
+}
+
+/// Игра по имени её папки: (номер, название как в Steam).
+pub fn by_folder(dir: &str) -> Option<(Value, Value)> {
+    games().iter().find(|g| g["dir"].as_str().is_some_and(|d| d.eq_ignore_ascii_case(dir))).map(|g| (g["id"].clone(), g["name"].clone()))
 }
 
 pub fn game_name() -> Option<String> {

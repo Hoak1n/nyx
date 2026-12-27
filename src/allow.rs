@@ -1,7 +1,7 @@
 //! Что телефонам разрешено на этом ПК (настройки окна). Проверяется здесь, на ПК, для каждой команды.
 use crate::config::Config;
 
-pub const KEYS: [&str; 5] = ["allow_screen", "allow_files", "allow_clip", "allow_power", "allow_apps"];
+pub const KEYS: [&str; 6] = ["allow_screen", "allow_files", "allow_clip", "allow_power", "allow_apps", "allow_media"];
 pub const DENIED: &str = "Это выключено в настройках Nyx на ПК";
 
 fn need(path: &str) -> Option<&'static str> {
@@ -14,6 +14,7 @@ fn need(path: &str) -> Option<&'static str> {
             Some("files") => KEYS[1],
             Some("clip") => KEYS[2],
             Some("power") => KEYS[3],
+            Some("media") => KEYS[5],
             _ => return None,
         },
     })
@@ -35,7 +36,7 @@ mod tests {
     /// Новая команда в закрываемом разделе не должна остаться без проверки.
     #[test]
     fn every_command_is_covered() {
-        let open = ["status", "history", "power/cancel", "files/cancel", "apps/list", "games/list", "games/cover", "launcher/list",
+        let open = ["status", "history", "power/cancel", "files/cancel", "apps/list", "disks", "games/list", "games/done", "games/cover", "launcher/list",
                     "launcher/icon", "plugins/list", "plugins/status", "plugins/action", "plugins/thumb"];
         for p in crate::handlers().keys().copied().chain(["files/put", "screen/ws"]) {
             assert_eq!(need(p).is_none(), open.contains(&p), "{p}");

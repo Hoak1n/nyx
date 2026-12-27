@@ -15,6 +15,7 @@ mod journal;
 mod lang;
 mod launcher;
 mod local;
+mod media;
 mod net;
 mod plugins;
 mod power;
@@ -44,6 +45,7 @@ type R = Result<Reply, ApiErr>;
 fn status(c: &Ctx, _: &Value, _: &Value) -> R {
     let mut r = sensors::snapshot(true);
     r["shutdown_when"] = power::watch_status();
+    r["game"] = history::game_now(); // null — не играет; поля нет совсем — старый Nyx
     r["denied"] = json!(allow::denied(&c.cfg));
     if let Some(at) = power::fired_at() {
         r["shutdown_at"] = json!((at * 1000.0) as i64);
@@ -104,6 +106,24 @@ fn power_cancel(_: &Ctx, _: &Value, _: &Value) -> R {
     Ok(json!({"ok": done, "message": if done { "Выключение отменено" } else { "Выключение не было запланировано" }}).into())
 }
 
+fn disks(_: &Ctx, _: &Value, _: &Value) -> R {
+    Ok(json!({"disks": files::disks()}).into())
+}
+
+// ---------------- музыка и громкость
+fn media_get(_: &Ctx, _: &Value, _: &Value) -> R {
+    media::get().map(Reply::Json).map_err(|e| ApiErr::new(503, e))
+}
+
+fn media_cmd(_: &Ctx, _: &Value, b: &Value) -> R {
+    media::cmd(str_arg(b, "do", 10, false)?, b["v"].as_f64()).map(Reply::Json).map_err(|e| ApiErr::new(409, e))
+}
+
+fn media_art(_: &Ctx, _: &Value, b: &Value) -> R {
+    // 404 телефон запомнит как «картинки нет», поэтому временный сбой — это 503
+    media::art(str_arg(b, "key", 20, false)?).map_err(|e| ApiErr::new(503, e))?.map(Reply::Bytes).ok_or_else(|| ApiErr::new(404, "Обложки нет"))
+}
+
 // ---------------- программы
 fn apps_list(_: &Ctx, _: &Value, _: &Value) -> R {
     Ok(apps::list().into())
@@ -128,6 +148,13 @@ fn app_id(b: &Value) -> Result<String, ApiErr> {
 
 fn games_list(_: &Ctx, _: &Value, _: &Value) -> R {
     Ok(json!({"games": steam::games()}).into())
+}
+
+/// Что Steam докачал с прошлого вопроса. Время — по часам ПК: у телефона они могут отличаться.
+fn games_done(_: &Ctx, _: &Value, b: &Value) -> R {
+    let now = (crypto::now_ms() / 1000.0) as i64;
+    let done = b["since"].as_i64().map(steam::done_since).unwrap_or_default();
+    Ok(json!({"now": now, "done": done, "busy": steam::downloading()}).into())
 }
 
 fn games_launch(_: &Ctx, _: &Value, b: &Value) -> R {
@@ -203,6 +230,10 @@ fn files_found(_: &Ctx, d: &Value, b: &Value) -> R {
 
 fn files_list(c: &Ctx, _: &Value, b: &Value) -> R {
     files::list_dir(str_arg(b, "root", 20, false)?, str_arg(b, "path", 1000, true)?, drives_on(c)).map(Reply::Json)
+}
+
+fn files_recent(_: &Ctx, _: &Value, _: &Value) -> R {
+    Ok(json!({"items": files::recent(12)}).into())
 }
 
 fn files_get(c: &Ctx, _: &Value, b: &Value) -> R {
@@ -301,6 +332,11 @@ fn handlers() -> HashMap<&'static str, Handler> {
     h.insert("apps/list", apps_list);
     h.insert("apps/kill", apps_kill);
     h.insert("games/list", games_list);
+    h.insert("disks", disks);
+    h.insert("media/get", media_get);
+    h.insert("media/cmd", media_cmd);
+    h.insert("media/art", media_art);
+    h.insert("games/done", games_done);
     h.insert("games/launch", games_launch);
     h.insert("games/cover", games_cover);
     h.insert("launcher/list", launcher_list);
@@ -310,6 +346,7 @@ fn handlers() -> HashMap<&'static str, Handler> {
     h.insert("files/list", files_list);
     h.insert("files/search", files_search);
     h.insert("files/found", files_found);
+    h.insert("files/recent", files_recent);
     h.insert("files/get", files_get);
     h.insert("files/thumb", files_thumb);
     h.insert("files/offer", files_offer);

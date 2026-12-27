@@ -210,6 +210,15 @@ fn all_roots(drives_on: bool) -> Vec<Root> {
     r
 }
 
+/// Место на дисках: [{name, free, total}] в байтах.
+pub fn disks() -> Vec<Value> {
+    drives().into_iter().filter_map(|d| {
+        let (mut free, mut total, mut all) = (0u64, 0u64, 0u64);
+        let ok = unsafe { GetDiskFreeSpaceExW(wide(&d.path.to_string_lossy()).as_ptr(), &mut free, &mut total, &mut all) };
+        (ok != 0 && total > 0).then(|| json!({"name": d.label, "free": free, "total": total}))
+    }).collect()
+}
+
 pub fn list_roots(drives_on: bool) -> Vec<Value> {
     all_roots(drives_on).into_iter().map(|r| {
         let mut v = json!({"id": r.id, "name": r.label});
@@ -412,6 +421,25 @@ fn read_at(path: &Path, offset: u64) -> io::Result<Vec<u8>> {
 
 pub fn list_dir(root: &str, rel: &str, drives_on: bool) -> Res<Value> {
     list_in(&find_root(root, drives_on)?, rel)
+}
+
+/// Свежие файлы из папок человека (сами папки и скриншоты, без вложенных): новые сверху.
+pub fn recent(limit: usize) -> Vec<Value> {
+    let places = [("desktop", ""), ("downloads", ""), ("downloads", "Nyx"), ("documents", ""), ("pictures", ""), ("pictures", "Screenshots"),
+                  ("videos", ""), ("videos", "Captures"), ("music", "")];
+    let mut out: Vec<Value> = vec![];
+    for (root, rel) in places {
+        // через те же проверки, что и обычный список: скрытое и ссылки сюда не попадут
+        let Some(list) = find_root(root, false).and_then(|r| list_in(&r, rel)).ok() else { continue };
+        out.extend(list["items"].as_array().into_iter().flatten().filter(|i| i["dir"] == false).take(limit).map(|i| {
+            let name = i["name"].as_str().unwrap_or("");
+            let path = if rel.is_empty() { name.to_string() } else { format!("{rel}/{name}") };
+            json!({"root": root, "path": path, "name": name, "size": i["size"], "mtime": i["mtime"]})
+        }));
+    }
+    out.sort_by_key(|i| std::cmp::Reverse(i["mtime"].as_i64()));
+    out.truncate(limit);
+    out
 }
 
 pub fn read_chunk(root: &str, rel: &str, offset: u64, drives_on: bool) -> Res<Vec<u8>> {

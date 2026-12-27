@@ -309,3 +309,75 @@ Nyx закрыт ⇒ Nyx is locked
 Выключено на ПК ⇒ Turned off on the PC
 ПК принимает файлы без вопроса ⇒ The PC accepts files without asking
 Выбери файлы, проверь список и нажми «Отправить на ПК». ⇒ Choose files, check the list and press Send to PC.
+Steam всё докачал 🎮 ⇒ Steam finished downloading 🎮
+Steam докачал игру ⇒ Steam finished a download
+{0} ТБ ⇒ {0} TB
+{0} и ещё {1} ⇒ {0} and {1} more
+{0} мин ⇒ {0} min
+{0} ч {1} мин ⇒ {0} h {1} min
+Без звука ⇒ Mute
+Болеет за тебя ⇒ Cheering for you
+Быстрые кнопки ⇒ Quick buttons
+Вибрация при нажатии ⇒ Vibrate on tap
+Включить звук ⇒ Unmute
+Вот тут чеши ⇒ Right there, please
+Все файлы ⇒ All files
+Всё спокойно ⇒ All is calm
+Главный экран ⇒ Home screen
+Готово ⇒ Done
+График температуры ⇒ Temperature chart
+График температуры, открыть «Систему» ⇒ Temperature chart, open System
+Громкость ⇒ Volume
+Добавить игру или программу ⇒ Add a game or an app
+Добавить плитки ⇒ Add tiles
+Добавь игры и программы, которые запускаешь чаще всего ⇒ Add the games and apps you open most often
+Если Nyx закрыт, придёт позже: Android проверяет не чаще раза в 15 минут ⇒ Arrives later if Nyx is closed: Android checks at most every 15 minutes
+Ещё! ⇒ More!
+За последний час ⇒ For the last hour
+Запуск одним нажатием ⇒ Open with one tap
+Звук включён ⇒ Sound is on
+Звук выключен ⇒ Sound is off
+Игра Steam не запущена ⇒ No Steam game is running
+Играть ⇒ Play
+Ищет ПК… ⇒ Looking for the PC…
+Котик ⇒ Cat
+Любимое ⇒ Favorites
+Любимые игры и программы ⇒ Favorite games and apps
+Мур-р-р ⇒ Purr
+Мурчит во сне ⇒ Purring in its sleep
+Мяу ⇒ Meow
+На главной ⇒ On the home screen
+Нажми, чтобы погладить ⇒ Tap to pet
+Настроить главный экран ⇒ Edit home screen
+Не больше {0} ⇒ No more than {0}
+Ничего не играет ⇒ Nothing is playing
+Обложка, время в игре и температура ⇒ Cover, play time and temperature
+Ой, ПК горячий! ⇒ Ouch, the PC is hot!
+Оперативная память ⇒ RAM
+ПК усердно работает ⇒ The PC is working hard
+Память и диски ⇒ Memory and drives
+Плитки и кнопки ⇒ Tiles and buttons
+Погладить котика ⇒ Pet the cat
+Пока пусто. Добавь плитки из списка ниже ⇒ Empty for now. Add tiles from the list below
+Показывает, как дела у ПК ⇒ Shows how the PC is doing
+Порядок: {0} ⇒ Order: {0}
+Последние файлы ⇒ Recent files
+Последние файлы с ПК ⇒ Recent files from the PC
+Потяни за полоски справа, чтобы поменять порядок ⇒ Drag the lines on the right to change the order
+Предыдущий трек ⇒ Previous track
+Рабочий стол, Загрузки, Документы и другие папки ⇒ Desktop, Downloads, Documents and other folders
+Свежих файлов нет ⇒ No recent files
+Сейчас в игре ⇒ Now playing
+Сколько занято и свободно ⇒ How much is used and free
+Следующий трек ⇒ Next track
+Спит вместе с ПК ⇒ Sleeping along with the PC
+Стоят в том порядке, в котором их включить ⇒ They appear in the order you turn them on
+Температура за час ⇒ Temperature, last hour
+Температура и нагрузка ⇒ Temperature and load
+Что играет, пауза и громкость ⇒ What is playing, pause and volume
+Что стоит на главной и в каком порядке ⇒ What is on the home screen and in what order
+выше ⇒ up
+занято {0} из {1} ГБ ⇒ {0} of {1} GB used
+ниже ⇒ down
+свободно {0} из {1} ⇒ {0} of {1} free
+Обнови Nyx на ПК, чтобы это заработало ⇒ Update Nyx on the PC to use this
