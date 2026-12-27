@@ -48,9 +48,7 @@ fn status(c: &Ctx, _: &Value, _: &Value) -> R {
     r["shutdown_when"] = power::watch_status();
     r["game"] = history::game_now(); // null — не играет; поля нет совсем — старый Nyx
     r["denied"] = json!(allow::denied(&c.cfg));
-    if let Some(at) = power::fired_at() {
-        r["shutdown_at"] = json!((at * 1000.0) as i64);
-    }
+    r["shutdown_at"] = json!(power::off_at().map(|at| (at * 1000.0) as i64)); // null — не запланировано; поля нет совсем — старый Nyx
     Ok(r.into())
 }
 
@@ -80,7 +78,7 @@ fn power_shutdown(_: &Ctx, _: &Value, b: &Value) -> R {
         _ => return Err(bad()),
     };
     let delay = delay.clamp(0, 24 * 3600) as u64;
-    power::shutdown(delay).map_err(|_| ApiErr::new(500, "Windows не дала запланировать выключение"))?;
+    power::schedule(delay).map_err(|_| ApiErr::new(500, "Windows не дала запланировать выключение"))?;
     let msg = if delay == 0 {
         "Выключаю".to_string()
     } else {

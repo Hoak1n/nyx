@@ -33,11 +33,22 @@ pub fn sleep() -> Result<(), String> {
 }
 
 fn run_shutdown(args: &[&str]) -> bool {
+    if cfg!(test) {
+        return true; // тесты ПК не выключают
+    }
     Command::new("shutdown").args(args).creation_flags(CREATE_NO_WINDOW)
         .stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
 }
 
-pub fn shutdown(delay_s: u64) -> Result<(), ()> {
+/// Выключить через delay_s. План всегда один: ожидание «когда закроется игра» снимается, иначе ПК выключился бы раньше.
+pub fn schedule(delay_s: u64) -> Result<(), ()> {
+    let _op = lk(&OP);
+    watch_cancel();
+    shutdown(delay_s)
+}
+
+// вызывать, уже держа OP
+fn shutdown(delay_s: u64) -> Result<(), ()> {
     let d = delay_s.min(24 * 3600).to_string();
     cancel_shutdown(); // идущий таймер не даст поставить новый (ошибка 1190)
     if run_shutdown(&["/s", "/t", &d]) {
@@ -52,8 +63,13 @@ static TIMER: Mutex<Option<f64>> = Mutex::new(None); // когда выключ�
 
 /// Выключение запланировано: по таймеру или «когда закроется игра».
 pub fn pending() -> bool {
-    let timer = lk(&TIMER).is_some_and(|t| t > unix());
-    timer || !watch_status().is_null() || fired_at().is_some()
+    off_at().is_some() || !watch_status().is_null()
+}
+
+/// Когда ПК выключится (unix, с) — по таймеру или потому что условие сработало: телефон покажет «Отменить», даже если его перезапускали.
+pub fn off_at() -> Option<f64> {
+    let timer = *lk(&TIMER);
+    timer.filter(|t| *t > unix()).or_else(fired_at)
 }
 
 /// true — отменили запланированное выключение, false — его и не было.
@@ -94,8 +110,8 @@ pub fn watch_status() -> Value {
     }
 }
 
-/// Когда сработало и выключение уже идёт — до какого момента (unix, с), чтобы телефон показал «Отменить».
-pub fn fired_at() -> Option<f64> {
+/// Когда сработало и выключение уже идёт — до какого момента (unix, с).
+fn fired_at() -> Option<f64> {
     let w = lk(&WATCH);
     w.at.filter(|a| *a > unix())
 }
@@ -123,6 +139,21 @@ fn watch_cancel() -> bool {
     }
 }
 
+/// Новое ожидание вместо любого прежнего плана.
+fn set_watch(when: &str, game: Option<String>, stop: Arc<AtomicBool>) {
+    let _op = lk(&OP);
+    // прежний таймер или последняя минута отсчёта выключили бы ПК посреди загрузки
+    if lk(&TIMER).is_some_and(|t| t > unix()) {
+        cancel_shutdown();
+    }
+    // отмена прежнего и установка нового — под одним замком (два запроса подряд не оставят «сироту»)
+    let mut w = lk(&WATCH);
+    if let Some(old) = w.stop.take() {
+        old.store(true, Ordering::SeqCst);
+    }
+    *w = Watch { when: Some(when.into()), game, stop: Some(stop), at: None };
+}
+
 /// when: "game" | "steam". Err — нечего ждать.
 pub fn arm(when: &str) -> Result<Value, String> {
     let (name, mut done): (Option<String>, Box<dyn FnMut() -> bool + Send>) = match when {
@@ -137,14 +168,7 @@ pub fn arm(when: &str) -> Result<Value, String> {
         _ => return Err("Неверный запрос".into()),
     };
     let stop = Arc::new(AtomicBool::new(false));
-    {
-        // отмена прежнего и установка нового — под одним замком (два запроса подряд не оставят «сироту»)
-        let mut w = lk(&WATCH);
-        if let Some(old) = w.stop.take() {
-            old.store(true, Ordering::SeqCst);
-        }
-        *w = Watch { when: Some(when.into()), game: name.clone(), stop: Some(stop.clone()), at: None };
-    }
+    set_watch(when, name.clone(), stop.clone());
     /// Если поток завершится не по плану (паника) — не оставляем на телефоне вечное «выключится, когда…».
     struct Reset(Arc<AtomicBool>);
     impl Drop for Reset {
@@ -181,11 +205,34 @@ pub fn arm(when: &str) -> Result<Value, String> {
                     *w = Watch { when: None, game: None, stop: None, at: Some(unix() + GRACE_S as f64) };
                 }
                 if shutdown(GRACE_S).is_err() {
+                    lk(&WATCH).at = None; // отсчёта нет — телефон не должен его показывать
                     eprintln!("Nyx: не удалось выключить");
+                    crate::journal::add("ПК", "Windows не дала запланировать выключение", "power");
                 }
                 return;
             }
         }
     }).ok();
     Ok(json!({"when": when, "game": name}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// План выключения всегда один, и отмена снимает любой.
+    #[test]
+    fn one_plan_at_a_time() {
+        let stop = Arc::new(AtomicBool::new(false));
+        set_watch("steam", None, stop.clone());
+        schedule(1800).unwrap();
+        assert!(stop.load(Ordering::SeqCst) && watch_status().is_null());
+        assert!(off_at().is_some_and(|t| (t - unix() - 1800.0).abs() < 5.0));
+
+        let stop = Arc::new(AtomicBool::new(false));
+        set_watch("steam", None, stop.clone());
+        assert!(off_at().is_none() && watch_status()["when"] == "steam" && !stop.load(Ordering::SeqCst));
+
+        assert!(cancel_all() && !pending() && stop.load(Ordering::SeqCst));
+    }
 }
