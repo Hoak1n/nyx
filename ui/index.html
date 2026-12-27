@@ -187,10 +187,12 @@ main{position:relative;height:calc(100% - 76px)}
   transition:opacity .25s,transform .25s}
 #v-fun.on .fun-cat{animation:float 3.2s ease-in-out infinite}
 .fun-cat.swap{opacity:0;transform:scale(.92)}
-/* котик подглядывает из-за угла */
-.peek{position:fixed;right:26px;bottom:-130px;width:110px;height:110px;border-radius:22px 22px 0 0;object-fit:cover;z-index:15;
-  cursor:pointer;box-shadow:0 -8px 30px rgba(168,85,247,.35);transition:bottom .7s cubic-bezier(.2,.9,.3,1.3)}
-.peek.up{bottom:-34px}
+/* котик Nyx выглядывает из-за нижнего края, держась лапками; место — между адресом ПК и отпечатком */
+.peek{position:fixed;left:66.5%;bottom:0;width:88px;height:97px;margin-left:-44px;z-index:15;cursor:pointer;
+  transform:translateY(112px);transition:transform .7s cubic-bezier(.2,.9,.3,1.15)}
+.peek.up{transform:none}
+.peek svg{position:absolute;left:0;top:0;overflow:visible}
+.peek #e-head{stroke-width:22}
 /* котик с конфетти по 5 кликам на «Nyx» */
 .egg-cat{position:fixed;left:50%;top:50%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:26px;object-fit:cover;z-index:16;
   box-shadow:0 20px 60px rgba(168,85,247,.5);animation:pop 2.6s cubic-bezier(.2,.9,.3,1.2) forwards;pointer-events:none}
@@ -922,14 +924,20 @@ function eggCat() {
   confetti();
 }
 
-// иногда (1 раз из 30 открытий окна) котик выглядывает из правого нижнего угла
+// иногда (1 раз из 30 открытий окна) котик Nyx выглядывает из-за нижнего края
 function peek() {
-  const img = document.createElement('img'); img.className = 'peek'; img.alt = T('Котик'); img.src = catUrl(pick(CATS)); img.title = T('Мяу?');
-  img.onclick = () => { toast(T('Нашёлся котик! Мяу 🐾')); img.classList.remove('up'); };
-  document.body.appendChild(img);
-  setTimeout(() => img.classList.add('up'), 600);
-  setTimeout(() => img.classList.remove('up'), 5600);
-  setTimeout(() => img.remove(), 6600);
+  if (Night.asleep || document.hidden) return;
+  const box = document.createElement('div'), cat = $('eye').cloneNode(true); box.className = 'peek'; box.title = T('Мяу?');
+  cat.id = ''; cat.setAttribute('width', 88); cat.setAttribute('height', 110);
+  const paw = 'M0 2Q0 -13 18 -13T36 2V20H0Z', toes = 'M14 18V8M22 18V8';
+  box.innerHTML = `<svg width="88" height="97" fill="none" stroke="#F6B8FF" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">${[-22, 82].map((x) =>
+    `<g transform="translate(${x} 84) scale(.78)"><path fill="#14051F" d="${paw}"/><path d="${toes}"/></g>`).join('')}</svg>`;
+  box.prepend(cat);
+  box.onclick = () => { toast(T('Нашёлся котик! Мяу 🐾')); box.classList.remove('up'); };
+  document.body.appendChild(box);
+  setTimeout(() => box.classList.add('up'), 600);
+  setTimeout(() => box.classList.remove('up'), 5600);
+  setTimeout(() => box.remove(), 6600);
 }
 if (Math.random() < 1 / 30) setTimeout(peek, 1500);
 
