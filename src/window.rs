@@ -60,7 +60,7 @@ fn blur(h: HWND, on: bool) -> bool {
     type Set = unsafe extern "system" fn(HWND, *mut Data) -> i32;
     let Some(f) = (unsafe { GetModuleHandleW(w!("user32.dll")).ok().and_then(|m| GetProcAddress(m, s!("SetWindowCompositionAttribute"))) }) else { return false };
     let set: Set = unsafe { std::mem::transmute(f) };
-    let mut a = Accent { state: if on { 4 } else { 0 }, flags: 0, abgr: 0x59280A14, animation: 0 }; // 4 — acrylic, 0 — выключено
+    let mut a = Accent { state: if on { 4 } else { 0 }, flags: 0, abgr: 0x47280A14, animation: 0 }; // 4 — acrylic, 0 — выключено
     unsafe { set(h, &mut Data { what: 19, accent: &mut a, size: size_of::<Accent>() }) != 0 }
 }
 

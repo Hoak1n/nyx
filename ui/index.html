@@ -38,13 +38,12 @@ html.open body{clip-path:none}
 #glow .v{left:-56%;top:-77%;width:125%;height:150%;background:radial-gradient(closest-side,rgba(139,92,246,.5),rgba(139,92,246,.25) 50%,transparent)}
 #glow .p{left:43%;top:40%;width:110%;height:130%;background:radial-gradient(closest-side,rgba(236,72,153,.36),rgba(236,72,153,.18) 50%,transparent)}
 #glow .n{left:17%;top:-25%;width:90%;height:110%;background:radial-gradient(closest-side,rgba(76,70,220,.22),rgba(76,70,220,.11) 50%,transparent)}
-#glow .m{left:-220px;top:-220px;width:440px;height:440px;background:radial-gradient(closest-side,rgba(216,120,255,.17),rgba(216,120,255,.08) 50%,transparent)}
 html.live #glow{display:block}
 html.live body{background:linear-gradient(150deg,#160B2C 0%,#0C0717 55%,#130920 100%)}
 /* стекло: размытие рисует Windows, страница лишь слегка затемняет, чтобы текст читался */
-html.glass body{background:linear-gradient(150deg,rgba(26,13,51,.36),rgba(12,7,23,.3) 55%,rgba(23,10,34,.38))}
-html.glass .card{background:rgba(16,11,30,.4)}
-html.glass #glow .m{display:none}html.glass #glow{opacity:.5}                               /* свет поверх стекла закрывал бы то, что за ним */
+html.glass body{background:linear-gradient(150deg,rgba(26,13,51,.31),rgba(12,7,23,.25) 55%,rgba(23,10,34,.33))}
+html.glass .card{background:rgba(16,11,30,.37)}
+html.glass #glow{opacity:.5}                               /* свет поверх стекла закрывал бы то, что за ним */
 main{z-index:1}
 /* смена языка: страница открывается заново, старая плавно перетекает в новую */
 @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
@@ -321,7 +320,7 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
 </style>
 </head>
 <body data-view="main">
-<div id="glow"><i class="v"></i><i class="p"></i><i class="n"></i><i class="m" id="g-m"></i></div>
+<div id="glow"><i class="v"></i><i class="p"></i><i class="n"></i></div>
 <header id="head">
   <svg id="eye" viewBox="200 90 850 1070" fill="none" aria-hidden="true">
     <defs><linearGradient id="e-ear" gradientUnits="userSpaceOnUse" x1="0" y1="180" x2="0" y2="645"><stop offset=".1" stop-color="#7A05C9"/><stop offset=".6" stop-color="#C026F5"/><stop offset="1" stop-color="#FF4DF5"/></linearGradient>
@@ -595,7 +594,7 @@ const Eye = (() => {
 // 30 с без мышки и клавиатуры (или 15 с в чужом окне) — Nyx засыпает, и не рисуется вообще ничего.
 const Night = (() => {
   const AWAKE = 30000, slow = new Set(), fast = new Set();                     // свет и лампочки — через кадр
-  let napT = 0, timer = 0, stirred = 0, n = 0, t = 0, last = 0, mx = 0, my = 0, lx = 0, ly = 0;
+  let napT = 0, timer = 0, stirred = 0, n = 0, t = 0, last = 0;
   // бесконечное движение; начинается со случайного места
   function loop(el, frames, sec, at = Math.random(), set = slow) {
     if (calm) return;
@@ -610,10 +609,6 @@ const Night = (() => {
     if (n % 2) return;
     for (const a of slow) if (live || !a.effect.target.closest('#glow')) a.currentTime = a.from + t;
     if (n % 4 === 0) bar();
-    if (live && Math.abs(mx - lx) + Math.abs(my - ly) > 1) {                   // свет тянется за курсором с ленцой
-      lx += (mx - lx) * .12; ly += (my - ly) * .12;
-      $('g-m').style.transform = `translate3d(${lx.toFixed(1)}px,${ly.toFixed(1)}px,0)`;
-    }
   }
   function run() {
     const want = !calm && !document.hidden && !N.asleep;
@@ -630,7 +625,6 @@ const Night = (() => {
   const alive = () => { const t = Date.now(); if (N.asleep || t - stirred > 1000) { stirred = t; stir(AWAKE); } };
   addEventListener('pointermove', (e) => {
     alive(); Eye.look(e.clientX, e.clientY);
-    mx = e.clientX; my = e.clientY;
   }, { passive: true });
   addEventListener('pointerdown', alive); addEventListener('keydown', alive); addEventListener('focus', () => { if (!N.asleep) alive(); });
   addEventListener('blur', () => { stirred = 0; if (!N.asleep) stir(15000); });
