@@ -246,3 +246,11 @@ Nyx будет спрашивать про каждую отправку ⇒ Nyx
 Папка сохранена ⇒ Folder saved
 Музыка и громкость ⇒ Music and volume
 Видеть, что играет, переключать и менять громкость ⇒ See what is playing, switch tracks and change the volume
+Доступ не из дома ⇒ Access away from home
+Подключаться через интернет ⇒ Connect over the internet
+Пускает только телефоны, которые уже подключены к этому ПК. Обычно связь прямая, а если сеть её не даёт, данные идут через сервер-посредник проекта iroh. Прочитать их он не может: всё зашифровано ключами телефона и ПК. ⇒ Only phones already connected to this PC are let in. The link is usually direct. If the network does not allow that, data goes through a relay server run by the iroh project. It cannot read the data: everything is encrypted with the keys of the phone and the PC.
+После включения открой Nyx на телефоне один раз дома ⇒ After turning this on, open Nyx on the phone once at home
+Подключаюсь к интернету… ⇒ Connecting to the internet…
+Работает. Открой Nyx на телефоне один раз дома, и он запомнит дорогу ⇒ On. Open Nyx on the phone once at home and it will remember the way
+Телефон найдёт ПК и не из дома ⇒ The phone will find the PC away from home too
+Телефон увидит ПК только дома ⇒ The phone will see the PC only at home

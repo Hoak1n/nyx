@@ -4,9 +4,11 @@
 import * as Device from 'expo-device';
 import { b64, fromUtf8, newKeyPair, open, seal, sharedKey, utf8 } from './crypto';
 import { fromPc, T } from './lang';
+import { baseUrl, DEFAULT_PORT, learn, lost, where } from './remote';
 
-export const DEFAULT_PORT = 8765;
+export { baseUrl, DEFAULT_PORT };
 const TIMEOUT_MS = 4000;
+const AWAY_TIMEOUT_MS = 12000;     // через интернет, да ещё рядом с большим файлом
 
 export class ApiError extends Error {
   constructor(message, kind, status) {
@@ -14,11 +16,6 @@ export class ApiError extends Error {
     this.kind = kind; // 'offline' | 'auth' | 'server' | 'denied'
     this.status = status;   // код ответа ПК, если он ответил
   }
-}
-
-export function baseUrl(host, port = DEFAULT_PORT) {
-  const h = host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
-  return `http://${h.includes(':') ? h : `${h}:${port}`}`;
 }
 
 export function deviceName() {
@@ -33,14 +30,18 @@ let lastStatus = null;       // последняя сводка: { pk, at, st }
 // Запрос целиком — и заголовки, и тело — укладывается в timeout: если Wi-Fi пропал посреди
 // картинки, запрос не повиснет навсегда. Возвращает { status, type, body: Uint8Array }.
 async function http(conn, path, init, timeout) {
+  const silent = () => new ApiError(T('ПК не отвечает. Он включён и Nyx запущен?'), 'offline');
+  const to = await where(conn);
+  if (!to) throw silent();
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeout);
+  const timer = setTimeout(() => ctrl.abort(), to.away ? Math.max(timeout, AWAY_TIMEOUT_MS) : timeout);
   try {
-    const res = await fetch(baseUrl(conn.host, conn.port) + path, { ...init, signal: ctrl.signal });
+    const res = await fetch(to.base + path, { ...init, signal: ctrl.signal });
     const body = new Uint8Array(await res.arrayBuffer());
     return { status: res.status, ok: res.ok, type: res.headers.get('content-type') || '', body };
   } catch {
-    throw new ApiError(T('ПК не отвечает. Он включён и Nyx запущен?'), 'offline');
+    lost(conn);
+    throw silent();
   } finally {
     clearTimeout(timer);
   }
@@ -145,11 +146,13 @@ export const api = {
   status: async (conn) => {
     const st = await call(conn, 'status');
     lastStatus = { pk: conn.pcPk, at: Date.now(), st };
+    learn(conn, st.remote, api.remoteHello);
     return st;
   },
   // то же, но если экран только что спрашивал — берём его ответ, а не беспокоим ПК ещё раз
   recentStatus: async (conn, age = 12000) => (lastStatus && lastStatus.pk === conn.pcPk && Date.now() - lastStatus.at < age
     ? lastStatus.st : api.status(conn)),
+  remoteHello: (conn, id) => call(conn, 'remote/hello', { id }),
   history: (conn, range = 600) => call(conn, 'history', { range }),
   // заодно запоминаем, куда ПК складывает файлы (inbox) и принимает ли их без вопроса (auto_accept)
   fileRoots: async (conn) => { const r = await call(conn, 'files/roots'); pcFiles = r; return r; },

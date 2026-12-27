@@ -16,8 +16,9 @@ export function inboxDir() {
 
 // Wi-Fi моргнул — передачу не бросаем: ПК помнит, сколько уже дошло, и продолжаем с этого места
 const PAUSES = [1000, 2000, 4000, 8000, 15000];
-async function again(fn, cancelled) {
+async function again(fn, cancelled, guard) {
   for (let i = 0; ; i++) {
+    guard?.();
     try { return await fn(); } catch (e) {
       if (e.kind !== 'offline' || i >= PAUSES.length) throw e;
     }
@@ -41,13 +42,13 @@ function freeFile(dir, name) {
 // Куски по порядку, но следующие просим заранее: иначе между кусками Wi-Fi простаивает.
 // Длину куска выбирает ПК — узнаём её по первому. Вышло иначе — лишнее выбрасываем и просим с нужного места.
 const AHEAD = 3;
-function ahead(size, fetchChunk, cancelled) {
+function ahead(size, fetchChunk, cancelled, guard) {
   let step = 0, next = 0, line = [];
   return async (off) => {
     if (!line.length) next = off;
     while (next < size && line.length < (step ? AHEAD : 1)) {
       const at = next;
-      const p = again(() => fetchChunk(at), cancelled);
+      const p = again(() => fetchChunk(at), cancelled, guard);
       p.catch(() => {});              // ошибку увидим, когда дойдёт очередь
       line.push(p);
       next += step || size;
@@ -61,13 +62,13 @@ function ahead(size, fetchChunk, cancelled) {
 }
 
 // fetchChunk(offset) → Uint8Array; onProgress(0..1); cancelled() → true — прервать
-export async function download({ name, size, fetchChunk, onProgress, cancelled }) {
+export async function download({ name, size, fetchChunk, onProgress, cancelled, guard }) {
   const file = freeFile(inboxDir(), name);
   file.create();
   const h = file.open(FileMode.WriteOnly);
   try {
     let off = 0;
-    const get = ahead(size, fetchChunk, cancelled);
+    const get = ahead(size, fetchChunk, cancelled, guard);
     while (off < size) {
       if (cancelled?.()) throw new Error('cancel');
       const chunk = await get(off);
@@ -85,7 +86,7 @@ export async function download({ name, size, fetchChunk, onProgress, cancelled }
   return file;
 }
 
-export async function upload(conn, { file, uri, name, size, offer }, { onProgress, cancelled }) {
+export async function upload(conn, { file, uri, name, size, offer }, { onProgress, cancelled, guard }) {
   const src = file || new File(uri);          // File из выбора файлов уже несёт право на чтение
   if (!(size > 0) && !offer) size = src.size;       // выбор файла не всегда знает размер (с offer — как подтвердили)
   if (!(size >= 0)) throw new Error(T('Не получилось узнать размер файла'));
@@ -99,7 +100,7 @@ export async function upload(conn, { file, uri, name, size, offer }, { onProgres
       h.offset = off;
       const chunk = await h.readBytes(start.chunk);
       if (!chunk.length) throw new Error(T('Не получилось прочитать файл'));
-      const r = await again(() => api.filePut(conn, start.id, off, chunk), cancelled);
+      const r = await again(() => api.filePut(conn, start.id, off, chunk), cancelled, guard);
       stuck = r.got > off ? 0 : stuck + 1;
       off = r.got;                                // ПК говорит, сколько у него уже есть
       onProgress?.(Math.min(1, off / size));

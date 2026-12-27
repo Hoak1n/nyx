@@ -387,6 +387,13 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
         <div class="rs">Иначе крестик просто прячет окно в трей</div></div>
       <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Кнопка ✕ закрывает Nyx полностью" id="sw-close"></button>
     </div>
+    <div class="sec">Доступ не из дома</div>
+    <div class="row">
+      <div><div class="rt">Подключаться через интернет
+        <span class="q">?<span class="tip">Пускает только телефоны, которые уже подключены к этому ПК. Обычно связь прямая, а если сеть её не даёт, данные идут через сервер-посредник проекта iroh. Прочитать их он не может: всё зашифровано ключами телефона и ПК.</span></span></div>
+        <div class="rs" id="away-t">После включения открой Nyx на телефоне один раз дома</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Подключаться через интернет" id="sw-away"></button>
+    </div>
     <div class="sec">Телефону можно</div>
     <div class="row">
       <div><div class="rt">Экран и управление
@@ -1252,6 +1259,8 @@ async function refresh(ready) {
   for (const k of ALLOW) setSwitch($('sw-a-' + k), !s.denied.includes(k));
   $('row-drives').classList.toggle('off', s.denied.includes('files')); $('sw-drives').disabled = s.denied.includes('files');
   setSwitch($('sw-accept'), s.auto_accept);
+  setSwitch($('sw-away'), s.remote !== 'off');
+  set($('away-t'), s.remote === 'wait' ? T('Подключаюсь к интернету…') : s.remote === 'ready' ? T('Работает. Открой Nyx на телефоне один раз дома, и он запомнит дорогу') : T('После включения открой Nyx на телефоне один раз дома'));
   const box = fromPc(s.inbox); set($('inbox-p'), box); $('inbox-p').title = box; set($('inbox-f'), T('Файлы с телефона приходят в «{0}»', box));
   $('inbox-def').style.display = s.inbox_own ? '' : 'none';
   const pw = $('pw-state');
@@ -1305,6 +1314,7 @@ for (const [id, key, onMsg, offMsg] of [
   ['sw-upd', 'auto_update', T('Nyx будет обновляться сам'), T('Nyx только скажет о новой версии')],
   ['sw-drives', 'phone_drives', T('Телефону видны диски'), T('Телефону видны только обычные папки')],
   ['sw-accept', 'auto_accept', T('Файлы с твоих телефонов приходят без вопроса'), T('Nyx будет спрашивать про каждую отправку')],
+  ['sw-away', 'remote', T('Телефон найдёт ПК и не из дома'), T('Телефон увидит ПК только дома')],
   ...ALLOW.map((k) => ['sw-a-' + k, 'allow_' + k, T('Телефону снова можно'), T('Телефону больше нельзя')]),
 ]) {
   $(id).onclick = async () => {

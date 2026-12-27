@@ -30,6 +30,8 @@ import { C, F } from './src/theme';
 import { cameBack, fromPc, T } from './src/lang';
 import { getPrefs, usePrefs } from './src/prefs';
 import { stopTransfers } from './src/jobs';
+import { api } from './src/api';
+import { useRemote } from './src/remote';
 
 const TABS = [
   { key: 'home', label: T('Главная'), icon: 'home' },
@@ -86,14 +88,17 @@ export default function App() {
     setConn((c) => (c ? { ...c, needsKey: true } : c));
   }, []);
 
-  // ПК нашёлся по новому адресу — запоминаем его.
-  const onHostChange = useCallback((host) => {
+  // узнали о ПК новое (адрес, номер для связи не из дома) — запоминаем
+  const patchConn = useCallback((deviceId, p) => {
     const c = connRef.current;
-    if (!c) return;
-    const next = { ...c, host };
+    if (!c || c.deviceId !== deviceId) return;
+    const next = { ...c, ...p };
+    connRef.current = next;
     setConn(next);
     saveConnection(next).catch(() => {});
   }, []);
+  const onHostChange = useCallback((host) => patchConn(connRef.current?.deviceId, { host }), [patchConn]);
+  useRemote(conn, patchConn, api.remoteHello);
 
   const openFiles = useCallback(() => { setSettingsOpen(false); setPluginOpen(null); setFilesOpen(true); setTab('more'); }, []);
   // «Ещё» ещё раз — к её началу; с других вкладок возвращаемся туда, где были, если в настройках не выбрано иначе
@@ -139,7 +144,7 @@ export default function App() {
                                               shutdownAt={shutdownAt} setShutdownAt={setShutdownAt} />}
               {tab === 'apps' && <AppsScreen conn={conn} onAuthError={onAuthError} />}
               {tab === 'system' && <SystemScreen conn={conn} onAuthError={onAuthError} />}
-              {tab === 'more' && settingsOpen && <SettingsScreen onBack={() => setSettingsOpen(false)} onEditHome={openEdit} alertsOn={alertsOn} setAlertsOn={setAlertsOn} plugins={plugins.length > 0} />}
+              {tab === 'more' && settingsOpen && <SettingsScreen conn={conn} onBack={() => setSettingsOpen(false)} onEditHome={openEdit} alertsOn={alertsOn} setAlertsOn={setAlertsOn} plugins={plugins.length > 0} />}
               {tab === 'more' && filesOpen && <FilesScreen conn={conn} onBack={closeFiles} />}
               {tab === 'more' && pluginOpen && <PluginScreen conn={conn} plugin={pluginOpen} onBack={closePlugin} />}
               {tab === 'more' && !settingsOpen && !filesOpen && !pluginOpen && (

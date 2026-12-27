@@ -68,6 +68,14 @@ impl Keys {
         (Keys::from_secret(&raw).unwrap(), raw)
     }
 
+    /// Ещё один ключ из секретного: свой для каждого дела, по нему секретный не восстановить.
+    pub fn derive(&self, what: &[u8]) -> [u8; 32] {
+        let mut h = Sha512::new();
+        h.update(what);
+        h.update(self.sk.to_bytes());
+        h.finalize()[..32].try_into().unwrap()
+    }
+
     /// Готовый box для ключа телефона (X25519 не считаем каждый раз).
     pub fn boxed(&self, phone_pk: &[u8]) -> Option<std::sync::Arc<SalsaBox>> {
         let key: [u8; 32] = phone_pk.try_into().ok()?;

@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { WebView } from 'react-native-webview';
-import { api, baseUrl } from './api';
+import { api } from './api';
+import { originOf, useRoute } from './remote';
 import SCREEN_HTML from './screenPage';
 import { randomFun, useCats } from './cats';
 import { loadPref, savePref } from './storage';
@@ -118,7 +119,10 @@ export default function ScreenScreen({ conn, onClose, onAuthError }) {
     return () => { alive = false; clearTimeout(timer); };
   }, [conn, attempt, onAuthError]);
 
-  const origin = baseUrl(conn.host, conn.port);
+  const route = useRoute();
+  const origin = originOf(conn, route);
+  const thrifty = route.away && route.metered;      // мобильный интернет: картинка экономная
+
 
   // при ошибке страница закрывается — после «Повторить» она загрузится и сообщит о готовности заново
   useEffect(() => { if (error) setPageReady(false); }, [error]);
@@ -131,8 +135,8 @@ export default function ScreenScreen({ conn, onClose, onAuthError }) {
     if (!active) { web.current?.injectJavaScript('window.nyxStop && window.nyxStop(); true;'); return; }
     web.current?.injectJavaScript(`window.nyxSetMode(${JSON.stringify(modeRef.current)}); window.nyxSetSens(${getPrefs().sens}); true;`);
     const url = `${wsOrigin(origin)}/api/screen/ws?t=${encodeURIComponent(session.ticket)}`;
-    web.current?.injectJavaScript(`window.nyxStart(${JSON.stringify(url)}, ${JSON.stringify(session.key)}, ${fpsRef.current}, ${getPrefs().quality}); true;`);
-  }, [pageReady, session, origin, active]);
+    web.current?.injectJavaScript(`window.nyxStart(${JSON.stringify(url)}, ${JSON.stringify(session.key)}, ${fpsRef.current}, ${thrifty ? 0 : getPrefs().quality}); true;`);
+  }, [pageReady, session, origin, active, thrifty]);
 
   // «Плавность»: 15, 30 или 60 кадров. Запоминаем выбор. По умолчанию 15, а если ПК сжимает видео
   // видеокартой — 30: движение уже плавное, а батареи уходит заметно меньше, чем на 60 (60 — кнопкой).
@@ -141,10 +145,19 @@ export default function ScreenScreen({ conn, onClose, onAuthError }) {
   const touchedFps = useRef(false);
   const smooth = useRef(false);       // ПК сжимает видео видеокартой
   const savedFps = useRef(null);      // null — ещё не прочитали, 0 — человек не выбирал
-  const { on: saver } = useSaver();
+  const saver = useSaver().on || thrifty;
   useEffect(() => {
-    if (saver) return;            // экономия: каждый раз начинаем с 15, поднять можно кнопкой
+    // экономия батареи или трафика: начинаем с 15 (и если Wi-Fi пропал посреди просмотра), поднять можно кнопкой
+    if (saver) {
+      touchedFps.current = false;        // экономия кончится — вернём выбранную плавность
+      fpsRef.current = 15;
+      setFps(15);
+      web.current?.injectJavaScript('window.nyxSetFps && window.nyxSetFps(15); true;');
+      return undefined;
+    }
+    let alive = true;
     loadPref('fps', 0).then((v) => {
+      if (!alive) return;
       savedFps.current = v;
       if (!v && smooth.current) preferSmooth();
       if ((v !== 15 && v !== 30 && v !== 60) || touchedFps.current) return;   // уже переключили руками — не перебиваем
@@ -153,6 +166,7 @@ export default function ScreenScreen({ conn, onClose, onAuthError }) {
       // поток мог уже стартовать с 15 — сообщим странице (если ещё не стартовал, nyxStart возьмёт fpsRef)
       web.current?.injectJavaScript(`window.nyxSetFps && window.nyxSetFps(${v}); true;`);
     });
+    return () => { alive = false; };
   }, [saver]);
   function preferSmooth() {
     smooth.current = true;            // настройка могла ещё не прочитаться — тогда вызовут снова

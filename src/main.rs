@@ -21,6 +21,7 @@ mod net;
 mod plugins;
 mod power;
 mod procs;
+mod remote;
 mod screen;
 mod screen_ws;
 mod sensors;
@@ -43,11 +44,12 @@ use server::{ApiErr, Ctx, Handler, Reply};
 
 type R = Result<Reply, ApiErr>;
 
-fn status(c: &Ctx, _: &Value, _: &Value) -> R {
+fn status(c: &Ctx, d: &Value, _: &Value) -> R {
     let mut r = sensors::snapshot(true);
     r["shutdown_when"] = power::watch_status();
     r["game"] = history::game_now(); // null — не играет; поля нет совсем — старый Nyx
     r["denied"] = json!(allow::denied(&c.cfg));
+    r["remote"] = remote::info(c, d);
     r["shutdown_at"] = json!(power::off_at().map(|at| (at * 1000.0) as i64)); // null — не запланировано; поля нет совсем — старый Nyx
     Ok(r.into())
 }
@@ -366,6 +368,7 @@ fn handlers() -> HashMap<&'static str, Handler> {
     h.insert("screen/session", screen_ws::session);
     h.insert("screen/renew", screen_ws::renew);
     h.insert("input", input_cmd);
+    h.insert("remote/hello", remote::hello);
     h.insert("plugins/list", plugins::list);
     h.insert("plugins/status", plugins::status);
     h.insert("plugins/action", plugins::action);
@@ -470,7 +473,9 @@ fn main() {
             std::process::exit(1);
         }
     };
+    let away = ctx.clone();
     let serve = async move {
+        remote::start(away);
         // без TCP_NODELAY Windows придерживает мелкие пакеты — мышь и кадры шли бы рывками
         let listener = axum::serve::ListenerExt::tap_io(listener, |s| {
             let _ = s.set_nodelay(true);

@@ -9,6 +9,8 @@ import { askPermission } from './alerts';
 import { api } from './api';
 import { T } from './lang';
 import { getPrefs, usePrefs } from './prefs';
+import { moving } from './jobs';
+import { find, rested } from './remote';
 import { registerSteamWatch, watchSteam } from './steamWatch';
 import { loadConnection, loadPref, savePref } from './storage';
 import usePoll from './usePoll';
@@ -50,7 +52,10 @@ registerSteamWatch(check);
 TaskManager?.defineTask(TASK, async () => {
   try {
     const conn = await loadConnection();
-    if (conn && !conn.needsKey && getPrefs().steamDone) await check(conn);
+    if (conn && !conn.needsKey && getPrefs().steamDone) {
+      await find(conn, true);          // приложение могли разбудить с нуля: где ПК, ещё неизвестно
+      try { await check(conn); } finally { if (!moving()) await rested(); }
+    }
   } catch { /* ПК выключен или телефон не дома — в другой раз */ }
   return BackgroundTask.BackgroundTaskResult.Success;
 });

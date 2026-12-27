@@ -5,11 +5,14 @@ import * as Notifications from 'expo-notifications';
 import { AppRegistry, AppState } from 'react-native';
 import { T } from './lang';
 import { getPrefs } from './prefs';
+import { moving } from './jobs';
+import { far, rested } from './remote';
 import { loadConnection } from './storage';
 
 const Watch = requireOptionalNativeModule('NyxWatch');
 const EVERY_MS = 15e3, HIDDEN_MS = 45e3;     // свёрнуты — реже: загрузка бывает на часы, а каждый запрос будит Wi-Fi
-const LOST_MS = 5 * 60e3;   // столько ПК молчит — ПК выключили или телефон ушёл из дома
+const FAR_MS = 180e3;       // не дома: каждый запрос заново открывает дорогу через интернет
+const LOST_MS = 15 * 60e3;   // столько ПК молчит — ПК выключили или телефон ушёл из дома
 const STUCK_MS = 3600e3;     // час без единого процента: загрузка зависла, батарею на неё не тратим
 const IDLE = 2;             // Steam между файлами ненадолго замирает: верим только второму «не качаю» подряд
 
@@ -51,7 +54,9 @@ export function registerSteamWatch(check) {
       } catch (e) {
         if (e.kind === 'auth') break;
       }
-      await sleep(AppState.currentState === 'active' ? EVERY_MS : HIDDEN_MS);
+      const away = far();
+      if (away && !moving()) await rested();
+      await sleep(AppState.currentState === 'active' ? EVERY_MS : away ? FAR_MS : HIDDEN_MS);
     }
   });
 }

@@ -11,6 +11,7 @@ import useAppActive from './useAppActive';
 import { useDialog } from './dialog';
 import { useSaver } from './saver';
 import { getPrefs, usePrefs } from './prefs';
+import { find, useRoute } from './remote';
 import { loadPref, saveData } from './storage';
 import { PickFavs } from './AppsScreen';
 import { BUTTONS } from './homeTiles';
@@ -45,6 +46,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
   useEffect(() => () => { clearTimeout(shotTimer.current); clearTimeout(toastTimer.current); }, []);
   const active = useAppActive();
   const { on: saver } = useSaver();
+  const { away, n, metered } = useRoute();       // away — ПК далеко, идём через интернет
   const ask = useDialog();
   const { showCat, catRain } = useCats();
   const [refreshing, setRefreshing] = useState(false);
@@ -81,6 +83,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     setRefreshing(true);
     search.n = 0; search.last = 0;                 // попросили обновить — ПК снова можно искать сразу
     setShotTick((t) => t + 1);
+    if (!online) find(conn, true);
     try { setStatus(await api.status(conn)); setOnline(true); } catch { /* опрос сам покажет */ }
     setRefreshing(false);
     if (Math.random() < 0.1) showCat(randomFun(), T('Обновлено! Всё мур ✨'));
@@ -101,7 +104,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     let fails = 0;
     if (search.id !== conn.pcId) Object.assign(search, { id: conn.pcId, last: 0, n: 0 });
     // экономия: опрос раз в 10 с — но если на экране выбрали больше 15 кадров, как обычно
-    let every = POLL_MS;
+    let every = away && metered ? SAVER_POLL_MS : POLL_MS;       // мобильный интернет — бережём трафик
     if (saver) loadPref('fps', 15).then((v) => { every = v > 15 ? POLL_MS : SAVER_POLL_MS; });
     async function tick() {
       try {
@@ -131,7 +134,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     }
     tick();
     return () => { alive = false; clearTimeout(timer); };
-  }, [conn, active, saver, onAuthError, onHostChange]);
+  }, [conn, active, saver, onAuthError, onHostChange, away, n, metered]);
 
   async function run(fn, okText) {
     try {
@@ -314,7 +317,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
         <View style={s.dotRow}>
           <View style={[s.dot, { backgroundColor: online ? C.ok : C.dim }]} />
           <Text style={[s.dotText, { color: online ? C.ok : C.dim }]}>
-            {online == null ? T('Подключаюсь') : online ? T('В сети') : T('Не в сети')}
+            {online == null ? T('Подключаюсь') : online ? (away ? T('Через интернет') : T('В сети')) : T('Не в сети')}
           </Text>
         </View>
       </View>

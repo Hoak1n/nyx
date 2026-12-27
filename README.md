@@ -9,7 +9,7 @@
   <a href="https://github.com/Hoak1n/nyx/releases/latest/download/Nyx.apk"><img src="docs/android-en.png" alt="Get Nyx for Android" height="64"></a>
 </p>
 
-<p align="center">Works over your home Wi-Fi. No accounts, no cloud.</p>
+<p align="center">Works over your home Wi-Fi and, if you turn it on, over the internet. No accounts.</p>
 
 <br>
 
@@ -84,7 +84,7 @@ Windows does this for programs without a paid publisher certificate, and Nyx has
 
 - A phone connects only with the code from the PC screen, or with a password if you set one.
 - Everything between the phone and the PC is encrypted. Only these two devices have the keys.
-- The PC answers only home networks and Tailscale, and rejects requests from the internet.
+- The PC answers only home networks and Tailscale. Internet access is off until you turn it on, and it lets in only phones that are already connected.
 - The phone cannot see system folders or the private data of your programs. You can turn off access to drives completely.
 - The PC accepts files from the phone only after you press Accept, unless you turn the question off in the settings.
 - Lost your phone? Press Disconnect in the Nyx window and its key stops working.
@@ -93,7 +93,12 @@ Windows does this for programs without a paid publisher certificate, and Nyx has
 <summary><b>Using Nyx away from home</b></summary>
 <br>
 
-Turn on [Tailscale](https://tailscale.com) on both the PC and the phone. Nyx will connect through it.
+1. In the Nyx window on the PC, open the settings and turn on **Access away from home**.
+2. Open Nyx on the phone once at home. After that the phone finds the PC over the internet by itself.
+
+The PC has to be on and awake. The phone and the PC find each other through servers of the [iroh](https://www.iroh.computer) project, which see the IP addresses of both. Data usually goes directly. If the network does not allow that, it passes through an iroh server, which cannot read it. The free iroh servers are meant for testing, and the project does not promise uninterrupted service.
+
+[Tailscale](https://tailscale.com) on both devices works too.
 
 </details>
 

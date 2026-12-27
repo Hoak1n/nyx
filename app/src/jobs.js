@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { api, pcFiles } from './api';
 import { fromPc, T } from './lang';
+import { trafficGuard } from './traffic';
 import { download, saveToPhone, upload } from './transfer';
 
 const subs = new Set();
@@ -42,7 +43,7 @@ function put(key, v) {
 
 export const useDownload = (key) => useSyncExternalStore(subscribe, () => downs.get(key) || IDLE);
 
-export function startDownload(key, { name, size, fetchChunk }) {
+export function startDownload(key, { name, size, fetchChunk, paid }) {
   if (tokens.has(key)) return;             // уже в очереди или качается
   const token = { v: false };
   tokens.set(key, token);
@@ -53,7 +54,7 @@ export function startDownload(key, { name, size, fetchChunk }) {
     const meter = rateMeter(size);
     set({ p: 0 });
     try {
-      const file = await download({ name, size, fetchChunk, cancelled: () => token.v, onProgress: (p) => set({ p, info: meter(p * size) }) });
+      const file = await download({ name, size, fetchChunk, guard: trafficGuard(size, paid), cancelled: () => token.v, onProgress: (p) => set({ p, info: meter(p * size) }) });
       let where = null, error = '';
       try { where = await saveToPhone(file, name); } catch (e) {
         if (e.message !== 'cancel') error = e.message || T('Не получилось сохранить — нажми «Открыть»');
@@ -80,6 +81,8 @@ let talk = null, missed = '';                // экрана нет — посл
 const setUp = (v) => { up = { ...up, ...v }; changed(); };
 const say = (t) => { if (talk) talk(t); else missed = t; };
 
+/** Файлы сейчас передаются. */
+export const moving = () => tokens.size > 0 || up.waiting || up.items.length > 0;
 export const useUploads = () => useSyncExternalStore(subscribe, () => up);
 export function listenUploads(fn) {
   talk = fn;
@@ -93,8 +96,9 @@ export function cancelUpload(key) {
 
 let life = 0;      // +1 — отключились от ПК: всё, что шло, бросаем
 
+// paid — согласие на мобильный интернет;
 // ждём «Принять» на ПК и отправляем ровно эти файлы; onAccepted — приняли, список на экране можно очистить
-export async function sendFiles(conn, jobs, onAccepted) {
+export async function sendFiles(conn, jobs, onAccepted, paid) {
   if (up.waiting) return;
   const mine = life;
   setUp({ waiting: true });
@@ -127,7 +131,7 @@ export async function sendFiles(conn, jobs, onAccepted) {
       const stop = () => mine !== life || cancelled.has(j.key);
       try {
         const r = await upload(conn, { file: j.file, name: j.name, size: j.size, offer }, {
-          cancelled: stop,
+          cancelled: stop, guard: trafficGuard(j.size, paid),
           onProgress: (p) => setUp({ items: up.items.map((x) => (x.key === j.key ? { ...x, p, queued: false, info: meter(p * j.size) } : x)) }),
         });
         ok++;

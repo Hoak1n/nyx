@@ -60,15 +60,20 @@ pub struct Ctx {
 }
 
 pub fn router(ctx: Arc<Ctx>) -> Router {
+    shared().merge(crate::local::routes())
+        .layer(DefaultBodyLimit::max(MAX_BODY))
+        .layer(middleware::from_fn(guard))
+        .with_state(ctx)
+}
+
+/// То, что доступно телефону: и дома, и через интернет (remote.rs). Команд окна здесь нет.
+pub fn shared() -> Router<Arc<Ctx>> {
     Router::new()
         .route("/api/ping", get(ping))
         .route("/api/x", post(secure_call))
         .route("/api/xb", post(secure_bin))
-        .merge(crate::local::routes())
         .route("/api/screen/ws", get(crate::screen_ws::upgrade))
         .layer(DefaultBodyLimit::max(MAX_BODY))
-        .layer(middleware::from_fn(guard))
-        .with_state(ctx)
 }
 
 /// Первый фильтр для всех запросов: только свои сети и правильный Host.
@@ -106,11 +111,12 @@ async fn secure_call(State(ctx): State<Arc<Ctx>>, ConnectInfo(peer): ConnectInfo
                      body: Bytes) -> Response {
     let host = peer.ip().to_string().trim_start_matches("::ffff:").to_string();
     // всё дальше — синхронная работа (диск, датчики, PBKDF2): в отдельном потоке, сервер не стоит
-    tokio::task::spawn_blocking(move || handle(&ctx, &host, &body)).await
+    let away = crate::remote::is_away(&peer);
+    tokio::task::spawn_blocking(move || handle(&ctx, &host, away, &body)).await
         .unwrap_or_else(|_| deny(StatusCode::INTERNAL_SERVER_ERROR, "Ошибка сервера"))
 }
 
-fn handle(ctx: &Ctx, host: &str, body: &[u8]) -> Response {
+fn handle(ctx: &Ctx, host: &str, away: bool, body: &[u8]) -> Response {
     // конверт: {"d": id телефона | "k": ключ телефона (pair/login), "n": nonce, "c": шифротекст}
     let env: Value = match serde_json::from_slice(body) {
         Ok(v @ Value::Object(_)) => v,
@@ -139,6 +145,9 @@ fn handle(ctx: &Ctx, host: &str, body: &[u8]) -> Response {
                 return deny(StatusCode::UNAUTHORIZED, "Этот телефон отключён от ПК. Подключись заново.");
             }
         }
+    } else if away {
+        // новый телефон — только дома: код и пароль через интернет не принимаем
+        return deny(StatusCode::FORBIDDEN, "forbidden");
     } else if let Some(k) = k.filter(|k| !k.is_empty()) {
         match crypto::b64d(&k) {
             Some(pk) if pk.len() == 32 => phone_pk = pk,

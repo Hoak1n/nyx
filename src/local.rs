@@ -188,7 +188,7 @@ fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
     if let Some(l) = lang {
         set.push(("lang", json!(l)));
     }
-    for k in ["notify_new_device", "minimize_to_tray", "close_quits", "phone_drives", "glass", "live_bg", "auto_update", "auto_accept"].into_iter().chain(crate::allow::KEYS) {
+    for k in ["notify_new_device", "minimize_to_tray", "close_quits", "phone_drives", "glass", "live_bg", "auto_update", "auto_accept", "remote"].into_iter().chain(crate::allow::KEYS) {
         if let Some(v) = flag(k)? {
             set.push((k, json!(v)));
         }
@@ -212,6 +212,9 @@ fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
             v.insert(k.into(), x);
         }
         config::save(v);
+    }
+    if let Some(on) = b["remote"].as_bool() {
+        crate::remote::set(on);
     }
     if b["allow_power"] == false && crate::power::pending() {
         // телефону питание больше нельзя — и то, что он уже запланировал, тоже
@@ -262,6 +265,7 @@ fn state(ctx: &Ctx, have: &str) -> Value {
         "live_bg": cfg.get_bool("live_bg", true),
         "lang": crate::lang::pref(),
         "auto_accept": cfg.get_bool("auto_accept", false),
+        "remote": crate::remote::state(ctx),
         "denied": crate::allow::denied(cfg),
         "inbox": crate::files::inbox_label(),
         "inbox_own": !cfg.get_str("inbox").is_empty(),

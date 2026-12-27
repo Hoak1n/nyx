@@ -393,3 +393,13 @@ Steam качает игру ⇒ Steam is downloading a game
 {0}: {1}% и ещё {2} ⇒ {0}: {1}% and {2} more
 Показать ещё {0} ⇒ Show {0} more
 Связь оборвалась в самом конце — проверь, есть ли файл на ПК ⇒ The connection dropped at the very end — check whether the file is on the PC
+Через интернет ⇒ Over the internet
+Скачать через мобильный интернет? ⇒ Download over mobile data?
+Уйдёт примерно {0} трафика. Дома по Wi-Fi это бесплатно и намного быстрее. ⇒ This will use about {0} of data. At home over Wi-Fi it is free and much faster.
+Скачать ⇒ Download
+Wi-Fi пропал, а файл большой. Чтобы передать его через мобильный интернет, начни ещё раз ⇒ Wi-Fi is gone and the file is large. To transfer it over mobile data, start again
+Телефон на мобильном интернете — уйдёт трафик. ⇒ The phone is on mobile data, so this will use it.
+Доступ не из дома ⇒ Access away from home
+Выключен. Включи его в окне Nyx на ПК: Настройки → «Доступ не из дома», потом открой здесь главный экран, пока телефон дома. ⇒ Off. Turn it on in the Nyx window on the PC: Settings → “Access away from home”, then open the home screen here while the phone is at home.
+Сейчас ПК найден через интернет ⇒ The PC is connected over the internet now
+Готов: вне дома Nyx сам найдёт ПК через интернет. Главное, чтобы ПК был включён и не спал. ⇒ Ready: away from home Nyx will find the PC over the internet by itself. Just keep the PC on and awake.

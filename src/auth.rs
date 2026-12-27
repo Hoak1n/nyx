@@ -171,6 +171,20 @@ impl Auth {
         }
     }
 
+    /// Номер телефона для связи не из дома (remote.rs).
+    pub fn set_iroh(&self, cfg: &Config, dev: &Value, id: &str) {
+        let mut v = lk(&cfg.v);
+        let d = v.get_mut("devices").and_then(|l| l.as_array_mut()).and_then(|l| l.iter_mut().find(|d| d["id"] == dev["id"]));
+        if let Some(d) = d && d["iroh"] != id {
+            d["iroh"] = json!(id);
+            save(v);
+        }
+    }
+
+    pub fn has_iroh(&self, cfg: &Config, id: &str) -> bool {
+        lk(&cfg.v).get("devices").and_then(|d| d.as_array()).is_some_and(|l| l.iter().any(|d| d["iroh"] == id))
+    }
+
     /// Телефон ещё подключён к ПК?
     pub fn exists(&self, cfg: &Config, dev_id: &str) -> bool {
         lk(&cfg.v).get("devices").and_then(|d| d.as_array())

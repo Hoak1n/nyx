@@ -7,6 +7,7 @@ import Icon from './icons';
 import { cameBack, langPref, setLang, T } from './lang';
 import { FadeIn, PressScale } from './motion';
 import { setPref, usePrefs } from './prefs';
+import { canRemote, useRoute } from './remote';
 import { useSaver } from './saver';
 import { loadPref, savePref } from './storage';
 import { C, F } from './theme';
@@ -21,9 +22,10 @@ const SPEEDS = [1.1, 1.6, 2.2, 3, 4];
 
 let wasBack = false;
 
-export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlertsOn, plugins }) {
+export default function SettingsScreen({ conn, onBack, onEditHome, alertsOn, setAlertsOn, plugins }) {
   const p = usePrefs();
   const { mode, setMode } = useSaver();
+  const { away } = useRoute();
   const [fps, setFps] = useState(0);
   // язык только что сменили — показываем то же место, где его переключали
   const page = useRef(null), back = useRef(cameBack && !wasBack);
@@ -85,6 +87,13 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
           <Toggle text={T('Steam докачал игру')} sub={T('Открой Nyx, пока идёт загрузка: в уведомлении будет её ход, а о готовой игре узнаешь сразу')} value={p.steamDone} onChange={setSteam} />
           {plugins ? <Toggle text={T('Плагины ПК')} value={p.pluginNotes} onChange={setPluginNotes} /> : null}
         </Card>
+
+        {canRemote() ? (
+          <Card title={T('Доступ не из дома')}>
+            <Text style={s.sub}>{!conn?.remoteId ? T('Выключен. Включи его в окне Nyx на ПК: Настройки → «Доступ не из дома», потом открой здесь главный экран, пока телефон дома.')
+              : away ? T('Сейчас ПК найден через интернет') : T('Готов: вне дома Nyx сам найдёт ПК через интернет. Главное, чтобы ПК был включён и не спал.')}</Text>
+          </Card>
+        ) : null}
 
         <Card title={T('Защита')}>
           <Toggle text={T('Вход по отпечатку')} sub={lockText || T('При запуске и если Nyx был свёрнут больше минуты')} warn={!!lockText}

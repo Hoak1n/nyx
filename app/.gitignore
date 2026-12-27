@@ -42,3 +42,4 @@ yarn-error.*
 
 # native module builds
 modules/*/android/build/
+modules/*/android/src/main/jniLibs/

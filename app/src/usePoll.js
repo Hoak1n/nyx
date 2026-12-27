@@ -1,6 +1,7 @@
 // Повторяющийся запрос к ПК. Следующий — только после ответа на предыдущий (запросы не копятся),
 // а пока ПК не отвечает — всё реже (до 30 с), чтобы не жечь батарею зря. Вернулись в приложение — сразу свежие данные.
 import { useCallback, useEffect, useRef } from 'react';
+import { useRoute } from './remote';
 import useAppActive from './useAppActive';
 
 const MAX_MS = 30e3;
@@ -12,6 +13,7 @@ export default function usePoll(fn, every, enabled = true) {
   const active = useAppActive();
   const on = enabled && active;
   const again = useRef(null);
+  const { away, n } = useRoute();        // нашлась другая дорога до ПК — спрашиваем сразу
   useEffect(() => {
     if (!on) return undefined;
     let alive = true, timer = null, fails = 0;
@@ -25,7 +27,7 @@ export default function usePoll(fn, every, enabled = true) {
     again.current = () => { fails = 0; clearTimeout(timer); if (every) timer = setTimeout(tick, every); };
     tick();
     return () => { alive = false; again.current = null; clearTimeout(timer); };
-  }, [fn, every, on]);
+  }, [fn, every, on, away, n]);
   return useCallback(() => again.current?.(), []);
 }
 

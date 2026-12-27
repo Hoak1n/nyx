@@ -8,6 +8,7 @@ import { api } from './api';
 import { slower } from './usePoll';
 import { loadPref, savePref } from './storage';
 import { getPrefs } from './prefs';
+import { far } from './remote';
 import { T } from './lang';
 
 const HOLD_MS = 60e3;
@@ -66,6 +67,8 @@ export function useHeatAlerts(conn, enabled) {
     let alive = true, timer = null, running = false, fails = 0;
     const check = async () => {
       if (!alive || running) return;          // уже идёт проверка — вторую цепочку не запускаем
+      // свёрнуты и не дома — ради температуры связь через интернет не держим; вернутся в приложение — проверим сразу
+      if (far() && AppState.currentState !== 'active') return;
       running = true;
       try {
         const st = await api.recentStatus(conn);

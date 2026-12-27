@@ -15,6 +15,8 @@ import usePoll, { keep } from './usePoll';
 import { cancelUpload, listenUploads, sendFiles, startDownload, stopDownload, useDownload, useUploads } from './jobs';
 import { cleanInbox, fmtSize, isMedia } from './transfer';
 import { fromPc, plural, T } from './lang';
+import { thrifty } from './remote';
+import { mayDownload } from './traffic';
 
 function Progress({ p, info }) {
   return (
@@ -47,6 +49,7 @@ const OutThumb = ({ conn, id, name }) => <Thumb uri={useOutThumb(conn, id)} name
 // id — ключ файла в jobs.js: само скачивание живёт там и не обрывается, если строка пропала с экрана
 function FileRow({ id, name, size, sub, fetchChunk, onToast, thumb, go = 0, selecting, selected, onSelect, onLongPress, tile, holdHint, onBusy }) {
   const state = useDownload(id);
+  const ask = useDialog();
   // «скачалось»: строка вспыхивает, галочка выпрыгивает пружинкой
   const flash = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(1)).current;
@@ -64,7 +67,10 @@ function FileRow({ id, name, size, sub, fetchChunk, onToast, thumb, go = 0, sele
       Animated.spring(pop, { toValue: 1, friction: 4, tension: 140, useNativeDriver: true }),
     ]).start();
   }, [state, onToast, flash, pop]);
-  const get = () => startDownload(id, { name, size, fetchChunk });
+  const get = async () => {
+    const paid = thrifty();
+    if (await mayDownload(ask, size)) startDownload(id, { name, size, fetchChunk, paid });
+  };
   const stop = () => stopDownload(id);
   // «скачай» снаружи — только на изменение, не при появлении строки
   const lastGo = useRef(go);
@@ -421,14 +427,14 @@ export default function FilesScreen({ conn, onBack }) {
     try { await sendJobs(jobs); } finally { sendBusy.current = false; }
   };
   const sendJobs = async (jobs) => {
-    const total = jobs.reduce((a, j) => a + j.size, 0);
+    const total = jobs.reduce((a, j) => a + j.size, 0), paid = thrifty();
     const k = await ask({
       title: T('Отправить {0} {1} на ПК?', jobs.length, plural(jobs.length, T('файл'), T('файла'), T('файлов'))),
-      text: pcFiles.auto_accept ? T('Всего {0}. ПК примет их без вопроса.', fmtSize(total)) : T('Всего {0}. На ПК всплывёт окно Nyx — там нужно нажать «Принять».', fmtSize(total)),
+      text: (paid ? `${T('Телефон на мобильном интернете — уйдёт трафик.')}\n` : '') + (pcFiles.auto_accept ? T('Всего {0}. ПК примет их без вопроса.', fmtSize(total)) : T('Всего {0}. На ПК всплывёт окно Nyx — там нужно нажать «Принять».', fmtSize(total))),
       buttons: [{ key: 'no', text: T('Отмена') }, { key: 'ok', text: T('Отправить'), primary: true }],
     });
     if (k !== 'ok') return;
-    await sendFiles(conn, jobs, () => setPicked((l) => (sameNames(l, jobs) ? [] : l.filter((x) => !jobs.some((j) => j.key === x.key)))));
+    await sendFiles(conn, jobs, () => setPicked((l) => (sameNames(l, jobs) ? [] : l.filter((x) => !jobs.some((j) => j.key === x.key)))), paid);
   };
 
   const fresh = (outbox || []).filter((f) => !f.got).length;

@@ -1,0 +1,226 @@
+// Дорога до ПК. Дома ходим к нему прямо по Wi-Fi, а если там его не слышно — через интернет: modules/nyx-remote
+// открывает порт на 127.0.0.1, за которым тот же ПК. Остальной код разницы не замечает: он спрашивает адрес через where().
+// Через интернет ходим, только если это включено в окне Nyx на ПК и телефон хоть раз был с ним дома (conn.remoteId).
+import { requireOptionalNativeModule } from 'expo';
+import * as Network from 'expo-network';
+import { useEffect, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+import nacl from 'tweetnacl';
+import { fromUtf8, unb64, utf8 } from './crypto';
+
+const Native = requireOptionalNativeModule('NyxRemote');
+export const DEFAULT_PORT = 8765;
+const LAN_MS = 2500;          // дома ПК отвечает за десятки миллисекунд
+const AWAY_MS = 12e3;         // найти ПК в интернете: обычно 1–5 с, на плохой связи дольше
+const WAIT_MS = 6e3;          // столько запрос ждёт конца поиска
+const REST_MS = [10e3, 20e3, 40e3, 120e3, 300e3];     // не нашли — столько не ищем снова (ПК, скорее всего, выключен)
+const HOME_EVERY_MS = 60e3;   // на Wi-Fi не из дома: вдруг уже дома
+const HOME_IP = /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./;
+
+export const canRemote = () => { try { return !!Native?.ready(); } catch { return false; } };
+
+export function baseUrl(host, port = DEFAULT_PORT) {
+  const h = host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  return `http://${h.includes(':') ? h : `${h}:${port}`}`;
+}
+
+// dev — чья это дорога (номер телефона на ПК); away — через интернет; port — порт дороги; metered — трафик платный;
+// n растёт, когда пропавший ПК нашёлся: опросы, которые успели замедлиться, спрашивают сразу
+let route = { dev: null, away: false, port: 0, metered: false, n: 0 };
+const subs = new Set();
+function setRoute(p) {
+  const next = { ...route, ...p };
+  if (Object.keys(next).every((k) => next[k] === route[k])) return;
+  route = next;
+  subs.forEach((f) => f());
+}
+/** Адрес для того, кто ходит к ПК сам (экран). */
+export const originOf = (conn, r) => (r.away && r.dev === conn.deviceId ? `http://127.0.0.1:${r.port}` : baseUrl(conn.host, conn.port));
+export const useRoute = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => route);
+const isAway = (conn) => route.away && !!conn.deviceId && route.dev === conn.deviceId;
+/** Экономить: идём через интернет, и он платный. */
+export const thrifty = () => route.away && route.metered;
+
+const metered = () => { try { return !!Native?.metered(); } catch { return false; } };
+
+// ---------- дорога
+let turn = Promise.resolve();        // открываем и закрываем строго по очереди
+const inTurn = (f) => { const p = turn.then(f); turn = p.catch(() => {}); return p; };
+const secrets = new Map();
+// свой ключ для iroh, из ключа телефона: по нему ключ телефона не восстановить
+function secretOf(conn) {
+  if (!secrets.has(conn.sk)) {
+    const what = utf8('nyx-remote-1'), sk = unb64(conn.sk);
+    const all = new Uint8Array(what.length + sk.length);
+    all.set(what); all.set(sk, what.length);
+    secrets.set(conn.sk, nacl.hash(all).slice(0, 32));
+  }
+  return secrets.get(conn.sk);
+}
+let opened = 0;            // порт последней дороги
+// Открыта — вернётся она же; без дела дорога закрывается сама (IDLE_S в lib.rs), тогда откроется новая
+const openRoad = (conn) => inTurn(async () => { opened = await Native.start(secretOf(conn), conn.remoteId); return opened; });
+const closeRoad = () => inTurn(async () => {
+  if (!opened) return;
+  opened = 0;
+  await Native.stop();
+});
+
+async function hears(conn, base, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(`${base}/api/ping`, { signal: ctrl.signal });
+    const info = JSON.parse(fromUtf8(new Uint8Array(await r.arrayBuffer())));
+    return info.app === 'pult' && info.pk === conn.pcPk;       // в чужой сети по этому адресу может быть чужое устройство
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------- где ПК сейчас
+let finding = null, rest = 0, misses = 0, cell = false, homes = [];      // cell — ищем по мобильному интернету
+let patch = () => {};          // записать новое о ПК в подключение (адрес, номер)
+
+function goHome(conn, host) {
+  setRoute({ dev: conn.deviceId, away: false, port: 0, metered: false });
+  if (host !== conn.host) patch(conn, { host });
+  // начатое ещё едет старой дорогой — даём доехать
+  setTimeout(() => { if (!route.away) closeRoad().catch(() => {}); }, 15e3);
+}
+
+async function look(conn) {
+  const net = await Network.getNetworkStateAsync().catch(() => ({}));
+  const none = net.type === Network.NetworkStateType.NONE;
+  if (none) return false;
+  const hosts = [...new Set([conn.host, ...homes])];
+  cell = net.type === Network.NetworkStateType.CELLULAR;
+  // по мобильному интернету домашний адрес не ответит; Tailscale (100.x) — может
+  const near = cell ? hosts.filter((h) => !HOME_IP.test(h)) : hosts;
+  // ждём первого удачного, а не самого медленного
+  const host = await new Promise((done) => {
+    let left = near.length;
+    if (!left) done(null);
+    near.forEach((h) => hears(conn, baseUrl(h, conn.port), LAN_MS).then((ok) => { left -= 1; if (ok) done(h); else if (!left) done(null); }));
+  });
+  if (host) { goHome(conn, host); return true; }
+  for (;;) {
+    const before = opened;
+    const port = await openRoad(conn);
+    const old = !!port && port === before;
+    if (port && await hears(conn, `http://127.0.0.1:${port}`, old ? AWAY_MS / 3 : AWAY_MS)) {
+      setRoute({ dev: conn.deviceId, away: true, port, metered: metered() });
+      return true;
+    }
+    await closeRoad();
+    if (!old) return false;       // старое соединение могло умереть, пока телефон спал, — тогда ещё раз с чистого листа
+  }
+}
+
+/** Найти ПК заново. Один поиск на всех; true — нашли. now — не ждать передышки после неудачи. */
+export function find(conn, now = false) {
+  if (!conn.remoteId || !conn.deviceId || !canRemote()) return Promise.resolve(false);
+  if (finding) return finding;
+  if (!now && Date.now() < rest) return Promise.resolve(false);
+  finding = look(conn).catch(() => false).then((ok) => {
+    const was = misses;
+    misses = ok ? 0 : misses + 1;
+    rest = ok ? 0 : Date.now() + REST_MS[Math.min(misses, REST_MS.length) - 1];
+    if (ok && was) setRoute({ n: route.n + 1 });      // только если ПК правда пропадал: иначе один медленный запрос гонял бы всех по кругу
+    return ok;
+  }).finally(() => { finding = null; });
+  return finding;
+}
+
+let asked = 0;
+/** Адрес ПК для запроса. Идёт поиск — ждём его: незачем стучаться туда, где ПК уже не слышно. null — всё ещё не нашли. */
+export async function where(conn) {
+  asked = Date.now();
+  // далеко и в прошлый раз не нашли: во время передышки не беспокоим ни сеть, ни батарею, потом ищем снова
+  if (conn.remoteId && conn.deviceId && misses && !finding && (isAway(conn) || (cell && HOME_IP.test(conn.host)))) {
+    if (Date.now() < rest) return null;
+    find(conn);
+  }
+  if (conn.remoteId && conn.deviceId && finding) {
+    const slow = Symbol('slow');
+    const r = await Promise.race([finding, new Promise((done) => setTimeout(done, WAIT_MS, slow))]);
+    if (r === slow || (!r && (isAway(conn) || cell))) return null;
+  }
+  if (!isAway(conn)) return { base: baseUrl(conn.host, conn.port), away: false };
+  // свернули — дорогу закрыли, а запрос всё же пришёл (уведомления Steam)
+  const port = await openRoad(conn).catch(() => 0);
+  if (!port) { lost(conn); return null; }
+  if (isAway(conn)) setRoute({ port });
+  return { base: `http://127.0.0.1:${port}`, away: true };
+}
+
+/** Ходим к ПК через интернет. */
+export const far = () => route.away;
+
+/** Фоновое дело закончено: приложение свёрнуто — дорогу закрываем сразу, не дожидаясь тишины. */
+export const rested = () => (AppState.currentState === 'active' ? Promise.resolve() : closeRoad().catch(() => {}));
+
+/** Запрос не прошёл. */
+export function lost(conn) { find(conn); }
+
+let meeting = false;
+/** ПК в сводке сказал, можно ли к нему не из дома (st.remote). hello — познакомиться: { remote, hosts }. */
+export async function learn(conn, remote, hello) {
+  if (remote === undefined || meeting || !canRemote()) return;       // поля нет — старый Nyx на ПК
+  if (!remote) { if (conn.remoteId) patch(conn, { remoteId: null }); return; }
+  if (conn.remoteId === remote.id && remote.known) return;
+  meeting = true;
+  try {
+    const r = await hello(conn, Native.publicId(secretOf(conn)));
+    if (r.remote) patch(conn, { remoteId: r.remote });
+  } catch { /* в следующий раз */ } finally { meeting = false; }
+}
+
+/** Живёт в App: следит за сетью и за тем, свёрнуто ли приложение. save(p) — дополнить подключение. hello — см. learn. */
+export function useRemote(conn, save, hello) {
+  const id = conn?.remoteId, dev = conn?.deviceId;
+  useEffect(() => { patch = (c, p) => save(c.deviceId, p); return () => { patch = () => {}; }; }, [save]);
+  useEffect(() => {
+    if (!id || !dev || conn.needsKey || !canRemote()) {
+      setRoute({ dev: null, away: false, port: 0, metered: false });
+      homes = [];
+      closeRoad().catch(() => {});
+      return undefined;
+    }
+    let hidden = 0, home = null;
+    const tryHome = async () => {
+      if (!route.away || finding || AppState.currentState !== 'active') return;
+      const net = await Network.getNetworkStateAsync().catch(() => ({}));
+      if (net.type === Network.NetworkStateType.CELLULAR || net.type === Network.NetworkStateType.NONE) return;
+      // роутер мог дать ПК новый адрес — каждый раз узнаём его у самого ПК
+      const r = await hello(conn, Native.publicId(secretOf(conn))).catch(() => null);
+      if (r?.hosts) homes = r.hosts;
+      for (const h of [...new Set([conn.host, ...homes])]) {
+        if (await hears(conn, baseUrl(h, conn.port), LAN_MS)) { if (route.away) goHome(conn, h); return; }
+      }
+    };
+    find(conn, true).then(tryHome);
+    const every = setInterval(tryHome, HOME_EVERY_MS);
+    let was = null;
+    const net = Network.addNetworkStateListener((s) => {
+      const now = `${s.type}|${s.isConnected}`;
+      if (now === was) return;
+      was = now;
+      cell = false;            // новая сеть — узнаем заново
+      try { Native.networkChanged(); } catch { /* */ }
+      if (route.away) setRoute({ metered: metered() });
+      clearTimeout(home);
+      // новая сеть первые секунды ещё не работает
+      home = setTimeout(() => { if (AppState.currentState === 'active') { if (route.away && !misses) tryHome(); else find(conn, true).then(tryHome); } }, 1500);
+    });
+    const app = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') { hidden ||= Date.now(); return; }
+      // телефон спал — старое соединение, скорее всего, умерло, и сеть могла смениться
+      if (hidden && Date.now() - hidden > 15e3 && Date.now() - asked > 10e3) closeRoad().then(() => find(conn, true)).catch(() => {});
+      hidden = 0;
+    });
+    return () => { clearInterval(every); clearTimeout(home); net.remove(); app.remove(); };
+  }, [id, dev, conn?.host, conn?.needsKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+}
