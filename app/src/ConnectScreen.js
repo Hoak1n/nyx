@@ -1,0 +1,309 @@
+// Подключение телефона к ПК. Три способа:
+//   1) QR из окна Nyx на ПК (там адрес + одноразовый код) — ничего не вводишь;
+//   2) выбрать найденный в Wi-Fi ПК и ввести код из 6 символов (меняется каждые 30 с);
+//   3) выбрать ПК и войти паролем (если он задан в окне Nyx на ПК).
+// Результат — постоянный ключ этого телефона; он сохраняется, и вход больше не нужен.
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { api, DEFAULT_PORT, isNyx } from './api';
+import { firstReachable, scanNetwork } from './discovery';
+import { fingerprint } from './crypto';
+import Icon from './icons';
+import { C, F } from './theme';
+import { T } from './lang';
+
+export default function ConnectScreen({ initial, onConnected }) {
+  const [mode, setMode] = useState('list'); // list | scan | code | password | manual
+  const [pcs, setPcs] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [pc, setPc] = useState(null);       // выбранный ПК
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const scanId = useRef(0);
+
+  const search = useCallback(async () => {
+    const id = ++scanId.current;
+    setSearching(true);
+    setPcs([]);
+    await scanNetwork(
+      (found) => { if (id === scanId.current) setPcs((list) => [...list.filter((p) => p.host !== found.host), found]); },
+      () => id !== scanId.current,
+    );
+    if (id === scanId.current) setSearching(false);
+  }, []);
+
+  useEffect(() => { search(); return () => { scanId.current++; }; }, [search]);
+
+  function choose(p) {
+    setPc(p);
+    setError('');
+    setMode('code');
+  }
+
+  function back() {
+    setError('');
+    setMode('list');
+  }
+
+  // «Назад» на Android: со сканера/кода/пароля — на шаг назад, а не выход из приложения
+  useEffect(() => {
+    if (mode === 'list') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setError('');
+      setMode(mode === 'password' ? 'code' : 'list');
+      return true;
+    });
+    return () => sub.remove();
+  }, [mode]);
+
+  async function finish(fn) {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Этот ПК уже был подключён, а ключ у него теперь другой? Тогда это может быть подделка в сети —
+  // код и пароль ему не отдаём, только заново по QR (в QR ключ настоящего ПК).
+  function checkKnown(target) {
+    if (initial?.pcPk && target.pcId === initial.pcId && target.pcPk !== initial.pcPk) {
+      throw new Error(T('Ключ этого ПК изменился. Подключись заново по QR-коду из окна Nyx.'));
+    }
+  }
+  const submitCode = (code) => finish(async () => { checkKnown(pc); onConnected(await api.pair(pc, code)); });
+  const submitPassword = (pw) => finish(async () => { checkKnown(pc); onConnected(await api.login(pc, pw)); });
+
+  async function onQr(data) {
+    let q;
+    try { q = JSON.parse(data); } catch { q = null; }
+    if (!q || q.nyx !== 1 || !Array.isArray(q.h) || !q.c || typeof q.k !== 'string') {
+      setError(T('Это не QR от Nyx. Открой окно Nyx на ПК (значок в трее).'));
+      setMode('list');
+      return;
+    }
+    setMode('list');
+    await finish(async () => {
+      const hit = await firstReachable(q.h, q.p || DEFAULT_PORT, q.id, q.k);
+      if (!hit) throw new Error(T('ПК не отвечает. Телефон и ноутбук в одной Wi-Fi сети?'));
+      onConnected(await api.pair(hit, q.c));
+    });
+  }
+
+  if (mode === 'scan') return <QrScanner onScanned={onQr} onCancel={back} />;
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+        {mode === 'list' && (
+          <>
+            <Text style={s.logo}>Nyx</Text>
+            <Text style={s.lead}>
+              {initial?.needsKey
+                ? T('Этот телефон отключили от ПК. Подключись заново.')
+                : T('Подключи телефон к ПК. Окно Nyx на ПК открывается кликом по значку в трее.')}
+            </Text>
+
+            <Pressable style={({ pressed }) => [s.primary, pressed && s.pressed]} onPress={() => { setError(''); setMode('scan'); }} disabled={busy}>
+              {busy ? <ActivityIndicator color="#fff" /> : (
+                <><Icon name="qr" color="#fff" size={24} /><Text style={s.primaryText}>{T('Сканировать QR')}</Text></>
+              )}
+            </Pressable>
+            {error ? <Text style={s.error}>{error}</Text> : null}
+
+            <View style={s.sectionRow}>
+              <Text style={s.section}>{T('Или выбери ПК и введи код')}</Text>
+              {searching ? <ActivityIndicator color={C.muted} size="small" /> : (
+                <Pressable onPress={search} hitSlop={12}><Icon name="refresh" color={C.muted} size={20} /></Pressable>
+              )}
+            </View>
+            {pcs.map((p) => (
+              <Pressable key={p.host} style={({ pressed }) => [s.pc, pressed && s.pressed]} onPress={() => choose(p)}>
+                <Icon name="laptop" color={C.accent2} />
+                <View style={{ flex: 1 }}>
+                  <Text style={s.pcName}>{p.pcName || T('ПК')}</Text>
+                  <Text style={s.pcHost}>{p.host}{initial?.pcPk && p.pcPk === initial.pcPk ? T(' · твой ПК') : ''}</Text>
+                </View>
+                <Icon name="chevron" color={C.dim} size={18} />
+              </Pressable>
+            ))}
+            {!searching && pcs.length === 0 && (
+              <Text style={s.hint}>{T('В этой сети ПК с Nyx не нашёлся. Проверь, что Nyx запущен на ПК и телефон в той же Wi-Fi.')}</Text>
+            )}
+            <Pressable onPress={() => { setError(''); setMode('manual'); }} hitSlop={8}>
+              <Text style={s.link}>{T('Ввести адрес вручную')}</Text>
+            </Pressable>
+          </>
+        )}
+
+        {mode === 'manual' && <ManualHost onBack={back} onFound={choose} />}
+
+        {mode === 'code' && pc && (
+          <CodeEntry pc={pc} busy={busy} error={error} onBack={back} onSubmit={submitCode}
+                     onPassword={pc.hasPassword ? () => { setError(''); setMode('password'); } : null} />
+        )}
+
+        {mode === 'password' && pc && (
+          <PasswordEntry pc={pc} busy={busy} error={error} onBack={() => { setError(''); setMode('code'); }} onSubmit={submitPassword} />
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+// ---------------- части экрана ----------------
+
+function Header({ title, sub, onBack }) {
+  return (
+    <>
+      <Pressable onPress={onBack} hitSlop={12} style={s.back}><Icon name="back" color={C.muted} /></Pressable>
+      <Text style={s.title}>{title}</Text>
+      {sub ? <Text style={s.lead}>{sub}</Text> : null}
+    </>
+  );
+}
+
+function CodeEntry({ pc, busy, error, onBack, onSubmit, onPassword }) {
+  const [code, setCode] = useState('');
+  const sent = useRef('');   // этот код уже отправлен — вставка/двойное событие не отправит его второй раз
+  useEffect(() => { if (error) sent.current = ''; }, [error]);   // не прошёл (сеть) — тот же код можно отправить снова
+  const clean = (t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  function change(t) {
+    const c = clean(t);
+    setCode(c);
+    if (c.length < 6) sent.current = '';
+    else if (!busy && sent.current !== c) { sent.current = c; onSubmit(c); }   // 6 символов — отправляем сами
+  }
+  return (
+    <>
+      <Header title={pc.pcName || T('ПК')} sub={T('Введи код из окна Nyx на ПК. Он меняется каждые 30 секунд.')} onBack={onBack} />
+      {pc.pcPk ? <Text style={s.fp}>{T('Отпечаток ПК: ')}<Text style={s.fpCode}>{fingerprint(pc.pcPk)}</Text>{T(' — должен совпасть с окном Nyx')}</Text> : null}
+      <TextInput style={s.code} value={code} onChangeText={change} autoFocus autoCapitalize="characters"
+                 autoCorrect={false} maxLength={7} placeholder="K7Q M2X" placeholderTextColor={C.line}
+                 keyboardType={Platform.OS === 'android' ? 'visible-password' : 'default'} />
+      {busy ? <ActivityIndicator color={C.accent2} style={{ marginTop: 8 }} /> : null}
+      {error ? <Text style={s.error}>{error}</Text> : null}
+      {onPassword && (
+        <Pressable onPress={onPassword} style={s.alt}>
+          <Icon name="key" color={C.muted} size={18} /><Text style={s.link}>{T('Войти паролем')}</Text>
+        </Pressable>
+      )}
+    </>
+  );
+}
+
+function PasswordEntry({ pc, busy, error, onBack, onSubmit }) {
+  const [pw, setPw] = useState('');
+  return (
+    <>
+      <Header title={pc.pcName || T('ПК')} sub={T('Пароль из окна Nyx на ПК.')} onBack={onBack} />
+      {pc.pcPk ? <Text style={s.fp}>{T('Отпечаток ПК: ')}<Text style={s.fpCode}>{fingerprint(pc.pcPk)}</Text>{T(' — должен совпасть с окном Nyx')}</Text> : null}
+      <TextInput style={s.input} value={pw} onChangeText={setPw} secureTextEntry autoFocus placeholder={T('Пароль')}
+                 placeholderTextColor={C.dim} onSubmitEditing={() => pw && onSubmit(pw)} />
+      {error ? <Text style={s.error}>{error}</Text> : null}
+      <Pressable style={({ pressed }) => [s.primary, pressed && s.pressed]} onPress={() => pw && onSubmit(pw)} disabled={busy}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.primaryText}>{T('Войти')}</Text>}
+      </Pressable>
+    </>
+  );
+}
+
+function ManualHost({ onBack, onFound }) {
+  const [host, setHost] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function check() {
+    setBusy(true);
+    setError('');
+    try {
+      const info = await api.ping({ host });
+      if (!isNyx(info)) throw new Error(T('По этому адресу отвечает не Nyx.'));
+      onFound({ host: host.trim(), pcName: info.pc_name, pcId: info.pc_id, pcPk: info.pk, hasPassword: info.has_password });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Header title={T('Адрес ПК')} sub={T('Адрес написан в окне Nyx на ПК, под QR-кодом.')} onBack={onBack} />
+      <TextInput style={s.input} value={host} onChangeText={setHost} placeholder="192.168.1.5" placeholderTextColor={C.dim}
+                 autoCapitalize="none" autoCorrect={false} keyboardType="url" autoFocus onSubmitEditing={check} />
+      {error ? <Text style={s.error}>{error}</Text> : null}
+      <Pressable style={({ pressed }) => [s.primary, pressed && s.pressed]} onPress={check} disabled={busy || !host.trim()}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.primaryText}>{T('Дальше')}</Text>}
+      </Pressable>
+    </>
+  );
+}
+
+function QrScanner({ onScanned, onCancel }) {
+  const [perm, requestPerm] = useCameraPermissions();
+  const done = useRef(false);   // камера присылает один QR много раз подряд — берём первый
+
+  useEffect(() => { if (perm && !perm.granted && perm.canAskAgain) requestPerm(); }, [perm, requestPerm]);
+
+  if (!perm) return <View style={s.scanWrap} />;
+  if (!perm.granted) {
+    return (
+      <View style={[s.scanWrap, { padding: 24, justifyContent: 'center' }]}>
+        <Text style={s.title}>{T('Нужна камера')}</Text>
+        <Text style={s.lead}>{T('Без доступа к камере QR не отсканировать. Можно подключиться по коду.')}</Text>
+        <Pressable style={s.primary} onPress={requestPerm}><Text style={s.primaryText}>{T('Разрешить камеру')}</Text></Pressable>
+        <Pressable onPress={onCancel} hitSlop={8}><Text style={s.link}>{T('Назад')}</Text></Pressable>
+      </View>
+    );
+  }
+  return (
+    <View style={s.scanWrap}>
+      <CameraView style={StyleSheet.absoluteFill} facing="back"
+                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                  onBarcodeScanned={({ data }) => { if (!done.current) { done.current = true; onScanned(data); } }} />
+      <View style={s.scanOverlay} pointerEvents="box-none">
+        <Text style={s.scanText}>{T('Наведи на QR в окне Nyx на ПК')}</Text>
+        <View style={s.scanFrame} />
+        <Pressable style={s.scanCancel} onPress={onCancel}><Text style={s.primaryText}>{T('Отмена')}</Text></Pressable>
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  fp: { fontFamily: F.regular, fontSize: 13, color: C.muted, marginTop: -6, marginBottom: 14, lineHeight: 19 },
+  fpCode: { fontFamily: F.black, color: C.text, letterSpacing: 1 },
+  wrap: { flexGrow: 1, padding: 24, paddingTop: 40 },
+  logo: { fontFamily: F.black, fontSize: 48, color: C.text, marginBottom: 6 },
+  title: { fontFamily: F.black, fontSize: 30, color: C.text, marginBottom: 6 },
+  lead: { fontFamily: F.regular, fontSize: 15, color: C.muted, lineHeight: 22, marginBottom: 24 },
+  back: { alignSelf: 'flex-start', marginBottom: 16, marginLeft: -4 },
+  primary: { flexDirection: 'row', gap: 10, backgroundColor: C.accent, borderRadius: 28, height: 58,
+             alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  primaryText: { fontFamily: F.black, fontSize: 16, color: '#fff' },
+  pressed: { opacity: 0.8 },
+  error: { fontFamily: F.medium, color: C.danger, fontSize: 14, marginTop: 12, lineHeight: 20 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 34, marginBottom: 10 },
+  section: { fontFamily: F.bold, fontSize: 14, color: C.muted },
+  pc: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line,
+        borderRadius: 20, padding: 16, marginBottom: 10 },
+  pcName: { fontFamily: F.bold, fontSize: 16, color: C.text },
+  pcHost: { fontFamily: F.regular, fontSize: 13, color: C.dim, marginTop: 1 },
+  hint: { fontFamily: F.regular, fontSize: 14, color: C.dim, lineHeight: 20, marginBottom: 6 },
+  link: { fontFamily: F.bold, fontSize: 14, color: C.accent2, marginTop: 14 },
+  alt: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'center', marginTop: 18 },
+  code: { fontFamily: F.black, fontSize: 40, letterSpacing: 8, color: C.text, textAlign: 'center', backgroundColor: C.card,
+          borderWidth: 1, borderColor: C.line, borderRadius: 22, paddingVertical: 18 },
+  input: { backgroundColor: C.card, borderColor: C.line, borderWidth: 1, borderRadius: 16, color: C.text,
+           fontFamily: F.medium, fontSize: 16, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 8 },
+  scanWrap: { flex: 1, backgroundColor: '#000' },
+  scanOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 60 },
+  scanText: { fontFamily: F.bold, fontSize: 16, color: '#fff', backgroundColor: 'rgba(10,7,19,0.7)', paddingHorizontal: 16,
+              paddingVertical: 8, borderRadius: 14, overflow: 'hidden' },
+  scanFrame: { width: 250, height: 250, borderRadius: 28, borderWidth: 3, borderColor: C.accent2 },
+  scanCancel: { backgroundColor: 'rgba(10,7,19,0.8)', borderRadius: 26, paddingHorizontal: 36, paddingVertical: 14 },
+});

@@ -1,0 +1,6 @@
+<!-- голова котика Nyx (src/catShape.js), глаза прорезаны: Android красит значок уведомления одним цветом -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="1090" android:viewportHeight="1090">
+  <group android:translateX="-80" android:translateY="-80">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M270 120L546 516Q625 498 704 516L980 120C1045 330 1045 490 976 678Q988 712 1030 715C975 880 750 965 625 1136C500 965 275 880 220 715Q262 712 274 678C205 490 205 330 270 120zM316 741C430 738 550 790 570 885C455 888 355 885 316 741zM934 741C820 738 700 790 680 885C795 888 895 885 934 741z" />
+  </group>
+</vector>
