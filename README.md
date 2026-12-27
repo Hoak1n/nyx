@@ -1,77 +1,126 @@
-<!-- ЧЕРНОВИК: перед открытием добавить снимки, Nyx.apk и лицензию -->
-<p align="center"><img src="docs/banner.png" alt="Nyx: телефон как пульт для компьютера" width="100%"></p>
+<!-- before going public: add screenshots, Nyx.apk and a license -->
+<p align="center"><b>English</b> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a></p>
+
+<p align="center"><img src="docs/banner-en.png" alt="Nyx: your phone as a PC remote" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/Hoak1n/nyx/releases/latest/download/Nyx-Setup.exe"><img src="docs/windows.svg" alt="Скачать для Windows" height="64"></a>
-  <a href="https://github.com/Hoak1n/nyx/releases/latest/download/Nyx.apk"><img src="docs/android.svg" alt="Скачать для Android" height="64"></a>
+  <a href="https://github.com/Hoak1n/nyx/releases/latest/download/Nyx-Setup.exe"><img src="docs/windows-en.png" alt="Get Nyx for Windows" height="64"></a>
+  &nbsp;
+  <a href="https://github.com/Hoak1n/nyx/releases/latest/download/Nyx.apk"><img src="docs/android-en.png" alt="Get Nyx for Android" height="64"></a>
 </p>
 
-<p align="center"><a href="#установка">Установка</a> | <a href="#безопасность">Безопасность</a> | <a href="#обновления">Обновления</a></p>
+<br>
 
-<!-- СЮДА: снимки окна на ПК и телефона в ряд (docs/pc.png, docs/phone-1.png, docs/phone-2.png) -->
+<img src="docs/screen.png" alt="A laptop and a phone showing the same screen" width="48%" align="right">
 
-## Что умеет
+### Your PC screen, in your hand
 
-<table>
-<tr>
-<td width="33%" valign="top"><h3>🖥️ Экран ПК</h3>Виден на телефоне, можно двигать мышку и печатать. 30 кадров в секунду, по кнопке 60.</td>
-<td width="33%" valign="top"><h3>📁 Файлы</h3>Забрать с ПК, отправить на ПК, найти нужный по имени на всех дисках.</td>
-<td width="33%" valign="top"><h3>🎮 Программы</h3>Что нагружает ПК, закрыть зависшее, запустить программу или игру из Steam.</td>
-</tr>
-<tr>
-<td valign="top"><h3>🌡️ Система</h3>Температура, нагрузка, память, диски и графики.</td>
-<td valign="top"><h3>🌙 Питание</h3>Заблокировать, усыпить, выключить сразу, по таймеру или когда закроется игра.</td>
-<td valign="top"><h3>📋 Буфер обмена</h3>Текст с телефона на ПК и обратно.</td>
-</tr>
-</table>
+See the desktop on your phone, move the mouse with a finger and type from the phone keyboard.
 
-## Установка
+Runs at 30 frames per second. Tap the button to switch to 60.
 
-### 1. Компьютер (Windows 10 или 11)
+<br clear="both">
+<br>
 
-1. Скачай `Nyx-Setup.exe` и запусти.
-2. Если появилось синее окно «Система Windows защитила ваш компьютер», нажми **Подробнее** → **Выполнить в любом случае**. [Почему оно появляется](#почему-windows-предупреждает)
-3. Выбери папку и нажми **Установить**. Права администратора не нужны.
-4. Если Windows спросит про доступ к сети, разреши его для **частных** сетей. Без этого телефон не увидит ПК.
+<img src="docs/files.png" alt="Files moving from a laptop to a phone" width="48%" align="left">
 
-### 2. Телефон (Android)
+### Files without a cable
 
-1. Скачай `Nyx.apk` на телефон и открой.
-2. Android попросит разрешить установку из этого источника. Разреши: приложения нет в Google Play.
-3. Открой Nyx и отсканируй QR-код из окна на ПК. Телефон и ПК должны быть в одной сети.
+Browse folders on the PC, save what you need to the phone, or send files back.
 
-Вне дома Nyx работает через [Tailscale](https://tailscale.com), если он включён и на ПК, и на телефоне.
+Search by name looks through every drive. Copied text goes both ways too.
 
-## Почему Windows предупреждает
+<br clear="both">
+<br>
 
-Так Windows встречает программы без платного сертификата издателя. У Nyx его нет. Предупреждение не значит, что найден вирус, но и не доказывает обратного. Скачивай Nyx только с этой страницы.
+<img src="docs/apps.png" alt="A list of running apps and a temperature dial" width="48%" align="right">
 
-## Безопасность
+### Apps and temperature
 
-- Телефон подключается только по коду с экрана ПК или по паролю, если его задать.
-- Всё между телефоном и ПК зашифровано, ключи есть только у них.
-- ПК отвечает только домашним сетям и Tailscale. Запросы из интернета он отклоняет.
-- Системные папки и данные программ телефон не видит. Доступ к дискам можно выключить совсем.
-- Файлы с телефона ПК принимает только после кнопки «Принять».
-- Потерян телефон? В окне Nyx нажми «Отключить», и его ключ перестанет работать.
+Find out what is slowing the PC down and close an app that hangs. Launch a program or a Steam game from the sofa.
 
-## Обновления
+CPU and GPU temperature, load, memory and drives, with charts.
 
-Раз в сутки Nyx на ПК проверяет, нет ли новой версии. Ставит её, когда не мешает: окно закрыто, телефон не подключён. Принимаются только файлы с подписью автора. Если новая версия не запустилась, возвращается прежняя. Выключить можно в настройках.
+<br clear="both">
+<br>
 
-## Удаление
+<img src="docs/power.png" alt="A clock with a sleeping moon, lock and power buttons" width="48%" align="left">
 
-«Параметры» → «Приложения» → Nyx → «Удалить», или снова запусти `Nyx-Setup.exe`. Принятые файлы остаются на месте.
+### Good night, PC
+
+Lock it, put it to sleep or shut it down without getting up.
+
+Shutdown can wait for a timer or until you close the game.
+
+<br clear="both">
+<br>
+
+## Install
+
+**On the PC** (Windows 10 or 11)
+
+1. Download `Nyx-Setup.exe` and run it. If Windows shows a blue warning, choose **More info**, then **Run anyway**.
+2. Pick a folder and press **Установить** (Install). No administrator rights needed.
+3. If Windows asks about network access, allow it for **private** networks. Otherwise the phone will not find the PC.
+
+**On the phone** (Android)
+
+1. Download `Nyx.apk`, open it and allow installing from this source. Nyx is not on Google Play.
+2. Open Nyx and scan the QR code from the window on your PC. Both devices must be on the same network.
+
+> The app itself is in Russian for now.
 
 <details>
-<summary><b>Сборка из исходников</b></summary>
+<summary><b>Why does Windows show a warning?</b></summary>
+<br>
 
-Нужны [Rust](https://rustup.rs) и Visual Studio Build Tools с компонентом C++.
+Windows does this for programs without a paid publisher certificate, and Nyx has none. The warning does not mean a virus was found, but it does not rule one out either. Download Nyx only from this page.
+
+</details>
+
+## Security
+
+- A phone connects only with the code from the PC screen, or with a password if you set one.
+- Everything between the phone and the PC is encrypted. Only these two devices have the keys.
+- The PC answers only home networks and Tailscale, and rejects requests from the internet.
+- The phone cannot see system folders or the private data of your programs. You can turn off access to drives completely.
+- The PC accepts files from the phone only after you press Accept.
+- Lost your phone? Press Disconnect in the Nyx window and its key stops working.
+
+<details>
+<summary><b>Using Nyx away from home</b></summary>
+<br>
+
+Turn on [Tailscale](https://tailscale.com) on both the PC and the phone. Nyx will connect through it.
+
+</details>
+
+<details>
+<summary><b>Updates</b></summary>
+<br>
+
+Once a day Nyx on the PC checks for a new version. It installs quietly when the window is closed and the phone is not connected. Only files signed by the author are accepted. If a new version fails to start, the previous one comes back. You can turn this off in the settings.
+
+</details>
+
+<details>
+<summary><b>Uninstall</b></summary>
+<br>
+
+Open Windows Settings, then Apps, find Nyx and choose Uninstall. Or run `Nyx-Setup.exe` again. Files you received stay where they are.
+
+</details>
+
+<details>
+<summary><b>Build from source</b></summary>
+<br>
+
+You need [Rust](https://rustup.rs) and Visual Studio Build Tools with the C++ component.
 
 ```
 cargo build --profile dist
 ```
 
-Готовый файл: `target/dist/nyxd.exe`. Если переименовать его в `Nyx-Setup.exe`, он откроется как установщик.
+The result is `target/dist/nyxd.exe`. Rename it to `Nyx-Setup.exe` and it opens as the installer.
 
 </details>
