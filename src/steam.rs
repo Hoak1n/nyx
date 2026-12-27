@@ -59,6 +59,13 @@ fn parse_acf(acf: &str) -> std::collections::HashMap<String, String> {
     m
 }
 
+/// Ход загрузки в процентах; None — не качается. Качается = UpdateRunning(256) или UpdateStarted(1024), не на паузе (512).
+/// Всё скачано, а флаги ещё стоят — Steam устанавливает: это ещё не «докачал», 100%.
+fn progress(flags: u64, todo: u64, done: u64) -> Option<u64> {
+    (flags & (256 | 1024) != 0 && flags & 512 == 0 && todo > 0)
+        .then(|| if done >= todo { 100 } else { ((done as f64 * 100.0 / todo as f64) as u64).min(99) })
+}
+
 static GAMES: Mutex<Option<(Instant, Vec<Value>)>> = Mutex::new(None);
 
 /// Установленные игры: [{id, name, last, update?}], недавние первыми. Кэш 5 с (видно, как идёт загрузка).
@@ -88,10 +95,9 @@ pub fn games() -> Vec<Value> {
             }
             let last = num("LastPlayed") as i64;
             let mut game = json!({"id": id_n, "name": name, "last": last, "dir": acf.get("installdir").cloned().unwrap_or_default()});
-            // качается = UpdateRunning(256) или UpdateStarted(1024), не на паузе (512)
             let (flags, todo, done) = (num("StateFlags"), num("BytesToDownload"), num("BytesDownloaded"));
-            if flags & (256 | 1024) != 0 && flags & 512 == 0 && todo > 0 && done < todo {
-                game["update"] = json!(((done as f64 * 100.0 / todo as f64).round() as u64).min(100));
+            if let Some(pct) = progress(flags, todo, done) {
+                game["update"] = json!(pct);
             }
             // 4 — установлена полностью; Steam сам пишет, когда закончил и сколько качал
             if flags == 4 && todo > 0 {
@@ -109,6 +115,11 @@ pub fn games() -> Vec<Value> {
 /// Что качается прямо сейчас: [{name, pct}].
 pub fn downloading() -> Vec<Value> {
     games().iter().filter_map(|g| Some(json!({"name": g["name"], "pct": g.get("update")?}))).collect()
+}
+
+/// Запущен ли сам Steam: закрытый посреди загрузки, он оставляет в файлах игры «качается».
+pub fn is_running() -> bool {
+    crate::apps::exe_paths().iter().any(|p| p.to_ascii_lowercase().ends_with("\\steam.exe"))
 }
 
 /// Корни «steamapps\common\» в нижнем регистре, с разделителем на конце.
@@ -169,4 +180,19 @@ pub fn launch(appid: u64) -> Result<String, String> {
         .and_then(|g| g["name"].as_str().map(String::from)).ok_or("Игра не найдена")?;
     crate::procs::shell_open(&format!("steam://rungameid/{appid}")).map_err(|_| "Steam не запустился".to_string())?;
     Ok(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_covers_install() {
+        assert_eq!(progress(4, 100, 100), None); // установлена
+        assert_eq!(progress(1026, 200, 50), Some(25));
+        assert_eq!(progress(1026, 1000, 999), Some(99)); // 100 — только когда скачано всё
+        assert_eq!(progress(1026, 200, 200), Some(100)); // скачано, идёт установка
+        assert_eq!(progress(1026 | 512, 200, 50), None); // пауза
+        assert_eq!(progress(1026, 0, 0), None);
+    }
 }

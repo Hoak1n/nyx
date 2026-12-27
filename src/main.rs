@@ -155,7 +155,10 @@ fn games_list(_: &Ctx, _: &Value, _: &Value) -> R {
 fn games_done(_: &Ctx, _: &Value, b: &Value) -> R {
     let now = (crypto::now_ms() / 1000.0) as i64;
     let done = b["since"].as_i64().map(steam::done_since).unwrap_or_default();
-    let loading = steam::downloading();
+    let mut loading = steam::downloading();
+    if !loading.is_empty() && !steam::is_running() {
+        loading.clear();
+    }
     Ok(json!({"now": now, "done": done, "busy": !loading.is_empty(), "loading": loading}).into())
 }
 
