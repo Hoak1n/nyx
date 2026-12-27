@@ -133,7 +133,7 @@ impl Auth {
         let tell = v.get("notify_new_device").and_then(|x| x.as_bool()).unwrap_or(true);
         save(v);
         if tell {
-            crate::tray::notify(&format!("Подключился новый телефон: {name}"));
+            crate::tray::notify(&crate::lang::tr("Подключился новый телефон: {0}", &[&name]));
         }
         id
     }

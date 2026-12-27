@@ -307,6 +307,10 @@ html:not(.live) .snow{display:none}
 
 html.asleep .fun-cat{animation-play-state:paused!important}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+html:lang(en) #fun{display:none!important}      /* раздел с котиками есть только на русском */
+.seg{display:flex;gap:3px;padding:3px;border-radius:13px;background:rgba(20,15,37,.72);border:1px solid var(--line)}
+.seg button{padding:5px 12px;border-radius:10px;font-weight:700;font-size:13px;color:var(--muted);white-space:nowrap}
+.seg button:hover{color:var(--text)}.seg button[aria-checked=true]{background:var(--acc);color:#fff}
 </style>
 </head>
 <body data-view="main">
@@ -384,6 +388,12 @@ html.asleep .fun-cat{animation-play-state:paused!important}
       <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Телефону видны диски" id="sw-drives"></button>
     </div>
     <div class="sec">Вид</div>
+    <div class="row" id="lang-row">
+      <div><div class="rt">Язык</div></div>
+      <div class="seg ml" role="radiogroup" aria-label="Язык" id="lang">
+        <button type="button" role="radio" data-v="auto">Как в Windows</button><button type="button" role="radio" data-v="ru">Русский</button><button type="button" role="radio" data-v="en">English</button>
+      </div>
+    </div>
     <div class="row">
       <div><div class="rt">Матовое стекло</div><div class="rs">Сквозь окно размыто видно то, что под ним. Нужна Windows 11</div></div>
       <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Матовое стекло" id="sw-glass"></button>
@@ -455,6 +465,7 @@ html.asleep .fun-cat{animation-play-state:paused!important}
 <div id="toast"></div>
 
 <script>
+/*LANG*/
 const TOKEN = location.hash.slice(1);
 const $ = (id) => document.getElementById(id);
 const PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18h3"/></svg>';
@@ -614,7 +625,7 @@ async function call(path, body) {
     headers: { 'X-Nyx-Local': TOKEN, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || 'Ошибка');
+  if (!r.ok) throw new Error(fromPc(j.detail || T('Ошибка')));
   return j;
 }
 
@@ -636,7 +647,7 @@ function go(view) {
   if (view === 'fun') showFun();
   document.body.dataset.view = view;
   for (const v of ['main', 'settings', 'fun', 'files', 'log']) $('v-' + v).classList.toggle('on', v === view);
-  $('title2').textContent = { settings: 'Настройки', fun: 'На трусики', files: 'Файлы на телефон', log: 'История' }[view] || '';
+  $('title2').textContent = { settings: T('Настройки'), fun: 'На трусики', files: T('Файлы на телефон'), log: T('История') }[view] || '';
   if (view === 'files') loadOutbox();
   if (view === 'log') loadLog();
   if (view === 'main') document.activeElement?.blur();
@@ -663,27 +674,27 @@ async function loadLog() {
   const key = logFilter + JSON.stringify(items);
   if (key === lastLog) return;               // ничего нового — не перерисовываем (не сбиваем прокрутку)
   lastLog = key;
-  if (!items.length && logFilter === 'warn') { $('llist').innerHTML = '<div class="lempty">Ничего подозрительного: чужих устройств и попыток залезть в закрытые папки не было.</div>'; return; }
-  if (!items.length) { $('llist').innerHTML = '<div class="lempty">Пока пусто. Здесь появится всё, что делали с телефона: выключение, запуск игр, файлы, буфер обмена, экран.</div>'; return; }
+  if (!items.length && logFilter === 'warn') { $('llist').innerHTML = '<div class="lempty">' + T('Ничего подозрительного: чужих устройств и попыток залезть в закрытые папки не было.') + '</div>'; return; }
+  if (!items.length) { $('llist').innerHTML = '<div class="lempty">' + T('Пока пусто. Здесь появится всё, что делали с телефона: выключение, запуск игр, файлы, буфер обмена, экран.') + '</div>'; return; }
   const dayOf = (d) => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const x = new Date(d); x.setHours(0, 0, 0, 0);
     const diff = Math.round((today - x) / 864e5);
-    return diff === 0 ? 'Сегодня' : diff === 1 ? 'Вчера' : x.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' });
+    return diff === 0 ? T('Сегодня') : diff === 1 ? T('Вчера') : x.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', weekday: 'short' });
   };
   let html = '', day = '';
   for (const e of items) {
     const d = new Date(e.t * 1000), dd = dayOf(d);
     if (dd !== day) { html += `<div class="lday">${esc(dd)}</div>`; day = dd; }
-    const tm = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    html += `<div class="le k-${esc(e.kind || '')}"><time>${tm}</time><i></i><b title="${esc(e.text)}">${esc(e.text)}</b><small>${esc(e.dev || '')}</small></div>`;
+    const tm = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+    html += `<div class="le k-${esc(e.kind || '')}"><time>${tm}</time><i></i><b title="${esc(fromPc(e.text))}">${esc(fromPc(e.text))}</b><small>${esc(fromPc(e.dev || ''))}</small></div>`;
   }
   $('llist').innerHTML = html;
 }
 
 // ---------- файлы ПК → телефон ----------
 // Сам файл читает Nyx (окно передаёт ему только путь); страница лишь показывает список.
-const fmtSize = (b) => b < 1024 ** 2 ? `${Math.max(1, Math.round(b / 1024))} КБ` : b < 1024 ** 3 ? `${(b / 1024 ** 2).toFixed(1)} МБ` : `${(b / 1024 ** 3).toFixed(2)} ГБ`;
+const fmtSize = (b) => b < 1024 ** 2 ? T('{0} КБ', Math.max(1, Math.round(b / 1024))) : b < 1024 ** 3 ? T('{0} МБ', (b / 1024 ** 2).toFixed(1)) : T('{0} ГБ', (b / 1024 ** 3).toFixed(2));
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const thumbs = new Map();     // id → blob-адрес превью (картинку отдаёт Nyx по локальному ключу)
 async function thumbInto(img, id) {
@@ -702,10 +713,10 @@ async function loadOutbox() {
   const sig = JSON.stringify(r.items);
   if (sig === lastOutbox) return;              // ничего не поменялось — не перерисовываем (без мигания превью)
   lastOutbox = sig;
-  if (!r.items.length) { list.innerHTML = '<div class="empty">Пока ничего не отправлено</div>'; return; }
+  if (!r.items.length) { list.innerHTML = '<div class="empty">' + T('Пока ничего не отправлено') + '</div>'; return; }
   list.innerHTML = r.items.map((f) => `<div class="fi"><img class="th" data-th="${esc(f.id)}" alt=""><div class="fn"><div title="${esc(f.name)}">${esc(f.name)}</div>
-    <small class="${f.got ? 'ok' : ''}">${fmtSize(f.size)} · ${f.got ? '✓ скачан на телефон' : 'ждёт телефон'}</small></div>
-    <button class="ghost" data-id="${esc(f.id)}">Убрать</button></div>`).join('');
+    <small class="${f.got ? 'ok' : ''}">${fmtSize(f.size)} · ${f.got ? T('✓ скачан на телефон') : T('ждёт телефон')}</small></div>
+    <button class="ghost" data-id="${esc(f.id)}">${T('Убрать')}</button></div>`).join('');
   for (const img of list.querySelectorAll('img[data-th]')) thumbInto(img, img.dataset.th);
   for (const b of list.querySelectorAll('button[data-id]')) {
     b.onclick = async () => {
@@ -738,15 +749,15 @@ function askBox({ title, sub, files, yes, no }) {
     $('ask-no').onclick = () => done(false);
   });
 }
-const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'файл' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'файла' : 'файлов');
+const plural = (n) => (LANG === 'en' ? (n === 1 ? 'file' : 'files') : n % 10 === 1 && n % 100 !== 11 ? T('файл') : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? T('файла') : T('файлов'));
 
 // перетащили в окно → «Отправить на телефон?»
 window.confirmSend = async (staged, total) => {
-  if (!staged.id) { toast(total ? 'Папки и ярлыки не отправляются — перетащи сами файлы' : 'Не получилось', true); return; }
+  if (!staged.id) { toast(total ? T('Папки и ярлыки не отправляются — перетащи сами файлы') : T('Не получилось'), true); return; }
   if (askBusy) return;
-  const ok = await askBox({ title: `Отправить на телефон ${staged.names.length} ${plural(staged.names.length)}?`,
-    sub: `Всего ${fmtSize(staged.size)}. Файлы появятся в Nyx на телефоне: «Файлы» → «ПК» → «Для телефона».`,
-    files: staged.names.map((n) => ({ name: n })), yes: 'Отправить', no: 'Отмена' });
+  const ok = await askBox({ title: T('Отправить на телефон {0} {1}?', staged.names.length, plural(staged.names.length)),
+    sub: T('Всего {0}. Файлы появятся в Nyx на телефоне: «Файлы» → «ПК» → «Для телефона».', fmtSize(staged.size)),
+    files: staged.names.map((n) => ({ name: n })), yes: T('Отправить'), no: T('Отмена') });
   if (!ok) return;
   try { const r = await call('/api/local/outbox/commit', { id: staged.id }); filesAdded(r.added, total - r.added.length); }
   catch (e) { toast(e.message, true); }
@@ -760,11 +771,11 @@ async function showOffers(list) {
   if (!o) return;
   answered.add(o.id);
   const size = o.files.reduce((a, f) => a + f.size, 0);
-  const ok = await askBox({ title: `${o.device} хочет отправить ${o.files.length} ${plural(o.files.length)}`,
-    sub: `Всего ${fmtSize(size)}. Принятые файлы попадут в «Загрузки\\Nyx».`, files: o.files, yes: 'Принять', no: 'Отклонить' });
+  const ok = await askBox({ title: T('{0} хочет отправить {1} {2}', fromPc(o.device), o.files.length, plural(o.files.length)),
+    sub: T('Всего {0}. Принятые файлы попадут в «Загрузки\\Nyx».', fmtSize(size)), files: o.files, yes: T('Принять'), no: T('Отклонить') });
   try {
     const r = await call('/api/local/offers/answer', { id: o.id, accept: ok });
-    toast(!r.ok ? 'Запрос уже устарел — пусть телефон отправит ещё раз' : ok ? 'Принимаю файлы с телефона' : 'Отклонено', !r.ok);
+    toast(!r.ok ? T('Запрос уже устарел — пусть телефон отправит ещё раз') : ok ? T('Принимаю файлы с телефона') : T('Отклонено'), !r.ok);
   }
   catch (e) { toast(e.message, true); }
 }
@@ -772,8 +783,8 @@ async function showOffers(list) {
 // Nyx сообщает, что добавил
 window.filesAdded = (names, skipped) => {
   nyxDrag(false);
-  if (names.length) toast(names.length === 1 ? `Отправлено на телефон: ${names[0]}` : `Отправлено на телефон: ${names.length} файла(ов)`);
-  else if (skipped) toast('Папки и ярлыки не отправляются — перетащи сами файлы', true);
+  if (names.length) toast(names.length === 1 ? T('Отправлено на телефон: {0}', names[0]) : T('Отправлено на телефон: {0} файла(ов)', names.length));
+  else if (skipped) toast(T('Папки и ярлыки не отправляются — перетащи сами файлы'), true);
   if (document.body.dataset.view !== 'files') { clickAt = null; go('files'); } else loadOutbox();
 };
 $('fun').onclick = () => go('fun');
@@ -789,7 +800,7 @@ $('logo').onclick = () => {
   const now = Date.now(); clicks = clicks.filter((t) => now - t < 1500).concat(now);
   if (clicks.length >= 5) {
     clicks = []; const l = $('logo'); l.classList.remove('egg'); void l.offsetWidth; l.classList.add('egg');
-    toast('Пасхалка найдена ✨');
+    toast(T('Пасхалка найдена ✨'));
     eggCat();
   }
 };
@@ -853,8 +864,8 @@ function eggCat() {
 
 // иногда (1 раз из 30 открытий окна) котик выглядывает из правого нижнего угла
 function peek() {
-  const img = document.createElement('img'); img.className = 'peek'; img.alt = 'Котик'; img.src = catUrl(pick(CATS)); img.title = 'Мяу?';
-  img.onclick = () => { toast('Нашёлся котик! Мяу 🐾'); img.classList.remove('up'); };
+  const img = document.createElement('img'); img.className = 'peek'; img.alt = T('Котик'); img.src = catUrl(pick(CATS)); img.title = T('Мяу?');
+  img.onclick = () => { toast(T('Нашёлся котик! Мяу 🐾')); img.classList.remove('up'); };
   document.body.appendChild(img);
   setTimeout(() => img.classList.add('up'), 600);
   setTimeout(() => img.classList.remove('up'), 5600);
@@ -931,18 +942,18 @@ function garland() {
 // Котик-электрик: реплики зависят от того, сколько лампочек уже лопнули
 let popped = 0;
 const FIX_LINES = [
-  [1, ['Тук-тук 🔨', 'Щас починим', 'Гарантия 5 минут', 'Так, кто тут бузит?', 'Мяу-сервис, вызывали?',
-       'Без паники, я профессионал', 'Отвёртка есть, совесть есть', 'Ща всё будет светло', 'Каска на месте — работаем',
-       'Кто тут хулиганит?', 'Лампочка, не бойся, я врач', 'Минуточку, я по вызову']],
-  [5, ['Опять ты?', 'Я тебе не электрик!', 'Это уже {n}-я!', 'Счёт пришлю почтой 🧾', 'Лампочки не резиновые!',
-       'Тебе заняться нечем?', 'У меня вообще-то обед', 'Я запомню, где ты живёшь', 'Мама, я на работе 😩',
-       'Хватит лопать, я не железный', 'Ещё раз — и выключу гирлянду', 'Ты специально, да?']],
-  [10, ['Ну всё, я жалуюсь Деду Морозу', 'Мне за это не платят 😾', 'Я видел твоё лицо. Запомнил.',
-        'Ещё одна — и я уйду в запой… валерьянкой', 'Подарка не будет. Совсем.', 'Пишу заявление на отпуск',
-        'Мои лапки устали 🐾', 'Это уже {n}. Ты в порядке?', 'Звоню в профсоюз котиков', 'Я так в прошлом году уволился']],
-  [20, ['Ты маньяк лампочек 😱', 'Ладно, это даже весело', 'Новый рекорд: {n}! Медаль не дам', 'Пойду куплю гирлянду оптом',
-        'Я уже свыкся. Лопай.', 'Мы теперь почти семья', 'Однажды я отомщу. Но не сегодня', '{n} лампочек… Я сломался вместе с ними',
-        'Ты знаешь, что можно просто работать?', 'Мне снятся лампочки 😵']],
+  [1, [T('Тук-тук 🔨'), T('Щас починим'), T('Гарантия 5 минут'), T('Так, кто тут бузит?'), T('Мяу-сервис, вызывали?'),
+       T('Без паники, я профессионал'), T('Отвёртка есть, совесть есть'), T('Ща всё будет светло'), T('Каска на месте — работаем'),
+       T('Кто тут хулиганит?'), T('Лампочка, не бойся, я врач'), T('Минуточку, я по вызову')]],
+  [5, [T('Опять ты?'), T('Я тебе не электрик!'), T('Это уже {n}-я!'), T('Счёт пришлю почтой 🧾'), T('Лампочки не резиновые!'),
+       T('Тебе заняться нечем?'), T('У меня вообще-то обед'), T('Я запомню, где ты живёшь'), T('Мама, я на работе 😩'),
+       T('Хватит лопать, я не железный'), T('Ещё раз — и выключу гирлянду'), T('Ты специально, да?')]],
+  [10, [T('Ну всё, я жалуюсь Деду Морозу'), T('Мне за это не платят 😾'), T('Я видел твоё лицо. Запомнил.'),
+        T('Ещё одна — и я уйду в запой… валерьянкой'), T('Подарка не будет. Совсем.'), T('Пишу заявление на отпуск'),
+        T('Мои лапки устали 🐾'), T('Это уже {n}. Ты в порядке?'), T('Звоню в профсоюз котиков'), T('Я так в прошлом году уволился')]],
+  [20, [T('Ты маньяк лампочек 😱'), T('Ладно, это даже весело'), T('Новый рекорд: {n}! Медаль не дам'), T('Пойду куплю гирлянду оптом'),
+        T('Я уже свыкся. Лопай.'), T('Мы теперь почти семья'), T('Однажды я отомщу. Но не сегодня'), T('{n} лампочек… Я сломался вместе с ними'),
+        T('Ты знаешь, что можно просто работать?'), T('Мне снятся лампочки 😵')]],
 ];
 // фразы не повторяются: в каждом «уровне» свой мешок, пока не скажет все — по второму кругу не идёт
 const fixBags = FIX_LINES.map(([, lines]) => bag(lines));
@@ -1067,19 +1078,19 @@ function fireworks() {
       document.body.appendChild(p); setTimeout(() => p.remove(), 1500);
     }
   }, k * 450);
-  toast('С Новым годом! 🎆');
+  toast(T('С Новым годом! 🎆'));
 }
 newYear();
 
 
 // ---------- данные ----------
 function ago(ts) {
-  if (!ts) return ['ещё не заходил', false];
+  if (!ts) return [T('ещё не заходил'), false];
   const d = Date.now() / 1000 - ts;
-  if (d < 120) return ['● В сети', true];
-  if (d < 3600) return [Math.floor(d / 60) + ' мин назад', false];
-  if (d < 86400) return [Math.floor(d / 3600) + ' ч назад', false];
-  return [new Date(ts * 1000).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }), false];
+  if (d < 120) return [T('● В сети'), true];
+  if (d < 3600) return [T('{0} мин назад', Math.floor(d / 60)), false];
+  if (d < 86400) return [T('{0} ч назад', Math.floor(d / 3600)), false];
+  return [new Date(ts * 1000).toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' }), false];
 }
 
 let devSig = '';
@@ -1087,16 +1098,16 @@ function renderDevices(devs) {
   const sig = JSON.stringify(devs.map((d) => [d.id, d.name, ago(d.last_seen)[0]]));
   if (sig === devSig) return; devSig = sig;
   const list = $('list');
-  if (!devs.length) { list.innerHTML = '<div class="empty">Пока ни одного. Подключи телефон или планшет через QR слева.</div>'; return; }
+  if (!devs.length) { list.innerHTML = '<div class="empty">' + T('Пока ни одного. Подключи телефон или планшет через QR слева.') + '</div>'; return; }
   list.innerHTML = '';
   for (const d of devs) {
     const [text, live] = ago(d.last_seen);
     const el = document.createElement('div'); el.className = 'dev';
-    el.innerHTML = `<div class="ph">${PHONE}</div><div><div class="dn"></div><div class="ds ${live ? 'live' : ''}">${text}</div></div><button class="ghost ml">Отключить</button>`;
-    el.querySelector('.dn').textContent = d.name;
+    el.innerHTML = `<div class="ph">${PHONE}</div><div><div class="dn"></div><div class="ds ${live ? 'live' : ''}">${text}</div></div><button class="ghost ml">${T('Отключить')}</button>`;
+    el.querySelector('.dn').textContent = fromPc(d.name);
     confirmable(el.querySelector('button'), async () => {
       el.classList.add('gone'); await call('/api/local/device/remove', { id: d.id });
-      setTimeout(refresh, 250); toast(`${d.name} отключён`);
+      setTimeout(refresh, 250); toast(T('{0} отключён', fromPc(d.name)));
     });
     list.appendChild(el);
   }
@@ -1107,7 +1118,7 @@ function confirmable(btn, action) {
   const label = btn.textContent; let t;
   btn.onclick = async () => {
     if (!btn.classList.contains('sure')) {
-      btn.classList.add('sure'); btn.textContent = 'Точно?';
+      btn.classList.add('sure'); btn.textContent = T('Точно?');
       t = setTimeout(() => { btn.classList.remove('sure'); btn.textContent = label; }, 3000);
       return;
     }
@@ -1134,19 +1145,19 @@ function showCode(text) {
 
 let known = null, glassOk = true;
 // окно отвечает, получилось ли стекло (до Windows 11 22H2 его нет)
-window.nyxGlass = (ok) => { glassOk = ok; if (!ok) { root.classList.remove('glass'); setSwitch($('sw-glass'), false); toast('Стекло есть только в Windows 11', true); } };
+window.nyxGlass = (ok) => { glassOk = ok; if (!ok) { root.classList.remove('glass'); setSwitch($('sw-glass'), false); call('/api/local/settings', { glass: false }).catch(() => {}); toast(T('Стекло есть только в Windows 11'), true); } };
 // во сне цифры не бегут: иначе окно перерисовывалось бы каждую секунду
 function paintTimer() {
   const s = st;
-  set($('timer'), s.locked ? `кто-то вводил неверные коды — ему ввод закрыт ещё ${Math.floor(s.locked / 60)}:${String(s.locked % 60).padStart(2, '0')}`
-    : Night.asleep ? 'код меняется каждые 30 с' : `новый код через ${s.left} с`);
+  set($('timer'), s.locked ? T('кто-то вводил неверные коды — ему ввод закрыт ещё {0}:{1}', Math.floor(s.locked / 60), String(s.locked % 60).padStart(2, '0'))
+    : Night.asleep ? T('код меняется каждые 30 с') : T('новый код через {0} с', s.left));
   if (!Night.asleep) animateBar(s.left);
 }
 const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 async function refresh() {
   let s;
   try { s = await call('/api/local/state?have=' + encodeURIComponent(shownCode || '')); }
-  catch { if (online) { online = false; $('pc').classList.add('offline'); $('pcname').textContent = 'сервер не отвечает'; } return; }
+  catch { if (online) { online = false; $('pc').classList.add('offline'); $('pcname').textContent = T('сервер не отвечает'); } return; }
   online = true; $('pc').classList.remove('offline');
   st = s;
   set($('pcname'), s.pc_name);
@@ -1161,17 +1172,18 @@ async function refresh() {
   // поэтому код не прячем (иначе любой в Wi-Fi пятью неверными кодами скрывал бы его от хозяйки)
   showCode(s.code.slice(0, 3) + ' ' + s.code.slice(3)); code.classList.remove('locked');
   paintTimer();
-  set($('addr'), s.addresses.length ? 'Адрес ПК: ' + s.addresses.join('  ·  ') : 'Нет сети');
+  set($('addr'), s.addresses.length ? T('Адрес ПК: {0}', s.addresses.join('  ·  ')) : T('Нет сети'));
   set($('fp'), s.fingerprint || '—');
   if (known !== null && s.devices.length > known) Eye.mood(1.12, 1.6, 1800);     // новый телефон — удивился
   known = s.devices.length;
   renderDevices(s.devices);
   root.classList.toggle('glass', s.glass && glassOk); setSwitch($('sw-glass'), s.glass && glassOk);
   if (root.classList.contains('live') !== s.live_bg) Night.live(s.live_bg); setSwitch($('sw-live'), s.live_bg);
+  for (const b of $('lang').children) b.setAttribute('aria-checked', String(b.dataset.v === s.lang));
   setSwitch($('sw-auto'), s.autostart); setSwitch($('sw-notify'), s.notify_new_device);
   setSwitch($('sw-min'), s.minimize_to_tray); setSwitch($('sw-close'), s.close_quits); setSwitch($('sw-drives'), s.phone_drives);
   const pw = $('pw-state');
-  set(pw, s.has_password ? 'Задан. С нового устройства можно войти паролем' : 'Не задан: вход только по QR или коду');
+  set(pw, s.has_password ? T('Задан. С нового устройства можно войти паролем') : T('Не задан: вход только по QR или коду'));
   pw.className = 'rs' + (s.has_password ? ' ok' : '');
   $('pw-clear').style.display = s.has_password ? '' : 'none';
   if (document.activeElement !== $('name') && $('name').value !== s.pc_name) $('name').value = s.pc_name;
@@ -1182,30 +1194,31 @@ async function refresh() {
 }
 
 // ---------- обновления ----------
+const note = (s) => { const [ru, en] = s.split(' ⇒ '); return LANG === 'en' && en ? en : ru; };     // «что нового» приходит на двух языках
 function showUpdate(u) {
   setSwitch($('sw-upd'), u.auto);
-  set($('upd-v'), 'Версия ' + u.version);
-  const text = { check: 'Проверяю…', found: `Вышла версия ${u.new}: ${(u.notes || []).join('. ')}`, load: `Скачиваю ${u.new}: ${u.percent}%`,
-    ready: `Версия ${u.new} готова${u.auto ? ', поставлю, когда не помешаю' : ''}`, install: 'Обновляю, Nyx сейчас перезапустится' };
-  set($('upd-s'), !u.on ? u.why : u.error || text[u.phase] || (u.failed ? `Версия ${u.failed} не запустилась, поэтому работает прежняя` : 'Новых версий пока нет'));
+  set($('upd-v'), T('Версия {0}', u.version));
+  const text = { check: T('Проверяю…'), found: T('Вышла версия {0}: {1}', u.new, (u.notes || []).map(note).join('. ')), load: T('Скачиваю {0}: {1}%', u.new, u.percent),
+    ready: u.auto ? T('Версия {0} готова, поставлю, когда не помешаю', u.new) : T('Версия {0} готова', u.new), install: T('Обновляю, Nyx сейчас перезапустится') };
+  set($('upd-s'), !u.on ? fromPc(u.why) : (u.error && fromPc(u.error)) || text[u.phase] || (u.failed ? T('Версия {0} не запустилась, поэтому работает прежняя', u.failed) : T('Новых версий пока нет')));
   const go = $('upd-go'), has = u.phase === 'found' || u.phase === 'ready';
-  set(go, has ? 'Обновить' : 'Проверить'); go.disabled = !u.on || ['check', 'load', 'install'].includes(u.phase);
+  go.dataset.do = has ? 'install' : 'check'; set(go, has ? T('Обновить') : T('Проверить')); go.disabled = !u.on || ['check', 'load', 'install'].includes(u.phase);
   $('gear').classList.toggle('new', u.on && has && !u.auto);
   if (u.news && !$('news').classList.contains('on')) {
-    set($('news-t'), 'Nyx обновился до ' + u.news.version);
-    $('news-l').replaceChildren(...u.news.notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
+    set($('news-t'), T('Nyx обновился до {0}', u.news.version));
+    $('news-l').replaceChildren(...u.news.notes.map((n) => Object.assign(document.createElement('li'), { textContent: note(n) })));
   }
   $('news').classList.toggle('on', !!u.news);
 }
 $('upd-go').onclick = async () => {
-  try { await call('/api/local/update/' + ($('upd-go').textContent === 'Обновить' ? 'install' : 'check'), {}); setTimeout(refresh, 150); } catch (e) { toast(e.message, true); }
+  try { await call('/api/local/update/' + ($('upd-go').dataset.do), {}); setTimeout(refresh, 150); } catch (e) { toast(e.message, true); }
 };
 $('news-ok').onclick = async () => { $('news').classList.remove('on'); try { await call('/api/local/update/seen', {}); refresh(); } catch (e) { toast(e.message, true); } };
 
 // ---------- настройки ----------
 $('sw-auto').onclick = async () => {
   const on = !$('sw-auto').classList.contains('on'); setSwitch($('sw-auto'), on);
-  try { await call('/api/local/settings', { autostart: on }); toast(on ? 'Nyx будет запускаться с Windows' : 'Автозапуск выключен'); }
+  try { await call('/api/local/settings', { autostart: on }); toast(on ? T('Nyx будет запускаться с Windows') : T('Автозапуск выключен')); }
   catch (e) { setSwitch($('sw-auto'), !on); toast(e.message, true); }
 };
 $('sw-notify').onclick = async () => {
@@ -1213,12 +1226,12 @@ $('sw-notify').onclick = async () => {
   try { await call('/api/local/settings', { notify_new_device: on }); } catch (e) { setSwitch($('sw-notify'), !on); toast(e.message, true); }
 };
 for (const [id, key, onMsg, offMsg] of [
-  ['sw-min', 'minimize_to_tray', 'Кнопка — теперь прячет окно в трей', 'Кнопка — сворачивает на панель задач'],
-  ['sw-close', 'close_quits', 'Кнопка ✕ теперь закрывает Nyx полностью', 'Кнопка ✕ прячет окно в трей'],
-  ['sw-glass', 'glass', 'Стекло включено', 'Стекло выключено'],
-  ['sw-live', 'live_bg', 'Фон ожил', 'Фон замер'],
-  ['sw-upd', 'auto_update', 'Nyx будет обновляться сам', 'Nyx только скажет о новой версии'],
-  ['sw-drives', 'phone_drives', 'Телефону видны диски', 'Телефону видны только обычные папки'],
+  ['sw-min', 'minimize_to_tray', T('Кнопка — теперь прячет окно в трей'), T('Кнопка — сворачивает на панель задач')],
+  ['sw-close', 'close_quits', T('Кнопка ✕ теперь закрывает Nyx полностью'), T('Кнопка ✕ прячет окно в трей')],
+  ['sw-glass', 'glass', T('Стекло включено'), T('Стекло выключено')],
+  ['sw-live', 'live_bg', T('Фон ожил'), T('Фон замер')],
+  ['sw-upd', 'auto_update', T('Nyx будет обновляться сам'), T('Nyx только скажет о новой версии')],
+  ['sw-drives', 'phone_drives', T('Телефону видны диски'), T('Телефону видны только обычные папки')],
 ]) {
   $(id).onclick = async () => {
     const on = !$(id).classList.contains('on'); setSwitch($(id), on);
@@ -1226,27 +1239,36 @@ for (const [id, key, onMsg, offMsg] of [
     catch (e) { setSwitch($(id), !on); toast(e.message, true); }
   };
 }
+// словарь подставляет сервер, поэтому после смены языка страница открывается заново на том же месте
+for (const b of $('lang').children) b.onclick = async () => {
+  if (st?.lang === b.dataset.v) return;
+  try { await call('/api/local/settings', { lang: b.dataset.v }); sessionStorage.setItem('lang', '1'); location.reload(); } catch (e) { toast(e.message, true); }
+};
 async function savePw() {
   const p = $('pw').value;
-  try { await call('/api/local/password', { password: p }); $('pw').value = ''; toast('Пароль сохранён'); refresh(); }
+  try { await call('/api/local/password', { password: p }); $('pw').value = ''; toast(T('Пароль сохранён')); refresh(); }
   catch (e) { toast(e.message, true); }
 }
 $('pw').addEventListener('focus', () => Eye.hide(true)); $('pw').addEventListener('blur', () => Eye.hide(false));
 $('pw-save').onclick = savePw;
 $('pw').onkeydown = (e) => { if (e.key === 'Enter') savePw(); };
-confirmable($('pw-clear'), async () => { await call('/api/local/password', { password: null }); toast('Пароль убран'); refresh(); });
+confirmable($('pw-clear'), async () => { await call('/api/local/password', { password: null }); toast(T('Пароль убран')); refresh(); });
 async function saveName() {
   const v = $('name').value.trim();
   if (!st || !v || v === st.pc_name) { if (st && !v) $('name').value = st.pc_name; return; }
-  try { await call('/api/local/settings', { pc_name: v }); toast('Имя ПК сохранено'); refresh(); } catch (e) { toast(e.message, true); }
+  try { await call('/api/local/settings', { pc_name: v }); toast(T('Имя ПК сохранено')); refresh(); } catch (e) { toast(e.message, true); }
 }
 $('name').onblur = saveName;
 $('name').onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
-confirmable($('log-clear'), async () => { await call('/api/local/journal/clear', {}); lastLog = ''; loadLog(); toast('История очищена'); });
-confirmable($('all'), async () => { await call('/api/local/devices/remove_all', {}); toast('Все устройства отключены'); refresh(); });
+confirmable($('log-clear'), async () => { await call('/api/local/journal/clear', {}); lastLog = ''; loadLog(); toast(T('История очищена')); });
+confirmable($('all'), async () => { await call('/api/local/devices/remove_all', {}); toast(T('Все устройства отключены')); refresh(); });
 
 const startView = new URLSearchParams(location.search).get('view');
 if (startView) go(startView);
+if (sessionStorage.getItem('lang')) {
+  sessionStorage.removeItem('lang'); go('settings'); $('lang-row').scrollIntoView({ block: 'center' });
+  root.classList.add('open'); Night.stir(Night.AWAKE);
+}
 refresh();
 // окно спрятано или свёрнуто — не опрашиваем сервер и ставим все анимации на паузу
 function onVisibility() {

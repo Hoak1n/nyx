@@ -47,7 +47,7 @@ async fn page(ConnectInfo(peer): ConnectInfo<SocketAddr>) -> Response {
         return no(StatusCode::FORBIDDEN, "forbidden");
     }
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-store"),
-      (header::CONTENT_SECURITY_POLICY, CSP), (header::X_CONTENT_TYPE_OPTIONS, "nosniff")], PAGE).into_response()
+      (header::CONTENT_SECURITY_POLICY, CSP), (header::X_CONTENT_TYPE_OPTIONS, "nosniff")], crate::lang::page(PAGE)).into_response()
 }
 
 async fn asset(ConnectInfo(peer): ConnectInfo<SocketAddr>, Path((dir, name)): Path<(String, String)>) -> Response {
@@ -179,7 +179,15 @@ fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
     if name == Some("") {
         return Err(ApiErr::new(400, "Имя ПК не может быть пустым"));
     }
+    let lang = match &b["lang"] {
+        Value::Null => None,
+        Value::String(s) if ["auto", "ru", "en"].contains(&s.as_str()) => Some(s.as_str()),
+        _ => return Err(bad()),
+    };
     let mut set = vec![];
+    if let Some(l) = lang {
+        set.push(("lang", json!(l)));
+    }
     for k in ["notify_new_device", "minimize_to_tray", "close_quits", "phone_drives", "glass", "live_bg", "auto_update"] {
         if let Some(v) = flag(k)? {
             set.push((k, json!(v)));
@@ -195,6 +203,9 @@ fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
             v.insert(k.into(), x);
         }
         config::save(v);
+    }
+    if let Some(l) = lang {
+        crate::lang::set(l);
     }
     if let Some(on) = auto {
         autostart::set_enabled(on).map_err(|e| ApiErr::new(500, format!("Не получилось: {e}")))?;
@@ -233,6 +244,7 @@ fn state(ctx: &Ctx, have: &str) -> Value {
         "phone_drives": cfg.get_bool("phone_drives", true),
         "glass": cfg.get_bool("glass", false),
         "live_bg": cfg.get_bool("live_bg", true),
+        "lang": crate::lang::pref(),
         "offers": OFFERS.pending(),
         "update": crate::update::view(ctx),
     })

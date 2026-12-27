@@ -11,6 +11,7 @@ mod gpu_light;
 mod history;
 mod input;
 mod journal;
+mod lang;
 mod launcher;
 mod local;
 mod net;
@@ -214,7 +215,7 @@ fn files_offer(_: &Ctx, d: &Value, b: &Value) -> R {
     let name = d["name"].as_str().unwrap_or("Телефон");
     let id = files::OFFERS.offer(dev_id(d), name, b.get("files"))?;
     tray::open_window(); // там «Принять / Отклонить»
-    tray::notify("Телефон хочет отправить файлы — подтверди в окне Nyx");
+    tray::notify(&lang::tr("Телефон хочет отправить файлы — подтверди в окне Nyx", &[]));
     Ok(json!({"id": id}).into())
 }
 
@@ -392,6 +393,7 @@ fn main() {
         log_to_file();
         return update::watch(&args);
     }
+    lang::init();
     if let Some(remove) = setup::wanted(&args) {
         return setup::run(remove);
     }
@@ -405,7 +407,7 @@ fn main() {
     let console = has("--console");
     if already_running() {
         if console || !tray::ask_open() {
-            message("Nyx уже запущен — значок возле часов.");
+            message(&lang::tr("Nyx уже запущен — значок возле часов.", &[]));
         }
         return;
     }
@@ -444,6 +446,7 @@ fn main() {
 
 async fn prepare() -> Result<(tokio::net::TcpListener, axum::Router, Arc<Ctx>), String> {
     let cfg = config::Config::load();
+    lang::set(&cfg.get_str("lang")); // папка настроек могла только что переехать со старого места
     let keys = load_keys(&cfg);
     let auth = auth::Auth::new(&cfg);
     // NYX_PORT — чтобы во время переезда запускать рядом со старым Nyx (тот занимает 8765)
@@ -451,7 +454,7 @@ async fn prepare() -> Result<(tokio::net::TcpListener, axum::Router, Arc<Ctx>), 
     // NYX_LOCAL=1 — слушать только этот ПК (для тестов: без вопроса брандмауэра и без доступа из сети)
     let ip = if std::env::var_os("NYX_LOCAL").is_some() { [127, 0, 0, 1] } else { [0, 0, 0, 0] };
     let listener = tokio::net::TcpListener::bind(SocketAddr::from((ip, port))).await
-        .map_err(|e| format!("Порт {port} занят другой программой, поэтому Nyx не запустился.\n{e}"))?;
+        .map_err(|e| lang::tr("Порт {0} занят другой программой, поэтому Nyx не запустился.\n{1}", &[&port.to_string(), &e.to_string()]))?;
     let ctx = Arc::new(Ctx {
         cfg,
         port,

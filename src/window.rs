@@ -51,7 +51,7 @@ fn cfg() -> Value {
 pub fn run() {
     if let Err(e) = open() {
         eprintln!("Nyx: окно: {e}");
-        let t = HSTRING::from(format!("Окно Nyx не открылось.\n{e}\n\nНужен Microsoft Edge WebView2 — он есть в Windows 10/11."));
+        let t = HSTRING::from(crate::lang::tr("Окно Nyx не открылось.\n{0}\n\nНужен Microsoft Edge WebView2 — он есть в Windows 10/11.", &[&e.to_string()]));
         unsafe { MessageBoxW(None, &t, w!("Nyx"), MB_ICONERROR) };
     }
 }

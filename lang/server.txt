@@ -1,0 +1,166 @@
+Эту программу закрыть нельзя ⇒ This app cannot be closed
+Уже закрываю другую программу ⇒ Already closing another app
+Программа уже закрыта ⇒ The app is already closed
+Windows не дала закрыть (нужны права администратора) ⇒ Windows did not allow closing it (administrator rights needed)
+Подключился новый телефон: {0} ⇒ New phone connected: {0}
+Буфер обмена занят другой программой, попробуй ещё раз ⇒ The clipboard is busy with another app. Try again
+Не хватило памяти ⇒ Not enough memory
+Windows не дала записать в буфер обмена ⇒ Windows did not allow writing to the clipboard
+Нет доступа ⇒ No access
+Не найдено ⇒ Not found
+Windows не дала доступ к этому файлу ⇒ Windows denied access to this file
+Ошибка диска: {0} ⇒ Disk error: {0}
+Рабочий стол ⇒ Desktop
+Документы ⇒ Documents
+Изображения ⇒ Pictures
+Видео ⇒ Videos
+Музыка ⇒ Music
+Флешка {0}: ⇒ USB drive {0}:
+Диск {0}: ⇒ Drive {0}:
+Windows не открыла папку ⇒ Windows did not open the folder
+Файла нет ⇒ The file is gone
+Папки нет ⇒ The folder is gone
+нет превью ⇒ no preview
+Неверный запрос ⇒ Bad request
+Уже ждём ответа на ПК ⇒ Already waiting for an answer on the PC
+На ПК не подтвердили эту отправку ⇒ This transfer was not accepted on the PC
+Этот файл не был в подтверждённом списке ⇒ This file was not in the accepted list
+Файл слишком большой ⇒ The file is too large
+На ПК мало места ⇒ Not enough space on the PC
+Слишком много загрузок сразу ⇒ Too many uploads at once
+Неверный кусок файла ⇒ Bad file chunk
+Ошибка диска на ПК: {0} ⇒ Disk error on the PC: {0}
+Файл пришёл не целиком ⇒ The file arrived incomplete
+Не получилось сохранить файл ⇒ Could not save the file
+Загрузка не найдена ⇒ Upload not found
+Файл уже убрали из окна Nyx ⇒ The file was removed from the Nyx window
+Напиши хотя бы две буквы ⇒ Type at least two letters
+неизвестная клавиша: {0} ⇒ unknown key: {0}
+слишком длинное сочетание клавиш ⇒ key combination is too long
+неизвестная кнопка ⇒ unknown button
+неизвестная команда: {0} ⇒ unknown command: {0}
+Телефон подключился к ПК ⇒ Phone connected to the PC
+Блокировка ПК ⇒ PC locked
+Спящий режим ⇒ PC put to sleep
+Выключение ПК ⇒ PC shutdown
+Выключение ПК через {0} мин ⇒ PC shutdown in {0} min
+Выключение по условию ⇒ Conditional shutdown
+Выключение отменено ⇒ Shutdown cancelled
+Просмотр запущенных программ (диспетчер задач) ⇒ Viewed running apps (task manager)
+Закрыта программа {0} ⇒ Closed {0}
+Просмотр библиотеки Steam ⇒ Viewed the Steam library
+Просмотр списка программ ⇒ Viewed the app list
+Запуск {0} ⇒ Launched {0}
+Открыта программа {0} ⇒ Opened {0}
+Просмотр графиков температуры и нагрузки ⇒ Viewed temperature and load charts
+Открыты «Файлы» ⇒ Opened Files
+Поиск файлов на ПК ⇒ Searched files on the PC
+Открыта папка {0} ⇒ Opened folder {0}
+Запрос на отправку файлов на ПК: {0} шт. ⇒ Asked to send files to the PC: {0}
+Принят файл {0} → Загрузки\\Nyx ⇒ Received {0} → Downloads\\Nyx
+Скачан на телефон: {0} ⇒ Downloaded to the phone: {0}
+Открыта папка Загрузки\\Nyx на ПК ⇒ Opened Downloads\\Nyx on the PC
+Текст отправлен в буфер обмена ПК ⇒ Text sent to the PC clipboard
+Текст из буфера ПК взят на телефон ⇒ Text copied from the PC clipboard to the phone
+Открыт экран ПК — трансляция и управление ⇒ Opened the PC screen: live view and control
+Скриншот экрана ПК сохранён на телефон ⇒ PC screenshot saved to the phone
+Мини-картинка экрана на главной Nyx (приложение открыто) ⇒ Screen preview on the Nyx home page (app opened)
+Плагин {0}: {1} ⇒ Plugin {0}: {1}
+Управление мышью и клавиатурой ПК ⇒ Mouse and keyboard control
+Отказано в доступе к закрытой папке: {0} ⇒ Denied access to a protected folder: {0}
+Попытка отправить файл без подтверждения на ПК — отклонена ⇒ Rejected a file sent without confirmation on the PC
+ и др. ⇒  and others
+Отклонён запрос с неизвестного устройства ⇒ Rejected a request from an unknown device
+Отклонено запросов с неизвестных устройств: {0} ⇒ Rejected requests from unknown devices: {0}
+Только для окна Nyx на этом ПК ⇒ Only for the Nyx window on this PC
+Нет такой команды ⇒ No such command
+Ошибка сервера ⇒ Server error
+Пароль короче 8 символов слишком легко подобрать ⇒ A password shorter than 8 characters is too easy to guess
+Отправлено на телефон: {0} ⇒ Sent to the phone: {0}
+Отклонена отправка файлов на ПК ⇒ Declined files for the PC
+Имя ПК не может быть пустым ⇒ The PC name cannot be empty
+Не получилось: {0} ⇒ Something went wrong: {0}
+Неверное время ⇒ Wrong time
+Windows не дала запланировать выключение ⇒ Windows did not allow scheduling a shutdown
+Выключаю ⇒ Shutting down
+Выключу через {0} мин {1} с ⇒ Shutting down in {0} min {1} s
+Выключу через {0} мин ⇒ Shutting down in {0} min
+Выключу, когда закроется {0} ⇒ Will shut down when {0} closes
+Выключу, когда Steam всё докачает ⇒ Will shut down when Steam finishes downloading
+Выключение не было запланировано ⇒ No shutdown was scheduled
+Закрыто ⇒ Closed
+Не закрылось ⇒ Did not close
+Игра не найдена ⇒ Game not found
+Запускаю {0} ⇒ Launching {0}
+Обложки нет ⇒ No cover
+Нет значка ⇒ No icon
+Открываю {0} ⇒ Opening {0}
+Программа не найдена ⇒ App not found
+Windows не открыла программу ⇒ Windows did not open the app
+Телефон хочет отправить файлы — подтверди в окне Nyx ⇒ The phone wants to send files. Confirm in the Nyx window
+Неверная ширина ⇒ Wrong width
+Экран сейчас не снять (экран блокировки или UAC) ⇒ The screen cannot be captured right now (lock screen or UAC)
+Nyx уже запущен — значок возле часов. ⇒ Nyx is already running. Look for the icon near the clock.
+Порт {0} занят другой программой, поэтому Nyx не запустился.\n{1} ⇒ Port {0} is used by another program, so Nyx did not start.\n{1}
+Для плагинов на ПК нужен Python ⇒ Plugins need Python on the PC
+Плагины не запустились: {0} ⇒ Plugins did not start: {0}
+Нет такого плагина ⇒ No such plugin
+Нет такого действия ⇒ No such action
+Плагин не ответил ⇒ The plugin did not answer
+Плагин остановился, попробуй ещё раз ⇒ The plugin stopped. Try again
+Плагин сломался: {0} ⇒ The plugin crashed: {0}
+Плагин: {0} ⇒ Plugin: {0}
+Windows не дала заблокировать экран ⇒ Windows did not allow locking the screen
+Windows не дала перевести ПК в сон ⇒ Windows did not allow putting the PC to sleep
+Сейчас не запущена ни одна игра Steam ⇒ No Steam game is running right now
+Steam сейчас ничего не качает ⇒ Steam is not downloading anything right now
+Билет устарел. Открой экран заново. ⇒ The session expired. Open the screen again.
+Этот телефон отключён от ПК. Подключись заново. ⇒ This phone is disconnected from the PC. Connect again.
+Ключи не совпадают. Подключись к ПК заново. ⇒ The keys do not match. Connect to the PC again.
+На ПК не задан пароль. Подключись по QR-коду. ⇒ No password is set on the PC. Connect with the QR code.
+Слишком много неверных попыток. Попробуй через {0} мин. ⇒ Too many wrong attempts. Try again in {0} min.
+Код неверный или уже сменился. Введи тот, что сейчас в окне Nyx. ⇒ The code is wrong or has already changed. Enter the one shown in the Nyx window now.
+Неверный пароль. ⇒ Wrong password.
+Steam не запустился ⇒ Steam did not start
+Открыть Nyx ⇒ Open Nyx
+Выйти ⇒ Quit
+С Новым годом! 🎆 Пусть всё будет мур ⇒ Happy New Year! 🎆 May everything be purrfect
+Обновления заработают, когда Nyx появится на GitHub ⇒ Updates will start working once Nyx is on GitHub
+Не получилось проверить — нет связи с GitHub ⇒ Could not check: no connection to GitHub
+Подпись обновления неверна — ставить не буду ⇒ The update signature is wrong, so it will not be installed
+Скачанный файл повреждён — попробую позже ⇒ The downloaded file is damaged. Will try again later
+Не скачалось — попробую позже ⇒ Download failed. Will try again later
+Скачанный файл пропал — скачаю заново ⇒ The downloaded file is gone. Downloading again
+Не получилось записать файлы: {0} ⇒ Could not write the files: {0}
+Не запустилось: {0} ⇒ Did not start: {0}
+Эта копия запущена не из папки установки ⇒ This copy is not running from the install folder
+Обновления здесь не работают ⇒ Updates do not work here
+Окно Nyx не открылось.\n{0}\n\nНужен Microsoft Edge WebView2 — он есть в Windows 10/11. ⇒ The Nyx window did not open.\n{0}\n\nMicrosoft Edge WebView2 is required. It comes with Windows 10/11.
+Нужна папка на диске этого ПК, например D:\\Программы ⇒ Choose a folder on a drive of this PC, for example D:\\Programs
+Слишком длинный путь — выбери папку поближе к началу диска ⇒ The path is too long. Choose a folder closer to the drive root
+Это папка самой Windows — выбери другую ⇒ This folder belongs to Windows. Choose another one
+Здесь Nyx хранит настройки — выбери другую папку ⇒ Nyx keeps its settings here. Choose another folder
+Здесь уже лежит файл с именем Nyx — выбери другую папку ⇒ There is already a file named Nyx here. Choose another folder
+Такого диска нет ⇒ There is no such drive
+Мало места: свободно {0} МБ, нужно {1} МБ ⇒ Not enough space: {0} MB free, {1} MB needed
+Сюда нельзя писать без прав администратора — выбери другую папку ⇒ This folder needs administrator rights. Choose another one
+Nyx не закрывается — закрой его через значок у часов и попробуй ещё раз ⇒ Nyx does not close. Quit it from the icon near the clock and try again
+Не убрался ярлык: {0} ⇒ Could not remove a shortcut: {0}
+Nyx — пульт для ПК с телефона ⇒ Nyx: control your PC from your phone
+Не создался ярлык: {0} ⇒ Could not create a shortcut: {0}
+Не читается установщик: {0} ⇒ Could not read the installer: {0}
+Старая копия осталась в {0} ⇒ The old copy is still in {0}
+Автозапуск не настроился: {0} ⇒ Could not set up autostart: {0}
+Nyx уже удалён ⇒ Nyx is already uninstalled
+Не убралась запись автозапуска ⇒ Could not remove the autostart entry
+Не удалился файл программы: {0} ⇒ Could not delete the program file: {0}
+Часть настроек осталась в {0} ⇒ Some settings are still in {0}
+Куда установить Nyx ⇒ Where to install Nyx
+Установщик Nyx не открылся.\n{0}\n\nНужен Microsoft Edge WebView2 — он есть в Windows 10/11. ⇒ The Nyx installer did not open.\n{0}\n\nMicrosoft Edge WebView2 is required. It comes with Windows 10/11.
+Nyx не найден ⇒ Nyx not found
+Nyx не запустился: {0} ⇒ Nyx did not start: {0}
+Установщик Nyx уже открыт. ⇒ The Nyx installer is already open.
+Установка Nyx ⇒ Nyx Setup
+Телефон ⇒ Phone
+Загрузки ⇒ Downloads
+ПК ⇒ PC

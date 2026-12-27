@@ -75,6 +75,7 @@ label span{line-height:20px}label small{display:block;color:var(--muted);font-si
 <div class="note" id="note" aria-live="polite"></div>
 
 <script>
+/*LANG*/
 const $ = (id) => document.getElementById(id), root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tell = (m) => window.ipc && window.ipc.postMessage(typeof m === 'string' ? m : JSON.stringify(m));
 const Night = { asleep: true };                 // глаз спрашивает, спит ли Nyx
@@ -89,31 +90,31 @@ function show(pane, title, sub) {
 }
 const focus = (id) => $(id).focus({ focusVisible: false });       // Enter работает сразу и на новой странице
 function note(text, err) { $('note').textContent = text; $('note').className = 'note' + (err ? ' err' : ''); if (err) Eye.mood(.45, .7, 1200); }
-const gb = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb < 10240 ? 1 : 0)} ГБ` : `${mb} МБ`);
+const gb = (mb) => (mb >= 1024 ? T('{0} ГБ', (mb / 1024).toFixed(mb < 10240 ? 1 : 0)) : T('{0} МБ', mb));
 function paintDir(d) {
   st.dir = d.dir; $('path').textContent = '\u200E' + d.dir + '\u200E'; $('path').title = d.dir; $('dir').className = 'dir';
-  $('space').textContent = `Нужно ${gb(d.need)}` + (d.free != null ? `, свободно ${gb(d.free)}` : '');
+  $('space').textContent = T('Нужно {0}', gb(d.need)) + (d.free != null ? T(', свободно {0}', gb(d.free)) : '');
 }
 const MAIN = {
-  fresh: () => ['Установить Nyx', `Пульт для ПК с телефона. Версия ${st.version}`, 'Установить'],
-  update: () => ['Обновить Nyx', `Сейчас стоит ${st.have}, новая версия ${st.version}`, 'Обновить'],
-  same: () => ['Nyx уже установлен', `Версия ${st.version}. Настройки и телефоны при переустановке останутся`, 'Переустановить'],
-  newer: () => ['Стоит более новый Nyx', `У тебя ${st.have}, а этот установщик старее: ${st.version}`, 'Поставить старую'],
+  fresh: () => [T('Установить Nyx'), T('Пульт для ПК с телефона. Версия {0}', st.version), T('Установить')],
+  update: () => [T('Обновить Nyx'), T('Сейчас стоит {0}, новая версия {1}', st.have, st.version), T('Обновить')],
+  same: () => [T('Nyx уже установлен'), T('Версия {0}. Настройки и телефоны при переустановке останутся', st.version), T('Переустановить')],
+  newer: () => [T('Стоит более новый Nyx'), T('У тебя {0}, а этот установщик старее: {1}', st.have, st.version), T('Поставить старую')],
 };
 function main() {
   const [t, s, b] = MAIN[st.mode]();
   show('main', t, s); $('go').textContent = b; $('to-remove').hidden = st.mode === 'fresh'; focus('go');
   Eye.hide(st.mode === 'fresh');                // ещё не установлен — глаз закрыт, проснётся после установки
 }
-function remove() { show('remove', 'Удалить Nyx?', 'Телефон больше не сможет управлять этим ПК'); $('o-data').checked = false; focus('back'); Eye.hide(false); }
-function work(title) { busy = true; show('', title, 'Пара секунд'); Eye.hide(true); }
+function remove() { show('remove', T('Удалить Nyx?'), T('Телефон больше не сможет управлять этим ПК')); $('o-data').checked = false; focus('back'); Eye.hide(false); }
+function work(title) { busy = true; show('', title, T('Пара секунд')); Eye.hide(true); }
 
 $('go').onclick = () => {
   if (busy) return;
-  work(st.mode === 'fresh' ? 'Устанавливаю…' : 'Обновляю…');
+  work(st.mode === 'fresh' ? T('Устанавливаю…') : T('Обновляю…'));
   tell({ do: 'install', dir: st.dir, ...Object.fromEntries(OPTS.map((k) => [k, $('o-' + k).checked])) });
 };
-$('remove').onclick = () => { if (busy) return; work('Удаляю…'); tell({ do: 'uninstall', data: $('o-data').checked }); };
+$('remove').onclick = () => { if (busy) return; work(T('Удаляю…')); tell({ do: 'uninstall', data: $('o-data').checked }); };
 $('to-remove').onclick = remove; $('back').onclick = main;
 const picking = (on) => { $('go').disabled = $('pick').disabled = $('to-remove').disabled = on; };   // открыт выбор папки
 $('pick').onclick = () => { picking(true); tell({ do: 'pick', dir: st.dir }); };
@@ -124,24 +125,24 @@ window.nyxSetup = ({ kind, ok, r, error }) => {
   if (kind === 'cancel' || kind === 'dir') { picking(false); if (document.activeElement === document.body) $('pick').focus({ focusVisible: false }); }
   if (kind === 'cancel') return;
   if (kind === 'dir') {
-    if (ok) paintDir(r); else { $('dir').className = 'dir bad'; $('space').textContent = error; Eye.mood(.45, .7, 1200); }
+    if (ok) paintDir(r); else { $('dir').className = 'dir bad'; $('space').textContent = fromPc(error); Eye.mood(.45, .7, 1200); }
     return;
   }
-  if (kind === 'launch') { if (ok) tell('close'); else { $('launch').disabled = false; note(error, true); } return; }
+  if (kind === 'launch') { if (ok) tell('close'); else { $('launch').disabled = false; note(fromPc(error), true); } return; }
   busy = false;
-  if (!ok) { if (kind === 'install') main(); else remove(); note(error, true); return; }
+  if (!ok) { if (kind === 'install') main(); else remove(); note(fromPc(error), true); return; }
   if (kind === 'install') {
     const was = st.mode === 'fresh';
-    show('done', was ? 'Готово' : st.mode === 'update' ? 'Обновлено' : 'Переустановлено',
-      r.busy ? 'Но запустить пока нельзя: работает другой Nyx. Закрой его через значок у часов' : was ? 'Windows может спросить про доступ к сети. Нажми «Разрешить»' : 'Настройки и телефоны на месте');
-    $('launch').hidden = false; $('launch').disabled = false; $('launch').textContent = was ? 'Подключить телефон' : 'Открыть Nyx';
+    show('done', was ? T('Готово') : st.mode === 'update' ? T('Обновлено') : T('Переустановлено'),
+      r.busy ? T('Но запустить пока нельзя: работает другой Nyx. Закрой его через значок у часов') : was ? T('Windows может спросить про доступ к сети. Нажми «Разрешить»') : T('Настройки и телефоны на месте'));
+    $('launch').hidden = false; $('launch').disabled = false; $('launch').textContent = was ? T('Подключить телефон') : T('Открыть Nyx');
     Eye.hide(false); setTimeout(() => Eye.mood(1.12, 1.6, 900), 60); setTimeout(Eye.blink, 1300);
   } else {
-    show('done', 'Nyx удалён', r.left ? `Папка осталась: в ней есть другие файлы` : 'Передумаешь — установщик всегда под рукой');
+    show('done', T('Nyx удалён'), r.left ? T('Папка осталась: в ней есть другие файлы') : T('Передумаешь — установщик всегда под рукой'));
     $('launch').hidden = true; Eye.hide(true);
   }
   focus($('launch').hidden || r.busy ? 'bye' : 'launch');
-  if (r.warn.length) note(r.warn.join('. '));
+  if (r.warn.length) note(r.warn.map(fromPc).join('. '));
 };
 
 // окно открывается и закрывается, как веко

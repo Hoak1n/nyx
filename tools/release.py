@@ -1,4 +1,4 @@
-"""Подготовить выпуск Nyx для GitHub: python tools/release.py "Что нового 1" "Что нового 2"
+"""Подготовить выпуск Nyx для GitHub: python tools/release.py "Что нового ⇒ What is new" …
 Берёт target/dist/nyxd.exe (cargo build --profile dist), кладёт в release/ три файла: Nyx-Setup.exe, latest.json, latest.json.sig.
 Их прикладывают к выпуску с меткой v<версия>. Закрытый ключ — в %USERPROFILE%\\.nyx-release\\update.key, в проект он не попадает."""
 import base64, hashlib, json, os, re, sys
@@ -21,6 +21,7 @@ def make(exe, version, notes, out, key):
 if __name__ == "__main__":
     if not sys.argv[1:]:
         sys.exit(__doc__)
+    assert all(" ⇒ " in n and len(n) <= 400 for n in sys.argv[1:]), "каждая строка — на двух языках: русский ⇒ English"
     key = SigningKey(base64.b64decode(open(os.path.expanduser("~/.nyx-release/update.key")).read()))
     pub = base64.b64decode(open(os.path.join(ROOT, "res", "update.pub")).read())
     assert bytes(key.verify_key) == pub, "ключ не от этого Nyx: обновления с ним не примет ни один ПК"

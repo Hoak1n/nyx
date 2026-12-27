@@ -159,7 +159,7 @@ fn verified(raw: &[u8], sig: &[u8], key: &str) -> Option<Found> {
         file: v["file"].as_str()?.into(),
         size: v["size"].as_u64().filter(|s| *s > 0 && *s <= MAX_EXE)?,
         sha: v["sha256"].as_str()?.to_lowercase(),
-        notes: v["notes"].as_array()?.iter().filter_map(|n| n.as_str()).take(12).map(|n| n.chars().take(200).collect()).collect(),
+        notes: v["notes"].as_array()?.iter().filter_map(|n| n.as_str()).take(12).map(|n| n.chars().take(400).collect()).collect(),
     };
     let plain = |s: &str| !s.is_empty() && s.len() < 60 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b));
     (plain(&f.version) && plain(&f.file) && f.sha.len() == 64).then_some(f)

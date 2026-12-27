@@ -1,0 +1,283 @@
+Главная ⇒ Home
+Программы ⇒ Apps
+Система ⇒ System
+Ещё ⇒ More
+Файлы ⇒ Files
+Настройки ⇒ Settings
+Отключиться от ПК ⇒ Disconnect from PC
+Выкл ⇒ Off
+Вкл ⇒ On
+Авто ⇒ Auto
+Назад ⇒ Back
+Уведомления ⇒ Notifications
+Перегрев ПК ⇒ PC overheating
+Процессор выше {0}° или видеокарта выше {1}° дольше минуты ⇒ CPU above {0}° or GPU above {1}° for over a minute
+Экономия батареи ⇒ Battery saver
+Обновляется {0}% ⇒ Updating {0}%
+Steam, {0} игр ⇒ Steam, games: {0}
+{0} игр · недавние ⇒ Games: {0} · recent
+игры не найдены ⇒ no games found
+Открыть Steam ⇒ Open Steam
+Игры ⇒ Games
+Запустить {0} ⇒ Launch {0}
+Установленных игр не нашла ⇒ No installed games found
+Добавить ⇒ Add
+Найти программу ⇒ Find an app
+Смотрю, что установлено на ПК… ⇒ Checking what is installed on the PC…
+Ничего не нашла ⇒ Nothing found
+Добавить {0} ⇒ Add {0}
+игра ⇒ game
+Ищу… ⇒ Searching…
+Не получилось сохранить список ⇒ Could not save the list
+Запустить {0}? ⇒ Launch {0}?
+Игра откроется на ПК через Steam. ⇒ The game will open on the PC through Steam.
+Не надо ⇒ Not now
+Запустить ⇒ Launch
+Убрать {0}? ⇒ Remove {0}?
+Из списка на телефоне. С ПК ничего не удалится. ⇒ Only from the list on the phone. Nothing is deleted from the PC.
+Оставить ⇒ Keep
+Убрать ⇒ Remove
+{0} добавлен ⇒ {0} added
+Найти программу или игру ⇒ Find an app or a game
+Открыть {0} ⇒ Open {0}
+Долгое нажатие — убрать ⇒ Long press to remove
+Добавить программу ⇒ Add an app
+Долгое нажатие на карточку — убрать её. ⇒ Long press a card to remove it.
+Ключ этого ПК изменился. Подключись заново по QR-коду из окна Nyx. ⇒ This PC has a new key. Connect again with the QR code from the Nyx window.
+Это не QR от Nyx. Открой окно Nyx на ПК (значок в трее). ⇒ This is not a Nyx QR code. Open the Nyx window on the PC (tray icon).
+ПК не отвечает. Телефон и ноутбук в одной Wi-Fi сети? ⇒ The PC is not responding. Are the phone and the PC on the same Wi-Fi?
+Этот телефон отключили от ПК. Подключись заново. ⇒ This phone was disconnected from the PC. Connect again.
+Подключи телефон к ПК. Окно Nyx на ПК открывается кликом по значку в трее. ⇒ Connect the phone to your PC. Click the tray icon on the PC to open the Nyx window.
+Сканировать QR ⇒ Scan QR code
+Или выбери ПК и введи код ⇒ Or pick a PC and enter the code
+ПК ⇒ PC
+{0} · твой ПК ⇒ {0} · your PC
+ · твой ПК ⇒  · your PC
+В этой сети ПК с Nyx не нашёлся. Проверь, что Nyx запущен на ПК и телефон в той же Wi-Fi. ⇒ No PC with Nyx found on this network. Check that Nyx is running and the phone is on the same Wi-Fi.
+Ввести адрес вручную ⇒ Enter the address manually
+Отпечаток ПК:  ⇒ PC fingerprint: 
+ — должен совпасть с окном Nyx ⇒  should match the one in the Nyx window
+Введи код из окна Nyx на ПК. Он меняется каждые 30 секунд. ⇒ Enter the code from the Nyx window on the PC. It changes every 30 seconds.
+Войти паролем ⇒ Use a password
+Пароль из окна Nyx на ПК. ⇒ The password set in the Nyx window on the PC.
+Пароль ⇒ Password
+Войти ⇒ Sign in
+По этому адресу отвечает не Nyx. ⇒ This address does not answer as Nyx.
+Адрес ПК ⇒ PC address
+Адрес написан в окне Nyx на ПК, под QR-кодом. ⇒ You can find it in the Nyx window on the PC, below the QR code.
+Дальше ⇒ Next
+Нужна камера ⇒ Camera access needed
+Без доступа к камере QR не отсканировать. Можно подключиться по коду. ⇒ The QR code cannot be scanned without the camera. You can connect with the code instead.
+Разрешить камеру ⇒ Allow camera
+Наведи на QR в окне Nyx на ПК ⇒ Point at the QR code in the Nyx window
+Отмена ⇒ Cancel
+{0} МБ/с ⇒ {0} MB/s
+{0} КБ/с ⇒ {0} KB/s
+{0} с ⇒ {0} s
+{0} мин {1} с ⇒ {0} min {1} s
+{0} · ещё {1} ⇒ {0} · {1} left
+Сохранено {0} ⇒ Saved {0}
+Не получилось сохранить — нажми «Открыть» ⇒ Could not save. Press Open
+Не получилось скачать ⇒ Download failed
+Открыть ⇒ Open
+в очереди ⇒ queued
+в очереди… ⇒ queued…
+✓ Сохранено {0} ⇒ ✓ Saved {0}
+Отменить {0} ⇒ Cancel {0}
+Скачать {0} ⇒ Download {0}
+Удерживай, чтобы открыть папку файла ⇒ Hold to open the file's folder
+Ищу на ПК… ⇒ Searching the PC…
+Ничего не нашлось. Проверь название или введи только его часть ⇒ Nothing found. Check the name or type only a part of it
+Показаны первые {0}. Напиши название точнее ⇒ Showing the first {0}. Type a more exact name
+Найдено: {0}. Зажми файл, чтобы открыть его папку ⇒ Found: {0}. Hold a file to open its folder
+Уже найдено: {0} ⇒ Found so far: {0}
+Искать снова ⇒ Search again
+Найти файл на ПК ⇒ Find a file on the PC
+Очистить поиск ⇒ Clear search
+Диски ⇒ Drives
+Загружаю… ⇒ Loading…
+Скачиваю: {0} ⇒ Downloading: {0}
+Выбрано: {0} ⇒ Selected: {0}
+Скачать ⇒ Download
+Зажми файл, чтобы выбрать несколько ⇒ Hold a file to select several
+Показать списком ⇒ Show as a list
+Показать плиткой ⇒ Show as a grid
+Пусто ⇒ Empty
+На телефоне ничего не скопировано ⇒ Nothing is copied on the phone
+На ПК: «{0}» — вставь Ctrl+V ⇒ On the PC: “{0}”. Paste with Ctrl+V
+Буфер обмена ⇒ Clipboard
+ПК не ответил — но попробовать можно. ⇒ The PC did not answer, but you can still try.
+Сейчас на ПК скопировано:\n«{0}» ⇒ Copied on the PC now:\n“{0}”
+На ПК сейчас не скопировано текста. ⇒ No text is copied on the PC right now.
+Мой текст → на ПК ⇒ My text → to PC
+С ПК → на телефон ⇒ From PC → to phone
+Закрыть ⇒ Close
+Скопировано: «{0}» ⇒ Copied: “{0}”
+Не получилось ⇒ Something went wrong
+Не получилось выбрать файл ⇒ Could not pick the file
+За раз — не больше 50 файлов ⇒ No more than 50 files at a time
+Отправить {0} {1} на ПК? ⇒ Send {0} {1} to the PC?
+Всего {0}. На ПК всплывёт окно Nyx — там нужно нажать «Принять». ⇒ {0} in total. The Nyx window will pop up on the PC. Press Accept there.
+Отправить ⇒ Send
+ПК не ответил ⇒ The PC did not answer
+На ПК отклонили отправку ⇒ Declined on the PC
+На ПК не ответили — попробуй ещё раз ⇒ No answer on the PC. Try again
+не отправилось ⇒ not sent
+Файл на ПК — в «Загрузки\\Nyx» ⇒ The file is on the PC, in Downloads\\Nyx
+Файлов на ПК: {0} — в «Загрузки\\Nyx» ⇒ Files on the PC: {0}, in Downloads\\Nyx
+Для телефона ⇒ For the phone
+Что перетащили в окно Nyx на ПК ⇒ Files dropped into the Nyx window on the PC
+Открыть на ПК папку Загрузки Nyx ⇒ Open the Downloads Nyx folder on the PC
+Открыла на ПК «Загрузки\\Nyx» ⇒ Opened Downloads\\Nyx on the PC
+Телефон ⇒ Phone
+Пока пусто ⇒ Nothing here yet
+Перетащи файл в окно Nyx на компьютере и нажми «Отправить» — он появится тут ⇒ Drop a file into the Nyx window on the computer and press Send. It will show up here
+уже скачан ⇒ already downloaded
+Отправляю на ПК… ⇒ Sending to the PC…
+Ждём подтверждения на ПК… ⇒ Waiting for confirmation on the PC…
+В окне Nyx нажми «Принять» ⇒ Press Accept in the Nyx window
+Убрать {0} ⇒ Remove {0}
+Добавить ещё ⇒ Add more
+Выбрать файлы ⇒ Choose files
+Выбери файлы, проверь список и нажми «Отправить на ПК». На компьютере их нужно будет принять. ⇒ Choose files, check the list and press Send to PC. You will need to accept them on the computer.
+Отправить на ПК ({0}) ⇒ Send to PC ({0})
+файл ⇒ file
+файла ⇒ files
+файлов ⇒ files
+Ой… ПК потерялся из сети ⇒ Oops… the PC went offline
+Обновлено! Всё мур ✨ ⇒ Refreshed! All purrfect ✨
+Выключить ПК? ⇒ Shut down the PC?
+Несохранённое в программах может пропасть. ⇒ Unsaved work may be lost.
+Сейчас ⇒ Now
+Через 30 мин ⇒ In 30 min
+Когда закроется игра ⇒ When the game closes
+Когда Steam докачает ⇒ When Steam finishes downloading
+Усыпить ПК? ⇒ Put the PC to sleep?
+Если на нём кто-то работает, всё остановится. ⇒ If someone is using it, everything will stop.
+Усыпить ⇒ Sleep
+Усыпляю ⇒ Going to sleep
+Спокойной ночи, ПК 💤 ⇒ Good night, PC 💤
+Снимаю экран… ⇒ Taking a screenshot…
+Скриншот сохранён в галерею 📸 ⇒ Screenshot saved to the gallery 📸
+Скриншот готов ⇒ Screenshot ready
+Не получилось сохранить скриншот ⇒ Could not save the screenshot
+Мой ПК ⇒ My PC
+Подключаюсь ⇒ Connecting
+В сети ⇒ Online
+Не в сети ⇒ Offline
+Экран ПК, открыть управление ⇒ PC screen, open remote control
+Экран ПК ⇒ PC screen
+Смотреть и управлять ⇒ Watch and control
+Блок ⇒ Lock
+Блокирую ⇒ Locking
+ПК под охраной 🔒 ⇒ PC is guarded 🔒
+Сон ⇒ Sleep
+Скриншот ⇒ Screenshot
+Выключить ⇒ Shut down
+ПК выключится, когда закроется {0} ⇒ The PC will shut down when {0} closes
+ПК выключится, когда Steam докачает ⇒ The PC will shut down when Steam finishes downloading
+ПК выключится в {0} ⇒ The PC will shut down at {0}
+Отменить ⇒ Cancel
+Процессор ⇒ CPU
+Видеокарта ⇒ GPU
+Нагрузка ЦП ⇒ CPU load
+Скриншот сохранён 📸 ⇒ Screenshot saved 📸
+Не получилось открыть галерею ⇒ Could not open the gallery
+Да ⇒ Yes
+Стол ⇒ Desk
+Язык ⇒ Lang
+Пробел ⇒ Space
+Выделить ⇒ All
+Копир. ⇒ Copy
+Вырезать ⇒ Cut
+Вставить ⇒ Paste
+Сохр. ⇒ Save
+Свернуть всё (рабочий стол) ⇒ Show desktop
+Копировать ⇒ Copy
+Сменить язык ⇒ Switch language
+Выделить всё ⇒ Select all
+Сохранить ⇒ Save
+Печатаю лапками… ⌨️ ⇒ Typing with my paws… ⌨️
+Мяу! 🐾 ⇒ Meow! 🐾
+Тачпад ⇒ Touchpad
+Касание ⇒ Touch
+Нет связи с ПК ⇒ No connection to the PC
+Экран идёт ⇒ Live
+Нет картинки ⇒ No picture
+Экран не открылся. ⇒ The screen did not open.
+Повторить ⇒ Try again
+Плавность: {0} кадров в секунду. Нажми, чтобы сменить ⇒ Smoothness: {0} frames per second. Tap to change
+Свернуть экран ⇒ Exit full screen
+Развернуть на весь экран ⇒ Full screen
+Печатай: текст сразу идёт на ПК ⇒ Type here, it goes straight to the PC
+Очистить ⇒ Clear
+{0} ГБ ⇒ {0} GB
+{0} МБ ⇒ {0} MB
+Название ⇒ Name
+ЦП ⇒ CPU
+ГП ⇒ GPU
+Память ⇒ Memory
+{0}, процессор {1}%, видеокарта {2}%, память {3} ⇒ {0}, CPU {1}%, GPU {2}%, memory {3}
+{0} процессов ⇒ processes: {0}
+10 мин ⇒ 10 min
+1 час ⇒ 1 hour
+6 ч ⇒ 6 h
+24 ч ⇒ 24 h
+Температура ⇒ Temperature
+Нагрузка ⇒ Load
+Частота ⇒ Clock
+ ГГц ⇒  GHz
+раз ⇒ times
+раза ⇒ times
+Сбрасывал частоту от перегрева: {0} ⇒ Slowed down from overheating: {0}
+ЦП {0} {1} ⇒ CPU {0} {1}
+ГП {0} {1} ⇒ GPU {0} {1}
+Графики ⇒ Charts
+Веди пальцем по графику — покажет время и значения. Фиолетовая полоса — запущенная игра. ⇒ Slide a finger along the chart to see the time and values. A purple band is a running game.
+мин {0} · сред {1} ⇒ min {0} · avg {1}
+макс {0} · сред {1} ⇒ max {0} · avg {1}
+нет данных ⇒ no data
+Закрыть {0}? ⇒ Close {0}?
+Несохранённое в этой программе пропадёт. ⇒ Unsaved work in this app will be lost.
+нагрузка {0} ⇒ load {0}
+из {0} ГБ ⇒ of {0} GB
+Графики температур ⇒ Temperature charts
+температура › ⇒ temperature ›
+Диспетчер задач ⇒ Task manager
+Всё ⇒ All
+Сортировать: {0} ⇒ Sort by: {0}
+ПК не отвечает ⇒ The PC is not responding
+Открытых программ нет ⇒ No open apps
+Нажми на программу, чтобы закрыть её. ⇒ Tap an app to close it.
+Процессор {0}° 🔥 ⇒ CPU {0}° 🔥
+Видеокарта {0}° 🔥 ⇒ GPU {0}° 🔥
+Держится больше минуты. Проверь охлаждение или сбавь нагрузку. ⇒ It has been like this for over a minute. Check the cooling or lower the load.
+ПК не отвечает. Он включён и Nyx запущен? ⇒ The PC is not responding. Is it on, and is Nyx running?
+Обновилась защита — подключись к ПК заново по QR. ⇒ Security was updated. Connect to the PC again with the QR code.
+Этот телефон отключён от ПК. ⇒ This phone is disconnected from the PC.
+Ошибка сервера ({0}) ⇒ Server error ({0})
+Ответил не твой ПК (ключи не совпали). ⇒ A different PC answered (the keys do not match).
+Ответ не на этот запрос — повтори. ⇒ Unexpected reply. Try again.
+Отказано. ⇒ Refused.
+Мур! Не тряси, я падаю >_< ⇒ Mrr! Stop shaking, I'm falling >_<
+Собираю данные — первые точки появятся через минуту ⇒ Collecting data. The first points appear in a minute
+{0}: сейчас {1}{2} ⇒ {0}: now {1}{2}
+сейчас ⇒ now
+не тот ⇒ wrong one
+Плагины ПК ⇒ PC plugins
+Подключаюсь к экрану… ⇒ Connecting to the screen…
+Скриншот ПК ⇒ PC screenshot
+Файл на ПК изменился или пропал ⇒ The file on the PC changed or disappeared
+Не получилось узнать размер файла ⇒ Could not get the file size
+ПК не принимает файл — попробуй ещё раз ⇒ The PC does not accept the file. Try again
+Не получилось прочитать файл ⇒ Could not read the file
+Нет доступа к галерее — разреши в настройках телефона ⇒ No access to the gallery. Allow it in the phone settings
+в галерею ⇒ to the gallery
+в папку «{0}» ⇒ to the folder “{0}”
+Загрузки ⇒ Downloads
+{0} КБ ⇒ {0} KB
+Язык приложения ⇒ App language
+Пауза ⇒ Paused
+ПК заблокирован или ждёт ответа администратора ⇒ The PC is locked or waiting for an administrator prompt
+Экран ПК переключается… ⇒ The PC screen is switching…
+Нет картинки, переподключаюсь… ⇒ No picture, reconnecting…

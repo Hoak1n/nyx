@@ -28,6 +28,7 @@ use winreg::RegKey;
 use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
 use wry::{NewWindowResponse, PageLoadEvent, WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 
+use crate::lang::tr;
 use crate::server::VERSION;
 use crate::window::dwm;
 use crate::{apps, autostart, tray};
@@ -50,7 +51,7 @@ fn test_root() -> Option<PathBuf> {
 }
 
 /// Папка настроек Nyx. Не config::data_dir(): та создаёт папку, а в проверке настоящие настройки трогать нельзя.
-fn data_dir() -> Option<PathBuf> {
+pub fn data_dir() -> Option<PathBuf> {
     test_root().or_else(|| std::env::var_os("APPDATA").map(PathBuf::from)).map(|b| b.join("Nyx"))
 }
 
@@ -283,7 +284,7 @@ fn set_link(lnk: &Option<PathBuf>, exe: &Path, on: bool) -> Res<()> {
             l.SetPath(&HSTRING::from(exe))?;
             l.SetArguments(&HSTRING::from("--show"))?;
             l.SetWorkingDirectory(&HSTRING::from(exe.parent().unwrap_or(exe)))?;
-            l.SetDescription(&HSTRING::from("Nyx — пульт для ПК с телефона"))?;
+            l.SetDescription(&HSTRING::from(tr("Nyx — пульт для ПК с телефона", &[])))?;
             l.cast::<IPersistFile>()?.Save(&HSTRING::from(p.as_path()), true)
         }
     };
@@ -449,7 +450,7 @@ fn pick(owner: isize, start: &str) -> Option<String> {
     unsafe {
         let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         d.SetOptions(d.GetOptions().ok()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?;
-        let _ = d.SetTitle(&HSTRING::from("Куда установить Nyx"));
+        let _ = d.SetTitle(&HSTRING::from(tr("Куда установить Nyx", &[])));
         if let Some(n) = nearest(Path::new(start))
             && let Ok(i) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(n), None) {
             let _ = d.SetFolder(&i);
@@ -509,7 +510,7 @@ pub fn run(remove: bool) {
         Err(e) => Err(e.into()),
     };
     if let Err(e) = r {
-        crate::message(&format!("Установщик Nyx не открылся.\n{e}\n\nНужен Microsoft Edge WebView2 — он есть в Windows 10/11."));
+        crate::message(&tr("Установщик Nyx не открылся.\n{0}\n\nНужен Microsoft Edge WebView2 — он есть в Windows 10/11.", &[&e.to_string()]));
     }
 }
 
@@ -524,7 +525,7 @@ enum Msg {
 pub fn page() -> String {
     let ui = crate::local::PAGE;
     let cut = |a: &str, b: &str| ui.split_once(a).and_then(|x| x.1.split_once(b)).map(|x| x.0).unwrap_or("");
-    include_str!("../ui/setup.html")
+    crate::lang::page(include_str!("../ui/setup.html"))
         .replace("/*FONTS+COLORS*/", &format!("@font-face{}*{{box-sizing", cut("@font-face", "*{box-sizing")))
         .replace("<!--EYE-->", &format!("<svg id=\"eye\"{}</svg>", cut("<svg id=\"eye\"", "</svg>")))
         .replace("/*EYE*/", &format!("const Eye = {}\n// ---------- ночь", cut("const Eye = ", "\n// ---------- ночь")))
@@ -576,13 +577,13 @@ fn open(remove: bool) -> Result<(), Box<dyn std::error::Error>> {
     unsafe {
         let _mutex = CreateMutexW(None, false, &HSTRING::from(format!("Local\\NyxSetupMutex{tail}")))?; // до конца процесса
         if GetLastError() == ERROR_ALREADY_EXISTS {
-            crate::message("Установщик Nyx уже открыт.");
+            crate::message(&tr("Установщик Nyx уже открыт.", &[]));
             return Ok(());
         }
     }
     sweep();
     let el = EventLoopBuilder::<Msg>::with_user_event().build();
-    let mut wb = WindowBuilder::new().with_title("Установка Nyx").with_inner_size(LogicalSize::new(SIZE.0, SIZE.1)).with_resizable(false)
+    let mut wb = WindowBuilder::new().with_title(tr("Установка Nyx", &[])).with_inner_size(LogicalSize::new(SIZE.0, SIZE.1)).with_resizable(false)
         .with_maximizable(false).with_visible(false).with_drag_and_drop(false).with_decorations(false).with_transparent(true).with_undecorated_shadow(false);
     if let Ok(i) = Icon::from_resource(1, Some(PhysicalSize::new(32, 32))) {
         wb = wb.with_window_icon(Some(i));

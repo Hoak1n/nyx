@@ -60,7 +60,7 @@ Shutdown can wait for a timer or until you close the game.
 **On the PC** (Windows 10 or 11)
 
 1. Download `Nyx-Setup.exe` and run it. If Windows shows a blue warning, choose **More info**, then **Run anyway**.
-2. Pick a folder and press **Установить** (Install). No administrator rights needed.
+2. Pick a folder and press **Install**. No administrator rights needed.
 3. If Windows asks about network access, allow it for **private** networks. Otherwise the phone will not find the PC.
 
 **On the phone** (Android)
@@ -68,7 +68,7 @@ Shutdown can wait for a timer or until you close the game.
 1. Download `Nyx.apk`, open it and allow installing from this source. Nyx is not on Google Play.
 2. Open Nyx and scan the QR code from the window on your PC. Both devices must be on the same network.
 
-> The app itself is in Russian for now.
+> The app speaks English and Russian. It follows the system language, and you can change it in the settings.
 
 <details>
 <summary><b>Why does Windows show a warning?</b></summary>

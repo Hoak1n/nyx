@@ -15,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::config::lk;
+use crate::lang::tr;
 
 const KEY_SELECT: u32 = NIN_SELECT | 1; // Enter/пробел на значке (NINF_KEY)
 const MSG_ICON: u32 = WM_APP + 1;
@@ -167,8 +168,8 @@ unsafe fn add_icon(h: HWND) {
 unsafe fn menu(h: HWND) {
     unsafe {
         let Ok(m) = CreatePopupMenu() else { return };
-        let _ = AppendMenuW(m, MF_STRING, 1, w!("Открыть Nyx"));
-        let _ = AppendMenuW(m, MF_STRING, 2, w!("Выйти"));
+        let _ = AppendMenuW(m, MF_STRING, 1, &HSTRING::from(tr("Открыть Nyx", &[])));
+        let _ = AppendMenuW(m, MF_STRING, 2, &HSTRING::from(tr("Выйти", &[])));
         let _ = SetMenuDefaultItem(m, 1, 0);
         let mut p = POINT::default();
         let _ = GetCursorPos(&mut p);
@@ -233,7 +234,7 @@ fn new_year() {
         std::thread::sleep(Duration::from_secs(left));
         let t = unsafe { GetLocalTime() };
         if t.wMonth == 1 && t.wDay == 1 && t.wHour == 0 && t.wMinute < 10 {
-            notify("С Новым годом! 🎆 Пусть всё будет мур");
+            notify(&tr("С Новым годом! 🎆 Пусть всё будет мур", &[]));
             return;
         }
     });

@@ -1,0 +1,225 @@
+Назад ⇒ Back
+История ⇒ History
+Файлы на телефон ⇒ Files to phone
+Настройки ⇒ Settings
+Свернуть ⇒ Minimize
+Закрыть ⇒ Close
+Подключить устройство ⇒ Connect a device
+Открой Nyx на телефоне и отсканируй QR, или выбери этот ПК в списке и введи код. Код одноразовый и меняется каждые 30 секунд. ⇒ Open Nyx on the phone and scan the QR code, or pick this PC in the list and enter the code. The code works once and changes every 30 seconds.
+Отсканируй QR или введи код ⇒ Scan the QR code or enter the code
+Устройства ⇒ Devices
+Телефоны и планшеты, которые могут управлять этим ПК. «Отключить» — ключ устройства перестанет работать, подключиться он сможет только заново. ⇒ Phones and tablets that can control this PC. Press Disconnect and the device's key stops working, so it will have to connect again.
+Отпечаток ⇒ Fingerprint
+Подпись этого ПК. При подключении по коду или паролю телефон показывает такую же — если совпадает, ты подключаешься к своему ПК, а не к подделке в сети. ⇒ The signature of this PC. When you connect with a code or password, the phone shows the same one. If they match, it is really your PC and not a fake on the network.
+Запуск и окно ⇒ Startup and window
+Запускать вместе с Windows ⇒ Start with Windows
+Nyx будет в трее сразу после включения ПК ⇒ Nyx will be in the tray right after the PC starts
+Кнопка ⇒ The
+прячет в трей ⇒ button hides to tray
+Окно уходит к значку возле часов, а не на панель задач ⇒ The window goes to the icon near the clock, not to the taskbar
+Кнопка «—» прячет в трей ⇒ The minimize button hides to tray
+закрывает Nyx полностью ⇒ button quits Nyx
+Выключено: крестик прячет окно в трей, телефон остаётся подключён. Включено: Nyx выходит совсем, и телефон отключится, пока не запустишь Nyx снова. ⇒ Off: the close button hides the window to the tray and the phone stays connected. On: Nyx quits, and the phone is disconnected until you start Nyx again.
+Иначе крестик просто прячет окно в трей ⇒ Otherwise the close button only hides the window to the tray
+Кнопка ✕ закрывает Nyx полностью ⇒ The close button quits Nyx
+Телефону видны диски ⇒ The phone can see drives
+В «Файлы» → «ПК» появятся диски C:, D: и флешки. Системное (Windows, Program Files, AppData с паролями программ) телефон не видит и открыть не может. ⇒ Drives C:, D: and USB drives appear in Files → PC. System folders (Windows, Program Files, AppData with app passwords) stay hidden and cannot be opened.
+Иначе только Рабочий стол, Загрузки, Документы и т.п. ⇒ Otherwise only Desktop, Downloads, Documents and so on
+Вид ⇒ Appearance
+Матовое стекло ⇒ Frosted glass
+Сквозь окно размыто видно то, что под ним. Нужна Windows 11 ⇒ You can see a blurred view of what is behind the window. Needs Windows 11
+Живой фон ⇒ Live background
+Свечение и снег. Замирают, когда Nyx засыпает или окно спрятано ⇒ Glow and snow. They pause when Nyx falls asleep or the window is hidden
+Обновления ⇒ Updates
+Обновлять самостоятельно ⇒ Update automatically
+Тихо, когда окно закрыто и телефон не подключён ⇒ Quietly, when the window is closed and no phone is connected
+Устройства и защита ⇒ Devices and security
+Пароль для входа ⇒ Connection password
+Нужен, чтобы подключить новое устройство, не подходя к ПК. Хранится зашифрованным. 5 неверных попыток — вход паролем закрывается на 15 минут. Не ставь тот же пароль, что от почты или Telegram. ⇒ Lets you connect a new device without walking to the PC. It is stored encrypted. After 5 wrong attempts, password sign-in is locked for 15 minutes. Do not reuse the password from your email or Telegram.
+Придумай пароль ⇒ Create a password
+Сохранить ⇒ Save
+Убрать ⇒ Remove
+Сообщать о новом устройстве ⇒ Notify about new devices
+Уведомление Windows, когда подключается новое устройство ⇒ A Windows notification when a new device connects
+Отключить все устройства ⇒ Disconnect all devices
+Если телефон потерян: его ключ перестанет работать ⇒ If you lost the phone: its key will stop working
+Отключить все ⇒ Disconnect all
+Этот ПК ⇒ This PC
+Имя ПК ⇒ PC name
+Пригодится, если ПК с Nyx несколько. Телефон покажет новое имя при следующем подключении. ⇒ Useful if you run Nyx on several PCs. The phone shows the new name the next time it connects.
+Так ПК называется в списке на устройстве ⇒ This is how the PC is called in the list on the device
+Всё ⇒ All
+Действия ⇒ Actions
+Подозрительное ⇒ Suspicious
+Хранится только на этом ПК 30 дней ⇒ Kept only on this PC for 30 days
+· 30 дней на этом ПК ⇒ · 30 days on this PC
+Очистить ⇒ Clear
+Перетащи файлы в окно Nyx ⇒ Drop files into the Nyx window
+После «Отправить» они появятся на телефоне: «Файлы» → «ПК» → «Для телефона». Телефон видит их сутки. ⇒ After you press Send they appear on the phone in Files → PC → For the phone. The phone can see them for 24 hours.
+Файлы с телефона приходят в «Загрузки\\Nyx» ⇒ Files from the phone arrive in Downloads\\Nyx
+Открыть папку ⇒ Open folder
+Отпусти — отправлю на телефон ⇒ Drop to send to the phone
+Файл появится в Nyx на телефоне, в «Файлах» ⇒ The file will appear in Nyx on the phone, in Files
+Понятно ⇒ Got it
+Ошибка ⇒ Error
+Ничего подозрительного: чужих устройств и попыток залезть в закрытые папки не было. ⇒ Nothing suspicious: no unknown devices and no attempts to open protected folders.
+Пока пусто. Здесь появится всё, что делали с телефона: выключение, запуск игр, файлы, буфер обмена, экран. ⇒ Nothing here yet. Everything done from the phone will show up here: shutdown, games, files, clipboard, screen.
+Сегодня ⇒ Today
+Вчера ⇒ Yesterday
+{0} КБ ⇒ {0} KB
+{0} МБ ⇒ {0} MB
+{0} ГБ ⇒ {0} GB
+Пока ничего не отправлено ⇒ Nothing sent yet
+✓ скачан на телефон ⇒ ✓ downloaded to the phone
+ждёт телефон ⇒ waiting for the phone
+файл ⇒ file
+файла ⇒ files
+файлов ⇒ files
+Папки и ярлыки не отправляются — перетащи сами файлы ⇒ Folders and shortcuts cannot be sent. Drop the files themselves
+Не получилось ⇒ Something went wrong
+Отправить на телефон {0} {1}? ⇒ Send {0} {1} to the phone?
+Всего {0}. Файлы появятся в Nyx на телефоне: «Файлы» → «ПК» → «Для телефона». ⇒ {0} in total. Find them in Nyx on the phone: Files → PC → For the phone.
+Отправить ⇒ Send
+Отмена ⇒ Cancel
+{0} хочет отправить {1} {2} ⇒ {0} wants to send {1} {2}
+Всего {0}. Принятые файлы попадут в «Загрузки\\Nyx». ⇒ {0} in total. Accepted files go to Downloads\\Nyx.
+Принять ⇒ Accept
+Отклонить ⇒ Decline
+Запрос уже устарел — пусть телефон отправит ещё раз ⇒ The request has expired. Send it from the phone again
+Принимаю файлы с телефона ⇒ Receiving files from the phone
+Отклонено ⇒ Declined
+Отправлено на телефон: {0} ⇒ Sent to the phone: {0}
+Отправлено на телефон: {0} файла(ов) ⇒ Files sent to the phone: {0}
+Мяу? ⇒ Meow?
+Нашёлся котик! Мяу 🐾 ⇒ You found a kitty! Meow 🐾
+Тук-тук 🔨 ⇒ Knock-knock 🔨
+Щас починим ⇒ Fixing it now
+Гарантия 5 минут ⇒ 5-minute warranty
+Так, кто тут бузит? ⇒ All right, who's making trouble?
+Мяу-сервис, вызывали? ⇒ Meow service, you called?
+Без паники, я профессионал ⇒ Don't panic, I'm a professional
+Отвёртка есть, совесть есть ⇒ Got a screwdriver, got a conscience
+Ща всё будет светло ⇒ Let there be light
+Каска на месте — работаем ⇒ Helmet on, let's work
+Кто тут хулиганит? ⇒ Who's being naughty here?
+Лампочка, не бойся, я врач ⇒ Don't worry, little bulb, I'm a doctor
+Минуточку, я по вызову ⇒ One moment, I'm on a call
+Опять ты? ⇒ You again?
+Я тебе не электрик! ⇒ I'm not your electrician!
+Это уже {n}-я! ⇒ That's number {n}!
+Счёт пришлю почтой 🧾 ⇒ I'll mail you the bill 🧾
+Лампочки не резиновые! ⇒ Bulbs don't grow on trees!
+Тебе заняться нечем? ⇒ Nothing better to do?
+У меня вообще-то обед ⇒ It's my lunch break, actually
+Я запомню, где ты живёшь ⇒ I'll remember where you live
+Мама, я на работе 😩 ⇒ Mom, I'm at work 😩
+Хватит лопать, я не железный ⇒ Stop popping them, I'm not made of steel
+Ещё раз — и выключу гирлянду ⇒ Once more and the lights go off
+Ты специально, да? ⇒ You're doing this on purpose, right?
+Ну всё, я жалуюсь Деду Морозу ⇒ That's it, I'm telling Santa
+Мне за это не платят 😾 ⇒ They don't pay me for this 😾
+Я видел твоё лицо. Запомнил. ⇒ I saw your face. I'll remember it.
+Ещё одна — и я уйду в запой… валерьянкой ⇒ One more and I'm hitting the catnip
+Подарка не будет. Совсем. ⇒ No present for you. At all.
+Пишу заявление на отпуск ⇒ Writing my vacation request
+Мои лапки устали 🐾 ⇒ My paws are tired 🐾
+Это уже {n}. Ты в порядке? ⇒ That's {n} now. Are you OK?
+Звоню в профсоюз котиков ⇒ Calling the kitty union
+Я так в прошлом году уволился ⇒ That's how I quit last year
+Ты маньяк лампочек 😱 ⇒ You're a bulb maniac 😱
+Ладно, это даже весело ⇒ Fine, this is kind of fun
+Новый рекорд: {n}! Медаль не дам ⇒ New record: {n}! No medal though
+Пойду куплю гирлянду оптом ⇒ Off to buy lights in bulk
+Я уже свыкся. Лопай. ⇒ I've made my peace. Pop away.
+Мы теперь почти семья ⇒ We're almost family now
+Однажды я отомщу. Но не сегодня ⇒ One day I'll get revenge. Not today
+{n} лампочек… Я сломался вместе с ними ⇒ {n} bulbs… I broke along with them
+Ты знаешь, что можно просто работать? ⇒ You know you could just be working?
+Мне снятся лампочки 😵 ⇒ I see bulbs in my dreams 😵
+С Новым годом! 🎆 ⇒ Happy New Year! 🎆
+ещё не заходил ⇒ never connected
+● В сети ⇒ ● Online
+{0} мин назад ⇒ {0} min ago
+{0} ч назад ⇒ {0} h ago
+Пока ни одного. Подключи телефон или планшет через QR слева. ⇒ None yet. Connect a phone or tablet with the QR code on the left.
+Отключить ⇒ Disconnect
+{0} отключён ⇒ {0} disconnected
+Точно? ⇒ Sure?
+Стекло есть только в Windows 11 ⇒ Glass is only available on Windows 11
+кто-то вводил неверные коды — ему ввод закрыт ещё {0}:{1} ⇒ someone entered wrong codes and is blocked for {0}:{1}
+код меняется каждые 30 с ⇒ the code changes every 30 s
+новый код через {0} с ⇒ new code in {0} s
+сервер не отвечает ⇒ the server is not responding
+Адрес ПК: {0} ⇒ PC address: {0}
+Нет сети ⇒ No network
+Задан. С нового устройства можно войти паролем ⇒ Set. New devices can connect with the password
+Не задан: вход только по QR или коду ⇒ Not set: connect only with the QR code or the code
+Версия {0} ⇒ Version {0}
+Проверяю… ⇒ Checking…
+Вышла версия {0}: {1} ⇒ Version {0} is out: {1}
+Скачиваю {0}: {1}% ⇒ Downloading {0}: {1}%
+Версия {0} готова ⇒ Version {0} is ready
+Версия {0} готова, поставлю, когда не помешаю ⇒ Version {0} is ready and will be installed when you are not busy
+Обновляю, Nyx сейчас перезапустится ⇒ Updating, Nyx is about to restart
+Версия {0} не запустилась, поэтому работает прежняя ⇒ Version {0} did not start, so the previous one is running
+Новых версий пока нет ⇒ No new versions yet
+Обновить ⇒ Update
+Проверить ⇒ Check
+Nyx обновился до {0} ⇒ Nyx was updated to {0}
+Nyx будет запускаться с Windows ⇒ Nyx will start with Windows
+Автозапуск выключен ⇒ Autostart is off
+Кнопка — теперь прячет окно в трей ⇒ The minimize button now hides the window to the tray
+Кнопка — сворачивает на панель задач ⇒ The minimize button minimizes to the taskbar
+Кнопка ✕ теперь закрывает Nyx полностью ⇒ The close button now quits Nyx
+Кнопка ✕ прячет окно в трей ⇒ The close button hides the window to the tray
+Стекло включено ⇒ Glass is on
+Стекло выключено ⇒ Glass is off
+Фон ожил ⇒ The background came alive
+Фон замер ⇒ The background is still
+Nyx будет обновляться сам ⇒ Nyx will update itself
+Nyx только скажет о новой версии ⇒ Nyx will only tell you about new versions
+Телефону видны только обычные папки ⇒ The phone can see only regular folders
+Пароль сохранён ⇒ Password saved
+Пароль убран ⇒ Password removed
+Имя ПК сохранено ⇒ PC name saved
+История очищена ⇒ History cleared
+Все устройства отключены ⇒ All devices disconnected
+Язык ⇒ Language
+Как в Windows ⇒ Same as Windows
+Без этого телефон увидит ПК, только когда Nyx открыт ⇒ Without it the phone sees the PC only while Nyx is open
+Ярлык в меню «Пуск» ⇒ Start menu shortcut
+Ярлык на рабочем столе ⇒ Desktop shortcut
+Изменить ⇒ Change
+Удалить ⇒ Uninstall
+Удалить и настройки ⇒ Delete settings too
+Подключённые телефоны, пароль, история и графики. Плагины и полученные файлы останутся ⇒ Connected phones, password, history and charts. Plugins and received files will stay
+Нужно {0} ⇒ {0} needed
+, свободно {0} ⇒ , {0} free
+Установить Nyx ⇒ Install Nyx
+Пульт для ПК с телефона. Версия {0} ⇒ Control your PC from your phone. Version {0}
+Установить ⇒ Install
+Обновить Nyx ⇒ Update Nyx
+Сейчас стоит {0}, новая версия {1} ⇒ You have {0}, the new version is {1}
+Nyx уже установлен ⇒ Nyx is already installed
+Версия {0}. Настройки и телефоны при переустановке останутся ⇒ Version {0}. Reinstalling keeps your settings and phones
+Переустановить ⇒ Reinstall
+Стоит более новый Nyx ⇒ A newer Nyx is installed
+У тебя {0}, а этот установщик старее: {1} ⇒ You have {0}, and this installer is older: {1}
+Поставить старую ⇒ Install the older one
+Удалить Nyx? ⇒ Uninstall Nyx?
+Телефон больше не сможет управлять этим ПК ⇒ The phone will no longer be able to control this PC
+Пара секунд ⇒ A couple of seconds
+Устанавливаю… ⇒ Installing…
+Обновляю… ⇒ Updating…
+Удаляю… ⇒ Uninstalling…
+Готово ⇒ Done
+Обновлено ⇒ Updated
+Переустановлено ⇒ Reinstalled
+Но запустить пока нельзя: работает другой Nyx. Закрой его через значок у часов ⇒ It cannot start yet because another Nyx is running. Quit it from the icon near the clock
+Windows может спросить про доступ к сети. Нажми «Разрешить» ⇒ Windows may ask about network access. Press Allow
+Настройки и телефоны на месте ⇒ Your settings and phones are in place
+Подключить телефон ⇒ Connect a phone
+Nyx удалён ⇒ Nyx is uninstalled
+Папка осталась: в ней есть другие файлы ⇒ The folder stays because it has other files in it
+Передумаешь — установщик всегда под рукой ⇒ If you change your mind, the installer is always at hand
+Пасхалка найдена ✨ ⇒ You found the easter egg ✨
