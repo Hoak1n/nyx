@@ -32,13 +32,34 @@ def phone(x, y, w, h, inner, turn=0):
     return f'<g transform="rotate({turn} {x+w/2} {y+h/2})"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{w*.17}" fill="#160C2C" stroke="#C79BFF" stroke-width="2.500"/><g transform="translate({x} {y})">{inner}</g></g>'
 
 
+# котик из окна Nyx (формы посчитаны функцией shape из ui/index.html), выглядывает из-за ноутбука
+CAT = {"head": "M270.0 120.0L546 516Q625 498 704 516L989.1 127.4C1043.8 334.1 1043.8 491.9 976 678Q988 712 1030 715C975 880 750 965 625 1136C500 965 275 880 220 715Q262 712 274 678C205.0 490.0 205.0 330.0 270.0 120.0z",
+       "in1": "M282.0 183.0Q345.0 370.0 425 547Q360 575 312 645C240 520 235.0 330.0 282.0 183.0z",
+       "in2": "M274.6 189.5Q342.1 372.2 425 547Q360 575 312 645C240 520 233.3 334.1 274.6 189.5z",
+       "eye": "M311.1 733.0C431.2 722.4 555.4 780.2 570.6 891.0C449.0 886.3 347.8 883.8 311.1 733.0z"}
+
+
+def cat(x, y, h, look):
+    m = 'transform="matrix(-1 0 0 1 1250 0)"'
+    return (f'<defs><linearGradient id="ce" gradientUnits="userSpaceOnUse" x1="0" y1="180" x2="0" y2="645"><stop offset=".1" stop-color="#7A05C9"/><stop offset=".6" stop-color="#C026F5"/><stop offset="1" stop-color="#FF4DF5"/></linearGradient>'
+            f'<linearGradient id="ci" gradientUnits="userSpaceOnUse" x1="0" y1="735" x2="0" y2="885"><stop stop-color="#7A0BD6"/><stop offset=".5" stop-color="#D935FB"/><stop offset="1" stop-color="#FF8CFA"/></linearGradient>'
+            f'<clipPath id="cc"><path d="{CAT["eye"]}"/><path d="{CAT["eye"]}" {m}/></clipPath></defs>'
+            f'<g transform="translate({x} {y}) scale({h/1070}) translate(-200 -90)"><path d="{CAT["head"]}" fill="#14051F" stroke="#F6B8FF" stroke-width="17" stroke-linejoin="round"/>'
+            f'<path d="{CAT["in1"]}" fill="url(#ce)"/><path d="{CAT["in2"]}" fill="url(#ce)" {m}/><g fill="url(#ci)"><path d="{CAT["eye"]}"/><path d="{CAT["eye"]}" {m}/></g>'
+            f'<g clip-path="url(#cc)" transform="translate({look[0]} {look[1]})"><g fill="#0B0212"><ellipse cx="462" cy="812" rx="22" ry="54"/><ellipse cx="788" cy="812" rx="22" ry="54"/></g><g fill="#fff"><circle cx="478" cy="780" r="12"/><circle cx="804" cy="780" r="12"/></g></g></g>')
+
+
+def paw(x, y):
+    return f'<g transform="translate({x} {y})" stroke="#F6B8FF" stroke-width="2.600" stroke-linecap="round"><path d="M0 2Q0 -13 18 -13T36 2V10Q36 21 27 21Q22 21 21.500 17Q18 24 14.500 17Q14 21 9 21Q0 21 0 10Z" fill="#14051F" stroke-linejoin="round"/><path d="M14.500 17V10M21.500 17V10"/></g>'
+
+
 def banner(sub, note):
     ui = '''<svg x="18" y="38" width="114" height="72"><use href="#sc" width="114" height="72"/></svg><rect x="18" y="38" width="114" height="72" rx="4" stroke="#7D55C7" fill="none"/>
 <g fill="#2B1A4F"><rect x="18" y="122" width="53" height="42" rx="12"/><rect x="79" y="122" width="53" height="42" rx="12"/><rect x="18" y="172" width="53" height="42" rx="12"/><rect x="18" y="224" width="114" height="34" rx="12"/></g><rect x="79" y="172" width="53" height="42" rx="12" fill="#A855F7"/>
 <g stroke="#D9C6FF" stroke-width="2.200" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="37.500" y="142" width="14" height="10" rx="2"/><path d="M40.500 142v-3a4 4 0 0 1 8 0v3M111 147a8 8 0 1 1-8-11a6 6 0 0 0 8 11zM36 188h6l2 3h9v11h-17z"/><path stroke="#fff" d="M105.500 185v8M100 188a8 8 0 1 0 11 0"/></g><path d="M26 246l12-7 10 4 14-10 12 6 14-4 16 5" stroke="#E879F9" stroke-width="2.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'''
     return 1280, 440, 0, f'''<rect width="1280" height="440" fill="url(#bg)"/>{stars(1280, 330, 90, 7, (60, 95, 640, 325))}<path d="M0 392Q200 330 430 380T860 372T1280 350V440H0Z" fill="#0D061D"/>
 <text x="76" y="212" font-weight="900" font-size="132" fill="#F4EEFF" letter-spacing="-3">Nyx</text><text x="82" y="264" font-weight="800" font-size="29" fill="#D9C6FF">{sub}</text><text x="82" y="302" font-weight="600" font-size="21" fill="#A892CF">{note}</text>
-{laptop(652, 82, 430)}<g transform="translate(850 230)">{CUR}</g>{phone(1044, 134, 150, 284, ui, 5)}'''
+{cat(752, 14, 196, (34, 12))}{laptop(660, 168, 372)}{paw(716, 166)}{paw(908, 166)}<g transform="translate(828 296)">{CUR}</g>{phone(1050, 122, 150, 284, ui, 5)}'''
 
 
 def scene(seed, body):
