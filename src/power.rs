@@ -57,7 +57,7 @@ pub fn pending() -> bool {
 }
 
 /// true — отменили запланированное выключение, false — его и не было.
-pub fn cancel_shutdown() -> bool {
+fn cancel_shutdown() -> bool {
     *lk(&TIMER) = None;
     run_shutdown(&["/a"])
 }
@@ -100,7 +100,17 @@ pub fn fired_at() -> Option<f64> {
     w.at.filter(|a| *a > unix())
 }
 
-pub fn watch_cancel() -> bool {
+/// Срабатывание и отмена — по очереди: иначе отмена, пришедшая в этот миг, отменила бы ещё не поставленное выключение.
+static OP: Mutex<()> = Mutex::new(());
+
+/// Отменить всё: и ожидание, и уже идущий отсчёт. true — было что отменять.
+pub fn cancel_all() -> bool {
+    let _op = lk(&OP);
+    let waiting = watch_cancel();
+    cancel_shutdown() || waiting
+}
+
+fn watch_cancel() -> bool {
     let mut w = lk(&WATCH);
     let stop = w.stop.take();
     *w = Watch { when: None, game: None, stop: None, at: None };
@@ -115,16 +125,14 @@ pub fn watch_cancel() -> bool {
 
 /// when: "game" | "steam". Err — нечего ждать.
 pub fn arm(when: &str) -> Result<Value, String> {
-    let (name, done): (Option<String>, fn() -> bool) = match when {
+    let (name, mut done): (Option<String>, Box<dyn FnMut() -> bool + Send>) = match when {
         "game" => {
             let g = crate::steam::game_name().ok_or("Сейчас не запущена ни одна игра Steam")?;
-            (Some(g), || crate::steam::running_games().is_empty())
+            (Some(g), Box::new(|| crate::steam::running_games().is_empty()))
         }
         "steam" => {
-            if crate::steam::downloading().is_empty() {
-                return Err("Steam сейчас ничего не качает".into());
-            }
-            (None, || crate::steam::downloading().is_empty())
+            let mut d = crate::steam::Downloads::now().ok_or("Steam сейчас ничего не качает")?;
+            (None, Box::new(move || d.finished()))
         }
         _ => return Err("Неверный запрос".into()),
     };
@@ -158,12 +166,13 @@ pub fn arm(when: &str) -> Result<Value, String> {
                 }
                 std::thread::sleep(Duration::from_millis(250));
             }
-            calm = match std::panic::catch_unwind(done) {
+            calm = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(&mut done)) {
                 Ok(true) => calm + 1,
                 _ => 0, // сбой проверки — как «ещё не всё»
             };
             // 3 замера подряд (~30 с): лаунчер закрылся, а игра ещё грузится — не выключаем
             if calm >= 3 {
+                let _op = lk(&OP);
                 {
                     let mut w = lk(&WATCH);
                     if !w.stop.as_ref().is_some_and(|s| Arc::ptr_eq(s, &stop)) {

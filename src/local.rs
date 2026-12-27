@@ -215,8 +215,7 @@ fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
     }
     if b["allow_power"] == false && crate::power::pending() {
         // телефону питание больше нельзя — и то, что он уже запланировал, тоже
-        crate::power::watch_cancel();
-        crate::power::cancel_shutdown();
+        crate::power::cancel_all();
     }
     if let Some(l) = lang {
         crate::lang::set(l);

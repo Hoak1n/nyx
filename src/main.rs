@@ -102,8 +102,7 @@ fn power_when(_: &Ctx, _: &Value, b: &Value) -> R {
 }
 
 fn power_cancel(_: &Ctx, _: &Value, _: &Value) -> R {
-    let a = power::watch_cancel();
-    let done = power::cancel_shutdown() | a;
+    let done = power::cancel_all();
     Ok(json!({"ok": done, "message": if done { "Выключение отменено" } else { "Выключение не было запланировано" }}).into())
 }
 

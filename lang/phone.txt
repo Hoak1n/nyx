@@ -391,3 +391,4 @@ Steam докачал игру ⇒ Steam finished a download
 Открыть плеер на ПК ⇒ Open the player on the PC
 Steam качает игру ⇒ Steam is downloading a game
 {0}: {1}% и ещё {2} ⇒ {0}: {1}% and {2} more
+Показать ещё {0} ⇒ Show {0} more

@@ -117,6 +117,46 @@ pub fn downloading() -> Vec<Value> {
     games().iter().filter_map(|g| Some(json!({"name": g["name"], "pct": g.get("update")?}))).collect()
 }
 
+/// StateFlags всех приложений Steam, включая те, что в списке игр не показываем (SDK, серверы, SteamVR).
+fn app_flags() -> std::collections::HashMap<u64, u64> {
+    let mut out = std::collections::HashMap::new();
+    for lib in libraries() {
+        let Ok(rd) = std::fs::read_dir(lib.join("steamapps")) else { continue };
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(id) = name.strip_prefix("appmanifest_").and_then(|n| n.strip_suffix(".acf")).and_then(|n| n.parse().ok()) else { continue };
+            let acf = parse_acf(&read(&e.path()));
+            out.insert(id, acf.get("StateFlags").and_then(|v| v.parse().ok()).unwrap_or(0));
+        }
+    }
+    out
+}
+
+/// Ожидание «Steam всё докачал» для выключения ПК. Ошибка здесь стоит чужой работы, поэтому «не качается» — ещё не «готово»:
+/// ждём, пока каждая начатая загрузка станет установленной. Пауза, закрытый Steam, пропавший файл — ждём дальше.
+pub struct Downloads(std::collections::HashSet<u64>);
+
+impl Downloads {
+    /// None — Steam закрыт или ничего не качает.
+    pub fn now() -> Option<Self> {
+        let mut d = Self(Default::default());
+        d.settled(&app_flags());
+        (!d.0.is_empty() && is_running()).then_some(d)
+    }
+
+    pub fn finished(&mut self) -> bool {
+        self.settled(&app_flags())
+    }
+
+    fn settled(&mut self, apps: &std::collections::HashMap<u64, u64>) -> bool {
+        // начатые по ходу дела (очередь Steam) тоже ждём; на паузе с самого начала — нет
+        self.0.extend(apps.iter().filter(|(_, f)| **f & (256 | 1024) != 0 && **f & 512 == 0).map(|(id, _)| *id));
+        // 4 — установлена; 2 и 256…1024, 65536… — нужно обновление, качается, пауза, проверка, установка
+        const UNFINISHED: u64 = 2 | 256 | 512 | 1024 | 0x7F_0000;
+        self.0.iter().all(|id| apps.get(id).is_some_and(|f| f & 4 != 0 && f & UNFINISHED == 0))
+    }
+}
+
 /// Запущен ли сам Steam: закрытый посреди загрузки, он оставляет в файлах игры «качается».
 pub fn is_running() -> bool {
     crate::apps::exe_paths().iter().any(|p| p.to_ascii_lowercase().ends_with("\\steam.exe"))
@@ -185,6 +225,20 @@ pub fn launch(appid: u64) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shutdown_waits_for_every_download() {
+        let apps = |l: &[(u64, u64)]| l.iter().copied().collect::<std::collections::HashMap<_, _>>();
+        let mut d = Downloads(Default::default());
+        assert!(!d.settled(&apps(&[(1, 1026), (2, 4), (3, 1026 | 512)])));
+        assert_eq!(d.0.len(), 1); // стоявшую на паузе не ждём
+        assert!(!d.settled(&apps(&[(1, 1026 | 512), (2, 4)]))); // поставили на паузу — это не «докачал»
+        assert!(!d.settled(&apps(&[(2, 4)]))); // файл пропал
+        assert!(!d.settled(&apps(&[(1, 0), (2, 4)]))); // не прочитался
+        assert!(!d.settled(&apps(&[(1, 4), (2, 1030)]))); // следом началась другая
+        assert!(!d.settled(&apps(&[(1, 4), (2, 6)])));
+        assert!(d.settled(&apps(&[(1, 4), (2, 4)])));
+    }
 
     #[test]
     fn progress_covers_install() {
