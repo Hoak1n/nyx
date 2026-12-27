@@ -1,4 +1,4 @@
-// Шифрование телефон ↔ ПК (то же, что server/pult_server/secure.py): NaCl box = X25519 + XSalsa20-Poly1305.
+// Шифрование телефон ↔ ПК (то же, что ../../src/crypto.rs): NaCl box = X25519 + XSalsa20-Poly1305.
 // Ключ ПК телефон берёт из QR и дальше доверяет только ему; свой секретный ключ хранит в SecureStore.
 import { requireOptionalNativeModule } from 'expo';
 import * as ExpoCrypto from 'expo-crypto';

@@ -125,4 +125,12 @@ cargo build --profile dist
 
 The result is `target/dist/nyxd.exe`. Rename it to `Nyx-Setup.exe` and it opens as the installer.
 
+The phone app is in `app`. It needs Node.js, a JDK and the Android SDK:
+
+```
+cd app
+npm ci
+npx expo run:android
+```
+
 </details>

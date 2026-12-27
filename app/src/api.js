@@ -1,4 +1,4 @@
-// Связь с сервером Nyx на ПК (E:\python\pult\server). Всё, кроме ping, — зашифровано (crypto.js).
+// Связь с сервером Nyx на ПК (../../src). Всё, кроме ping, — зашифровано (crypto.js).
 // conn = { host, port, pcId, pcName, pcPk, deviceId, sk }:
 //   pcPk — открытый ключ ПК (из QR), sk — секретный ключ этого телефона, deviceId — номер телефона на ПК.
 import * as Device from 'expo-device';

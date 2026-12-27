@@ -1,5 +1,5 @@
 // Язык приложения. В коде остаётся русский текст: T('Найдено: {0}', n); английский берётся из en.json (его собирает
-// nyxd/tools/lang.py). Язык известен до первого экрана; после смены приложение перезапускается само.
+// ../../tools/lang.py). Язык известен до первого экрана; после смены приложение перезапускается само.
 import { reloadAppAsync } from 'expo';
 import * as SecureStore from 'expo-secure-store';
 import { DevSettings } from 'react-native';

@@ -123,4 +123,12 @@ cargo build --profile dist
 
 Готовый файл: `target/dist/nyxd.exe`. Переименуй его в `Nyx-Setup.exe`, и он откроется как установщик.
 
+Приложение для телефона лежит в `app`. Нужны Node.js, JDK и Android SDK:
+
+```
+cd app
+npm ci
+npx expo run:android
+```
+
 </details>

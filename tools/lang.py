@@ -4,7 +4,7 @@ import glob, html, json, os, re, sys
 from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = os.environ.get("NYX_APP", r"E:\python\pult\app")
+APP = os.path.join(ROOT, "app")
 CYR = re.compile("[А-Яа-яЁё]")
 
 
