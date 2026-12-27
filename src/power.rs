@@ -1,0 +1,182 @@
+//! Заблокировать, усыпить, выключить (сейчас/по таймеру/«когда закроется игра»), отменить.
+//! Стандартные средства Windows: выключение — `shutdown /s /t N` (Windows сама предупредит), отмена — `shutdown /a`.
+use crate::config::lk;
+use std::os::windows::process::CommandExt;
+use std::process::{Command, Stdio};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+const CREATE_NO_WINDOW: u32 = 0x0800_0000; // чтобы не мелькало окно консоли
+const CHECK: Duration = Duration::from_secs(10);
+const GRACE_S: u64 = 60;
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn LockWorkStation() -> i32;
+}
+#[link(name = "powrprof")]
+unsafe extern "system" {
+    fn SetSuspendState(hibernate: u8, force: u8, wake_off: u8) -> u8;
+}
+
+pub fn lock() -> Result<(), String> {
+    if unsafe { LockWorkStation() } != 0 { Ok(()) } else { Err("Windows не дала заблокировать экран".into()) }
+}
+
+pub fn sleep() -> Result<(), String> {
+    // обычный сон; если в системе вместо сна гибернация — Windows может уйти в неё
+    if unsafe { SetSuspendState(0, 0, 0) } != 0 { Ok(()) } else { Err("Windows не дала перевести ПК в сон".into()) }
+}
+
+fn run_shutdown(args: &[&str]) -> bool {
+    Command::new("shutdown").args(args).creation_flags(CREATE_NO_WINDOW)
+        .stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+}
+
+pub fn shutdown(delay_s: u64) -> Result<(), ()> {
+    let d = delay_s.min(24 * 3600).to_string();
+    cancel_shutdown(); // идущий таймер не даст поставить новый (ошибка 1190)
+    if run_shutdown(&["/s", "/t", &d]) {
+        *lk(&TIMER) = Some(unix() + delay_s.min(24 * 3600) as f64);
+        Ok(())
+    } else {
+        Err(())
+    }
+}
+
+static TIMER: Mutex<Option<f64>> = Mutex::new(None); // когда выключится по таймеру (unix, с)
+
+/// Выключение запланировано: по таймеру или «когда закроется игра».
+pub fn pending() -> bool {
+    let timer = lk(&TIMER).is_some_and(|t| t > unix());
+    timer || !watch_status().is_null() || fired_at().is_some()
+}
+
+/// true — отменили запланированное выключение, false — его и не было.
+pub fn cancel_shutdown() -> bool {
+    *lk(&TIMER) = None;
+    run_shutdown(&["/a"])
+}
+
+/// Ответ телефону уходит раньше, чем ПК заблокируется/уснёт, иначе приложение увидит обрыв связи.
+pub fn later(f: fn() -> Result<(), String>) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(500));
+        if let Err(e) = f() {
+            eprintln!("Nyx: действие не выполнено: {e}");
+        }
+    });
+}
+
+// ---------------------------------------------------------------- «Выключить, когда…»
+struct Watch {
+    when: Option<String>,
+    game: Option<String>,
+    stop: Option<Arc<AtomicBool>>,
+    at: Option<f64>, // условие сработало: выключение до этого момента (unix, с)
+}
+
+static WATCH: Mutex<Watch> = Mutex::new(Watch { when: None, game: None, stop: None, at: None });
+
+fn unix() -> f64 {
+    crate::crypto::now_ms() / 1000.0
+}
+
+pub fn watch_status() -> Value {
+    let w = lk(&WATCH);
+    match &w.when {
+        Some(when) => json!({"when": when, "game": w.game}),
+        None => Value::Null,
+    }
+}
+
+/// Когда сработало и выключение уже идёт — до какого момента (unix, с), чтобы телефон показал «Отменить».
+pub fn fired_at() -> Option<f64> {
+    let w = lk(&WATCH);
+    w.at.filter(|a| *a > unix())
+}
+
+pub fn watch_cancel() -> bool {
+    let mut w = lk(&WATCH);
+    let stop = w.stop.take();
+    *w = Watch { when: None, game: None, stop: None, at: None };
+    match stop {
+        Some(s) => {
+            s.store(true, Ordering::SeqCst);
+            true
+        }
+        None => false,
+    }
+}
+
+/// when: "game" | "steam". Err — нечего ждать.
+pub fn arm(when: &str) -> Result<Value, String> {
+    let (name, done): (Option<String>, fn() -> bool) = match when {
+        "game" => {
+            let g = crate::steam::game_name().ok_or("Сейчас не запущена ни одна игра Steam")?;
+            (Some(g), || crate::steam::running_games().is_empty())
+        }
+        "steam" => {
+            if !crate::steam::downloading() {
+                return Err("Steam сейчас ничего не качает".into());
+            }
+            (None, || !crate::steam::downloading())
+        }
+        _ => return Err("Неверный запрос".into()),
+    };
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        // отмена прежнего и установка нового — под одним замком (два запроса подряд не оставят «сироту»)
+        let mut w = lk(&WATCH);
+        if let Some(old) = w.stop.take() {
+            old.store(true, Ordering::SeqCst);
+        }
+        *w = Watch { when: Some(when.into()), game: name.clone(), stop: Some(stop.clone()), at: None };
+    }
+    /// Если поток завершится не по плану (паника) — не оставляем на телефоне вечное «выключится, когда…».
+    struct Reset(Arc<AtomicBool>);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            let mut w = lk(&WATCH);
+            if w.stop.as_ref().is_some_and(|s| Arc::ptr_eq(s, &self.0)) {
+                *w = Watch { when: None, game: None, stop: None, at: None };
+            }
+        }
+    }
+    std::thread::Builder::new().name("nyx-shutdown-when".into()).spawn(move || {
+        let _reset = Reset(stop.clone());
+        let mut calm = 0;
+        loop {
+            // ждём шаг, но быстро замечаем отмену
+            for _ in 0..(CHECK.as_millis() / 250) {
+                if stop.load(Ordering::SeqCst) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            calm = match std::panic::catch_unwind(done) {
+                Ok(true) => calm + 1,
+                _ => 0, // сбой проверки — как «ещё не всё»
+            };
+            // 3 замера подряд (~30 с): лаунчер закрылся, а игра ещё грузится — не выключаем
+            if calm >= 3 {
+                {
+                    let mut w = lk(&WATCH);
+                    if !w.stop.as_ref().is_some_and(|s| Arc::ptr_eq(s, &stop)) {
+                        return;
+                    }
+                    *w = Watch { when: None, game: None, stop: None, at: Some(unix() + GRACE_S as f64) };
+                }
+                if shutdown(GRACE_S).is_err() {
+                    eprintln!("Nyx: не удалось выключить");
+                }
+                return;
+            }
+        }
+    }).ok();
+    Ok(json!({"when": when, "game": name}))
+}

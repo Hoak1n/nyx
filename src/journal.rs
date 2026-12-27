@@ -1,0 +1,256 @@
+//! «История»: что и когда делали с телефона (как journal.py, тот же journal.json).
+//! Только на этом ПК, 30 дней, до 2000 записей. Пишем действия, а не каждое нажатие.
+use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::sync::{LazyLock, Mutex};
+
+use serde_json::{Value, json};
+
+use crate::config::lk;
+
+const KEEP_S: i64 = 30 * 24 * 3600;
+const KEEP_N: usize = 2000;
+
+#[derive(Clone)]
+struct Item {
+    t: i64,
+    dev: String,
+    text: String,
+    kind: String,
+}
+
+struct J {
+    items: Option<VecDeque<Item>>,
+    dirty: bool,
+    quiet: HashMap<(String, String), f64>, // (устройство, ключ) → когда писали
+    unk_at: f64,
+    unk_n: u64,
+    unk_hosts: BTreeSet<String>,
+}
+
+static J: LazyLock<Mutex<J>> = LazyLock::new(|| {
+    Mutex::new(J { items: None, dirty: false, quiet: HashMap::new(), unk_at: 0.0, unk_n: 0, unk_hosts: BTreeSet::new() })
+});
+static WRITE: Mutex<()> = Mutex::new(()); // запись на диск — по одной, снимок берём внутри
+
+fn now() -> f64 {
+    crate::crypto::now_ms() / 1000.0
+}
+
+fn path() -> std::path::PathBuf {
+    crate::config::data_dir().join("journal.json")
+}
+
+fn cut(s: &str, n: usize) -> String {
+    s.chars().take(n).collect()
+}
+
+fn items(j: &mut J) -> &mut VecDeque<Item> {
+    j.items.get_or_insert_with(|| {
+        let raw: Value = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+        raw.as_array().into_iter().flatten().filter_map(|x| {
+            let t = x.get("t")?.as_f64()? as i64;
+            let text = x.get("text")?.as_str()?;
+            let s = |k: &str| match x.get(k) {
+                Some(Value::String(v)) => v.clone(),
+                Some(Value::Null) | None => String::new(),
+                Some(v) => v.to_string(),
+            };
+            Some(Item { t, dev: cut(&s("dev"), 40), text: cut(text, 200), kind: cut(&s("kind"), 20) })
+        }).collect()
+    })
+}
+
+fn to_json(i: &Item) -> Value {
+    json!({"t": i.t, "dev": i.dev, "text": i.text, "kind": i.kind})
+}
+
+pub fn save() {
+    let _w = lk(&WRITE);
+    let data: Vec<Value> = {
+        let mut j = lk(&J);
+        if !j.dirty || j.items.is_none() {
+            return;
+        }
+        j.dirty = false;
+        items(&mut j).iter().map(to_json).collect()
+    };
+    let tmp = path().with_extension("json.tmp");
+    if std::fs::write(&tmp, Value::Array(data).to_string()).is_ok() {
+        let _ = std::fs::rename(&tmp, path());
+    }
+}
+
+pub fn add(device: &str, text: &str, kind: &str) {
+    {
+        let mut j = lk(&J);
+        let t = now();
+        let list = items(&mut j);
+        list.push_back(Item { t: t as i64, dev: cut(device, 40), text: cut(text, 200), kind: kind.into() });
+        let old = t as i64 - KEEP_S;
+        while list.front().is_some_and(|i| i.t < old) || list.len() > KEEP_N {
+            list.pop_front();
+        }
+        j.dirty = true;
+    }
+    std::thread::spawn(save);
+}
+
+pub fn get(limit: usize) -> Vec<Value> {
+    let mut j = lk(&J);
+    items(&mut j).iter().rev().take(limit).map(to_json).collect()
+}
+
+pub fn clear() {
+    {
+        let mut j = lk(&J);
+        items(&mut j).clear();
+        j.dirty = true;
+    }
+    save();
+}
+
+fn base(p: &Value) -> String {
+    let s = p.as_str().unwrap_or("").replace('\\', "/");
+    let b = s.rsplit('/').next().unwrap_or("");
+    if b.is_empty() { "файл".into() } else { b.into() }
+}
+
+/// true — пора записать. extend: окно отсчитываем от последнего раза (пишем, только когда была пауза).
+fn once(dev: &Value, key: &str, every: f64, extend: bool) -> bool {
+    let k = (dev["id"].as_str().unwrap_or("").to_string(), key.to_string());
+    let t = now();
+    let mut j = lk(&J);
+    if t - j.quiet.get(&k).copied().unwrap_or(0.0) < every {
+        if extend {
+            j.quiet.insert(k, t);
+        }
+        return false;
+    }
+    if j.quiet.len() > 2000 {
+        j.quiet.clear();
+    }
+    j.quiet.insert(k, t);
+    true
+}
+
+/// Подпись папки для истории: «downloads» → «Загрузки» (ставит main).
+pub static ROOT_LABEL: Mutex<Option<fn(&str) -> Option<String>>> = Mutex::new(None);
+
+fn folder(body: &Value) -> String {
+    let root = match &body["root"] {
+        Value::String(s) => s.clone(),
+        Value::Null => "None".into(),
+        v => v.to_string(),
+    };
+    let label = (*lk(&ROOT_LABEL)).and_then(|f| f(&root)).unwrap_or(root);
+    let rel = body["path"].as_str().unwrap_or("").trim_matches(['/', '\\']).replace('/', "\\");
+    if rel.is_empty() { label } else { format!("{label}\\{rel}") }
+}
+
+/// (текст, вид) для успешной команды телефона или None — не записываем.
+fn describe(path: &str, body: &Value, r: &Value, dev: &Value) -> Option<(String, &'static str)> {
+    let k = |text: String, kind: &'static str| Some((text, kind));
+    match path {
+        "status" => once(dev, "hello", 900.0, true).then(|| ("Телефон подключился к ПК".into(), "device")),
+        "power/lock" => k("Блокировка ПК".into(), "power"),
+        "power/sleep" => k("Спящий режим".into(), "power"),
+        "power/shutdown" => {
+            let d = r["delay_s"].as_f64().unwrap_or(0.0);
+            k(if d == 0.0 { "Выключение ПК".into() } else { format!("Выключение ПК через {} мин", ((d / 60.0).round() as i64).max(1)) }, "power")
+        }
+        "power/when" => k(r["message"].as_str().filter(|m| !m.is_empty()).unwrap_or("Выключение по условию").into(), "power"),
+        "power/cancel" => (r["ok"] == true).then(|| ("Выключение отменено".into(), "power")),
+        "apps/list" => once(dev, path, 600.0, false).then(|| ("Просмотр запущенных программ (диспетчер задач)".into(), "look")),
+        "apps/kill" => (r["closed"].as_u64().unwrap_or(0) > 0).then(|| (format!("Закрыта программа {}", base(&body["exe"])), "apps")),
+        "games/list" => once(dev, path, 600.0, false).then(|| ("Просмотр библиотеки Steam".into(), "look")),
+        "launcher/list" => once(dev, path, 600.0, false).then(|| ("Просмотр списка программ".into(), "look")),
+        "games/launch" | "launcher/open" => {
+            let m = r["message"].as_str().unwrap_or("");
+            let name = m.strip_prefix("Запускаю ").or_else(|| m.strip_prefix("Открываю ")).unwrap_or(m);
+            k(if path == "games/launch" { format!("Запуск {name}") } else { format!("Открыта программа {name}") }, "apps")
+        }
+        "history" => once(dev, path, 600.0, false).then(|| ("Просмотр графиков температуры и нагрузки".into(), "look")),
+        "files/roots" => once(dev, path, 300.0, false).then(|| ("Открыты «Файлы»".into(), "look")),
+        "files/search" => (r["id"].is_string() && once(dev, path, 120.0, false)).then(|| ("Поиск файлов на ПК".into(), "look")),
+        "files/list" => {
+            let f = cut(&folder(body), 200);
+            once(dev, &format!("dir\u{0}{f}"), 120.0, false).then(|| (format!("Открыта папка {f}"), "look"))
+        }
+        "files/offer" => k(format!("Запрос на отправку файлов на ПК: {} шт.", body["files"].as_array().map_or(0, |a| a.len())), "files"),
+        "files/finish" => k(format!("Принят файл {} → Загрузки\\Nyx", r["name"].as_str().filter(|n| !n.is_empty()).unwrap_or("файл")), "files"),
+        "files/get" if matches!(body.get("offset"), None | Some(Value::Null)) || body["offset"] == 0 =>
+            k(format!("Скачан на телефон: {}", folder(body)), "files"),
+        "files/out_get" if matches!(body.get("offset"), None | Some(Value::Null)) || body["offset"] == 0 =>
+            k(format!("Скачан на телефон: {}", crate::files::OUTBOX.name(body["id"].as_str().unwrap_or("")).unwrap_or_else(|| "файл".into())), "files"),
+        "files/open_inbox" => k("Открыта папка Загрузки\\Nyx на ПК".into(), "files"),
+        "clip/set" => k("Текст отправлен в буфер обмена ПК".into(), "clip"),
+        "clip/get" => r["text"].as_str().is_some_and(|t| !t.is_empty()).then(|| ("Текст из буфера ПК взят на телефон".into(), "clip")),
+        "screen/session" => k("Открыт экран ПК — трансляция и управление".into(), "screen"),
+        "screen/shot" => {
+            let w = body["w"].as_f64().unwrap_or(640.0);
+            if w > 1000.0 {
+                k("Скриншот экрана ПК сохранён на телефон".into(), "screen")
+            } else {
+                // маленькая картинка экрана на главной Nyx — обновляется при каждом открытии приложения
+                once(dev, "mini", 1800.0, false).then(|| ("Мини-картинка экрана на главной Nyx (приложение открыто)".into(), "screen"))
+            }
+        }
+        "plugins/action" => {
+            if r["ok"] == false {
+                return None;
+            }
+            let t = r["log"].as_str().map(String::from)
+                .unwrap_or_else(|| format!("Плагин {}: {}", body["id"].as_str().unwrap_or("?"), body["name"].as_str().unwrap_or("?")));
+            k(cut(&t, 160), "apps")
+        }
+        "input" => once(dev, path, 120.0, true).then(|| ("Управление мышью и клавиатурой ПК".into(), "screen")),
+        _ => None,
+    }
+}
+
+fn dev_name(dev: &Value) -> &str {
+    dev["name"].as_str().unwrap_or("Телефон")
+}
+
+pub fn note(path: &str, body: &Value, result: &Value, dev: &Value) {
+    if let Some((text, kind)) = describe(path, body, result, dev) {
+        add(dev_name(dev), &text, kind);
+    }
+}
+
+/// Отказ, который стоит видеть: закрытая папка, неподтверждённая отправка.
+pub fn note_denied(path: &str, body: &Value, detail: &str, dev: &Value) {
+    if detail == "Нет доступа" && path.starts_with("files/") {
+        let f = cut(&folder(body), 200);
+        if once(dev, &format!("deny\u{0}{f}"), 300.0, false) {
+            add(dev_name(dev), &format!("Отказано в доступе к закрытой папке: {f}"), "warn");
+        }
+    } else if path == "files/start" && detail.to_lowercase().contains("подтверд") && once(dev, "unoffered", 300.0, false) {
+        add(dev_name(dev), "Попытка отправить файл без подтверждения на ПК — отклонена", "warn");
+    }
+}
+
+/// Запрос с ключом, которого ПК не знает. Не чаще одной записи в минуту на всех вместе:
+/// флуд с разных адресов не сотрёт настоящую историю.
+pub fn note_unknown(host: &str) {
+    let (n, hosts) = {
+        let mut j = lk(&J);
+        let t = now();
+        j.unk_n += 1;
+        if j.unk_hosts.len() < 20 {
+            j.unk_hosts.insert(if host.is_empty() { "?".into() } else { host.into() });
+        }
+        if t - j.unk_at < 60.0 {
+            return;
+        }
+        j.unk_at = t;
+        (std::mem::take(&mut j.unk_n), std::mem::take(&mut j.unk_hosts))
+    };
+    let hosts: Vec<String> = hosts.into_iter().collect();
+    let mut who = hosts.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
+    if hosts.len() > 3 {
+        who += " и др.";
+    }
+    let text = if n == 1 { "Отклонён запрос с неизвестного устройства".to_string() } else { format!("Отклонено запросов с неизвестных устройств: {n}") };
+    add(&who, &text, "warn");
+}

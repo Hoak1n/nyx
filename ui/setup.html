@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Установка Nyx</title>
+<style>
+/*FONTS+COLORS*/:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+html{background:linear-gradient(transparent,transparent)}
+body{color:var(--text);font:400 14px/1.4 Nunito,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;
+  clip-path:path('M0 261Q280 261 560 261Q280 261 0 261');display:flex;flex-direction:column;align-items:center;
+  background:radial-gradient(620px 380px at 50% 8%,rgba(139,92,246,.42),transparent 68%),radial-gradient(520px 380px at 108% 118%,rgba(236,72,153,.28),transparent 66%),
+    linear-gradient(165deg,#1A0D33 0%,#0C0717 58%,#170A22 100%)}
+html.open body{clip-path:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible+i{outline:2px solid var(--acc2);outline-offset:2px}
+.win{position:absolute;right:14px;top:14px;display:flex;gap:2px}
+.win button{width:36px;height:36px;border-radius:18px;display:grid;place-items:center;transition:background .15s}
+.win svg{width:16px;height:16px;stroke:var(--muted)}
+.win button:hover{background:rgba(255,255,255,.08)}.win button:hover svg{stroke:var(--text)}
+.win .x:hover{background:#C2384E}
+.stage{height:172px;display:grid;place-items:center;flex:none;padding-top:26px;transition:height .4s var(--ease)}
+body.short .stage{height:240px;padding-top:70px}
+#eye{width:172px;height:124px;overflow:visible}
+h1{margin:0;font-weight:900;font-size:27px;letter-spacing:-.3px;line-height:1.2}
+.sub{color:var(--muted);margin:5px 40px 0;text-align:center;min-height:20px}
+.pane{display:none;width:440px;margin-top:20px}
+.pane.on{display:block;animation:in .28s var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.dir{display:flex;align-items:center;gap:10px;background:rgba(20,15,37,.72);border:1px solid var(--line);border-radius:14px;padding:9px 9px 9px 15px}
+.dir div{flex:1;min-width:0}
+.dir b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}   /* длинный путь: виден конец, а не начало */
+.dir span{color:var(--muted);font-size:12.5px}
+.dir.bad{border-color:var(--danger)}.dir.bad span{color:var(--danger)}
+.btn{padding:0 18px;height:38px;border-radius:19px;background:rgba(255,255,255,.08);font-weight:700;transition:background .15s,transform .1s}
+.btn:hover{background:rgba(255,255,255,.14)}.btn:active{transform:scale(.97)}
+.btn.main{background:linear-gradient(95deg,#A855F7,#D94FD8);color:#fff;height:44px;border-radius:22px;padding:0 28px;font-weight:800;font-size:15px}
+.btn.main:hover{filter:brightness(1.1)}
+.btn.big{height:44px;border-radius:22px;padding:0 24px}
+.btn.red{background:#C2384E;color:#fff}.btn.red:hover{background:#D24A60}
+.btn:disabled{opacity:.45;pointer-events:none}
+.opts{margin:13px 0 0;display:grid;gap:7px}
+label{display:flex;gap:11px;align-items:flex-start;cursor:pointer;padding:1px 4px}
+label input{position:absolute;opacity:0}
+label i{flex:none;width:20px;height:20px;border-radius:7px;border:1.5px solid var(--line2);background:rgba(20,15,37,.7);display:grid;place-items:center;transition:background .15s,border-color .15s}
+label i::after{content:"";width:9px;height:5px;border:solid #fff;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg) scale(0);transition:transform .16s var(--ease)}
+input:checked+i{background:var(--acc);border-color:var(--acc)}input:checked+i::after{transform:translateY(-1px) rotate(-45deg)}
+label span{line-height:20px}label small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35}
+.row{display:flex;justify-content:center;gap:10px;margin-top:20px}
+.note{color:var(--muted);text-align:center;font-size:13px;margin-top:14px}.note.err{color:var(--danger)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="win"><button id="w-min" aria-label="Свернуть"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
+  <button id="w-x" class="x" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
+<div class="stage"><!--EYE--></div>
+<h1 id="title"></h1>
+<div class="sub" id="sub" aria-live="polite"></div>
+
+<section class="pane" id="p-main">
+  <div class="dir" id="dir"><div><b id="path"></b><span id="space" aria-live="polite"></span></div><button class="btn" id="pick">Изменить</button></div>
+  <div class="opts">
+    <label><input type="checkbox" id="o-autostart"><i></i><span>Запускать вместе с Windows<small>Без этого телефон увидит ПК, только когда Nyx открыт</small></span></label>
+    <label><input type="checkbox" id="o-start"><i></i><span>Ярлык в меню «Пуск»</span></label>
+    <label><input type="checkbox" id="o-desktop"><i></i><span>Ярлык на рабочем столе</span></label>
+  </div>
+  <div class="row"><button class="btn big" id="to-remove">Удалить</button><button class="btn main" id="go"></button></div>
+</section>
+<section class="pane" id="p-remove">
+  <div class="opts"><label><input type="checkbox" id="o-data"><i></i><span>Удалить и настройки<small>Подключённые телефоны, пароль, история и графики. Плагины и полученные файлы останутся</small></span></label></div>
+  <div class="row"><button class="btn big" id="back">Отмена</button><button class="btn big red" id="remove">Удалить</button></div>
+</section>
+<section class="pane" id="p-done"><div class="row"><button class="btn big" id="bye">Закрыть</button><button class="btn main" id="launch"></button></div></section>
+<div class="note" id="note" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id), root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tell = (m) => window.ipc && window.ipc.postMessage(typeof m === 'string' ? m : JSON.stringify(m));
+const Night = { asleep: true };                 // глаз спрашивает, спит ли Nyx
+/*EYE*/ ----------
+let st = null, busy = false;
+const OPTS = ['autostart', 'start', 'desktop'];
+
+function show(pane, title, sub) {
+  for (const p of document.querySelectorAll('.pane')) p.classList.toggle('on', p.id === 'p-' + pane);
+  document.body.classList.toggle('short', pane !== 'main');
+  $('title').textContent = title; $('sub').textContent = sub; note('');
+}
+const focus = (id) => $(id).focus({ focusVisible: false });       // Enter работает сразу и на новой странице
+function note(text, err) { $('note').textContent = text; $('note').className = 'note' + (err ? ' err' : ''); if (err) Eye.mood(.45, .7, 1200); }
+const gb = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb < 10240 ? 1 : 0)} ГБ` : `${mb} МБ`);
+function paintDir(d) {
+  st.dir = d.dir; $('path').textContent = '\u200E' + d.dir + '\u200E'; $('path').title = d.dir; $('dir').className = 'dir';
+  $('space').textContent = `Нужно ${gb(d.need)}` + (d.free != null ? `, свободно ${gb(d.free)}` : '');
+}
+const MAIN = {
+  fresh: () => ['Установить Nyx', `Пульт для ПК с телефона. Версия ${st.version}`, 'Установить'],
+  update: () => ['Обновить Nyx', `Сейчас стоит ${st.have}, новая версия ${st.version}`, 'Обновить'],
+  same: () => ['Nyx уже установлен', `Версия ${st.version}. Настройки и телефоны при переустановке останутся`, 'Переустановить'],
+  newer: () => ['Стоит более новый Nyx', `У тебя ${st.have}, а этот установщик старее: ${st.version}`, 'Поставить старую'],
+};
+function main() {
+  const [t, s, b] = MAIN[st.mode]();
+  show('main', t, s); $('go').textContent = b; $('to-remove').hidden = st.mode === 'fresh'; focus('go');
+  Eye.hide(st.mode === 'fresh');                // ещё не установлен — глаз закрыт, проснётся после установки
+}
+function remove() { show('remove', 'Удалить Nyx?', 'Телефон больше не сможет управлять этим ПК'); $('o-data').checked = false; focus('back'); Eye.hide(false); }
+function work(title) { busy = true; show('', title, 'Пара секунд'); Eye.hide(true); }
+
+$('go').onclick = () => {
+  if (busy) return;
+  work(st.mode === 'fresh' ? 'Устанавливаю…' : 'Обновляю…');
+  tell({ do: 'install', dir: st.dir, ...Object.fromEntries(OPTS.map((k) => [k, $('o-' + k).checked])) });
+};
+$('remove').onclick = () => { if (busy) return; work('Удаляю…'); tell({ do: 'uninstall', data: $('o-data').checked }); };
+$('to-remove').onclick = remove; $('back').onclick = main;
+const picking = (on) => { $('go').disabled = $('pick').disabled = $('to-remove').disabled = on; };   // открыт выбор папки
+$('pick').onclick = () => { picking(true); tell({ do: 'pick', dir: st.dir }); };
+$('launch').onclick = () => { $('launch').disabled = true; tell({ do: 'launch' }); };
+$('bye').onclick = () => tell('close'); $('w-x').onclick = () => { if (!busy) tell('close'); }; $('w-min').onclick = () => tell('min');
+
+window.nyxSetup = ({ kind, ok, r, error }) => {
+  if (kind === 'cancel' || kind === 'dir') { picking(false); if (document.activeElement === document.body) $('pick').focus({ focusVisible: false }); }
+  if (kind === 'cancel') return;
+  if (kind === 'dir') {
+    if (ok) paintDir(r); else { $('dir').className = 'dir bad'; $('space').textContent = error; Eye.mood(.45, .7, 1200); }
+    return;
+  }
+  if (kind === 'launch') { if (ok) tell('close'); else { $('launch').disabled = false; note(error, true); } return; }
+  busy = false;
+  if (!ok) { if (kind === 'install') main(); else remove(); note(error, true); return; }
+  if (kind === 'install') {
+    const was = st.mode === 'fresh';
+    show('done', was ? 'Готово' : st.mode === 'update' ? 'Обновлено' : 'Переустановлено',
+      r.busy ? 'Но запустить пока нельзя: работает другой Nyx. Закрой его через значок у часов' : was ? 'Windows может спросить про доступ к сети. Нажми «Разрешить»' : 'Настройки и телефоны на месте');
+    $('launch').hidden = false; $('launch').disabled = false; $('launch').textContent = was ? 'Подключить телефон' : 'Открыть Nyx';
+    Eye.hide(false); setTimeout(() => Eye.mood(1.12, 1.6, 900), 60); setTimeout(Eye.blink, 1300);
+  } else {
+    show('done', 'Nyx удалён', r.left ? `Папка осталась: в ней есть другие файлы` : 'Передумаешь — установщик всегда под рукой');
+    $('launch').hidden = true; Eye.hide(true);
+  }
+  focus($('launch').hidden || r.busy ? 'bye' : 'launch');
+  if (r.warn.length) note(r.warn.join('. '));
+};
+
+// окно открывается и закрывается, как веко
+const lid = (c, x) => { const w = innerWidth, y = innerHeight / 2; return `path("M${-x * w} ${y}Q${w / 2} ${y - c * y} ${w + x * w} ${y}Q${w / 2} ${y + c * y} ${-x * w} ${y}")`; };
+const LID = () => [{ clipPath: lid(0, 0) }, { clipPath: lid(.9, .02), offset: .4 }, { clipPath: lid(2.5, 1) }];
+window.nyxOpen = (s) => {
+  st = s; for (const k of OPTS) $('o-' + k).checked = s[k];
+  paintDir(s); root.classList.add('open'); Night.asleep = false; Eye.wake();
+  if (s.remove) remove(); else main();
+  if (calm) { tell('opened'); return; }
+  document.body.animate(LID(), { duration: 460, easing: 'cubic-bezier(.3,.7,.2,1)' }).onfinish = () => tell('opened');
+};
+window.nyxClose = () => {
+  const end = () => { root.classList.remove('open'); tell('closed'); };
+  if (calm) { end(); return; }
+  document.body.animate(LID().reverse().map(({ clipPath }) => ({ clipPath })), { duration: 230, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).onfinish = end;
+};
+addEventListener('pointerdown', (e) => { if (e.button === 0 && !e.target.closest('button,label,.dir')) tell('drag'); });
+addEventListener('pointermove', (e) => Eye.look(e.clientX, e.clientY), { passive: true });
+addEventListener('blur', () => { Night.asleep = true; Eye.sleep(); });        // в чужом окне — спит и ничего не рисует
+addEventListener('focus', () => { Night.asleep = false; Eye.wake(); });
+</script>
+</body>
+</html>

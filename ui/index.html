@@ -1,0 +1,1269 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Nyx</title>
+<style>
+@font-face{font-family:Nunito;font-weight:400;src:url(/ui/fonts/Nunito_400Regular.ttf)}
+@font-face{font-family:Nunito;font-weight:600;src:url(/ui/fonts/Nunito_600SemiBold.ttf)}
+@font-face{font-family:Nunito;font-weight:700;src:url(/ui/fonts/Nunito_700Bold.ttf)}
+@font-face{font-family:Nunito;font-weight:800;src:url(/ui/fonts/Nunito_800ExtraBold.ttf)}
+@font-face{font-family:Nunito;font-weight:900;src:url(/ui/fonts/Nunito_900Black.ttf)}
+
+:root{
+  --bg:#0A0713; --card:#140F25; --card2:#1C1534; --card3:#241B40; --line:#2A2044; --line2:#3A2C5E;
+  --text:#F4EEFF; --muted:#A99CC9; --dim:#6E6390; --acc:#A855F7; --acc2:#E879F9; --ok:#7CF0BD; --danger:#FF8A7A;
+  --pink:#F9A8D4; --ease:cubic-bezier(.22,.8,.26,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font:400 14px/1.4 Nunito,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;
+  /* градиент: фиолетовое свечение из левого верхнего угла, розоватое — из правого нижнего,
+     между ними глубокий тёмно-фиолетовый. Всё статичное — ноль нагрузки. */
+  background:
+    radial-gradient(900px 600px at -10% -20%, rgba(139,92,246,.55), transparent 65%),
+    radial-gradient(800px 560px at 110% 120%, rgba(236,72,153,.32), transparent 65%),
+    linear-gradient(150deg, #1A0D33 0%, #0C0717 55%, #170A22 100%)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input{font:inherit;-webkit-user-select:text;user-select:text}
+
+/* ---------- шапка ---------- */
+header{display:flex;align-items:center;gap:12px;height:76px;padding:0 28px;position:relative;z-index:13;pointer-events:none}
+body{clip-path:path('M0 276Q450 276 900 276Q450 276 0 276')}      /* веко закрыто: откроет nyxOpen() */
+html.open body{clip-path:none}
+/* живой фон: готовые пятна света, видеокарта их только сдвигает — перерисовывать нечего */
+#glow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;display:none}
+#glow *{position:absolute;border-radius:50%;will-change:transform}
+#glow .v{left:-56%;top:-77%;width:125%;height:150%;background:radial-gradient(closest-side,rgba(139,92,246,.5),rgba(139,92,246,.25) 50%,transparent)}
+#glow .p{left:43%;top:40%;width:110%;height:130%;background:radial-gradient(closest-side,rgba(236,72,153,.36),rgba(236,72,153,.18) 50%,transparent)}
+#glow .n{left:17%;top:-25%;width:90%;height:110%;background:radial-gradient(closest-side,rgba(76,70,220,.22),rgba(76,70,220,.11) 50%,transparent)}
+#glow .m{left:-220px;top:-220px;width:440px;height:440px;background:radial-gradient(closest-side,rgba(216,120,255,.17),rgba(216,120,255,.08) 50%,transparent)}
+html.live #glow{display:block}
+html.live body{background:linear-gradient(150deg,#160B2C 0%,#0C0717 55%,#130920 100%)}
+/* стекло: размытие рисует Windows, страница лишь слегка затемняет, чтобы текст читался */
+html.glass body{background:linear-gradient(150deg,rgba(26,13,51,.66),rgba(12,7,23,.6) 55%,rgba(23,10,34,.68))}
+html.glass .card{background:rgba(16,11,30,.5)}
+main{z-index:1}
+html{background:linear-gradient(transparent,transparent)}   /* иначе фон body занял бы всё окно и «веко» его не обрезало бы */
+#eye{width:58px;height:42px;flex:none;margin:0 -2px 0 -4px;overflow:visible}
+.win{display:flex;gap:2px;margin-left:4px}
+.win button{width:36px;height:36px;border-radius:18px;display:grid;place-items:center;transition:background .15s}
+.win svg{width:16px;height:16px;stroke:var(--muted);transition:stroke .15s}
+.win button:hover{background:rgba(255,255,255,.08)}.win button:hover svg{stroke:var(--text)}
+.win .x:hover{background:#C2384E}
+button:focus-visible,.sw:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+#news{position:fixed;right:28px;bottom:26px;width:330px;padding:18px 20px;border-radius:20px;background:var(--card3);border:1px solid var(--line2);box-shadow:0 18px 50px rgba(0,0,0,.5);z-index:20;display:none}
+#news.on{display:block}#news b{font-weight:800;font-size:16px}#news ul{margin:8px 0 14px;padding-left:18px;color:var(--muted)}#news li{margin:3px 0}
+#gear{position:relative}#gear.new::after{content:"";position:absolute;right:9px;top:9px;width:8px;height:8px;border-radius:50%;background:var(--acc2)}
+header>*{pointer-events:auto}   /* кнопки шапки — над гирляндой; пустое место шапки клики не ловит, лампочки там жмутся */
+.logo{font-weight:900;font-size:30px;letter-spacing:-.5px;transition:color .25s;position:relative}
+/* зимой на логотипе лежит снег: неровные бугорки по верху букв */
+body.winter .logo::before{content:"";position:absolute;left:-4px;right:-3px;top:1px;height:14px;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%2016%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20fill%3D%27%23e6e0ff%27%20d%3D%27M0%2011%20Q3%205%209%207%20Q14%201%2022%205%20Q27%202%2033%206%20Q40%200%2049%205%20Q55%202%2061%206%20Q68%201%2077%205%20Q83%202%2089%206%20Q96%204%20100%209%20L100%2011%20Q95%2013%2090%2011%20Q86%2016%2082%2011%20Q70%2013%2060%2011%20Q56%2015%2052%2011%20Q40%2013%2030%2011%20Q26%2014%2022%2011%20Q10%2013%200%2012%20Z%27/%3E%3C/svg%3E") center/100% 100% no-repeat;
+  filter:drop-shadow(0 1.5px 0 rgba(70,45,140,.85)) drop-shadow(0 0 3px rgba(255,255,255,.35))}
+.logo.egg{animation:rainbow 2.4s linear}
+@keyframes rainbow{0%{color:#F4EEFF}15%{color:#E879F9}30%{color:#A855F7}45%{color:#818CF8}60%{color:#7CF0BD}75%{color:#FDE68A}90%{color:#F9A8D4}100%{color:#F4EEFF}}
+.pc{display:flex;align-items:center;gap:7px;color:var(--muted);font-weight:600;font-size:13px;line-height:1}
+.kbd{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 5px;margin:0 1px;border-radius:6px;
+  background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:12px;line-height:1;vertical-align:1px}
+.pc span{position:relative;top:1.5px}   /* у шрифта текст визуально выше центра — опускаем к точке */
+.pc i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(124,240,189,.12)}
+.pc.offline i{background:var(--danger);box-shadow:0 0 0 3px rgba(255,138,122,.12)}
+.spacer{flex:1}
+.icon-btn.back{display:none}
+body:not([data-view="main"]) .icon-btn.back{display:grid}
+body:not([data-view="main"]) .main-only{display:none}
+.title2{display:none;font-weight:900;font-size:26px}
+body:not([data-view="main"]) .title2{display:block}
+body:not([data-view="main"]) .logo, body:not([data-view="main"]) .pc{display:none}
+
+.icon-btn{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);
+  transition:background .2s,border-color .2s,transform .15s var(--ease)}
+.icon-btn:hover{background:var(--card2);border-color:var(--line2)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn svg{width:20px;height:20px;stroke:var(--muted);transition:transform .5s var(--ease),stroke .2s}
+.icon-btn:hover svg{stroke:var(--text)}
+#gear:hover svg{transform:rotate(60deg)}
+.fun-btn{height:40px;padding:0 18px;border-radius:20px;font-weight:800;font-size:13px;color:var(--pink);
+  background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(135deg,#7c3aed,#f472b6) border-box;border:1px solid transparent;
+  transition:transform .15s var(--ease),box-shadow .25s}
+.fun-btn:hover{box-shadow:0 0 22px rgba(244,114,182,.22)}
+.fun-btn:active{transform:scale(.95)}
+
+/* ---------- страницы ---------- */
+main{position:relative;height:calc(100% - 76px)}
+.view{position:absolute;inset:0 28px 24px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .07s,visibility 0s .07s}
+.view.on{opacity:1;visibility:visible;pointer-events:auto;transition:none}
+
+.card{background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 40%),rgba(16,11,30,.55);border:1px solid rgba(80,60,130,.45);border-radius:24px}
+.h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}
+/* по центру — только сам заголовок, «?» висит справа от него и не сдвигает строку */
+.pair .h{position:relative}
+.pair .h>.q{position:absolute;left:100%;margin-left:8px}
+.sub{color:var(--muted);font-size:12.5px}
+
+/* подсказка «?» */
+.q{position:relative;width:19px;height:19px;border-radius:50%;background:var(--line);color:var(--muted);font-size:11px;font-weight:800;
+  display:inline-grid;place-items:center;cursor:help;transition:background .2s,color .2s}
+.q:hover{background:var(--line2);color:var(--text)}
+.q .tip{position:absolute;left:50%;top:calc(100% + 10px);width:250px;padding:11px 13px;border-radius:14px;background:var(--card3);
+  border:1px solid var(--line2);box-shadow:0 14px 40px rgba(0,0,0,.55);color:var(--text);font-size:12.5px;font-weight:600;line-height:1.45;
+  text-align:left;opacity:0;transform:translate(-50%,-4px);pointer-events:none;transition:opacity .18s,transform .22s var(--ease);z-index:10}
+.q:hover .tip{opacity:1;transform:translate(-50%,0)}
+
+/* главная */
+#v-main{display:grid;grid-template-columns:300px 1fr;gap:16px}
+.pair{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 20px 18px;text-align:center}
+.qr{margin-top:14px;width:188px;height:188px;border-radius:20px;background:#fff;padding:12px;position:relative;
+  box-shadow:0 0 0 6px rgba(168,85,247,.08),0 18px 50px rgba(124,58,237,.25)}
+.qr svg{width:100%;height:100%;display:block;transition:transform .17s cubic-bezier(.5,0,.9,.5)}
+.qr.swap svg{transform:scaleY(0)}                                  /* QR моргает вместе с глазом */
+.code span{display:inline-block}.code .gap{width:.28em}
+.code{margin-top:14px;font-weight:900;font-size:36px;letter-spacing:5px;line-height:1;transition:color .2s}
+.code.locked{color:var(--danger);font-size:24px;letter-spacing:2px}
+.bar{margin-top:10px;width:176px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--acc2));transform-origin:left}
+.timer{margin-top:6px;color:var(--dim);font-size:12px;font-weight:600}
+
+.phones{display:flex;flex-direction:column;padding:20px 12px 14px 20px;min-height:0}
+.list{flex:1;overflow:auto;margin-top:12px;padding-right:8px}
+.list::-webkit-scrollbar{width:6px}.list::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+.dev{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 12px;border-radius:18px;background:var(--card2);margin-bottom:8px;
+  border:1px solid transparent;transition:border-color .2s,opacity .3s,transform .3s var(--ease)}
+.dev:hover{border-color:var(--line2)}
+.dev.gone{opacity:0;transform:translateX(16px)}
+.dev .ph{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:#2A1D4A}
+.dev .ph svg{width:18px;height:18px;stroke:var(--acc2)}
+.dn{font-weight:800;font-size:14px}
+.ds{font-size:12px;font-weight:600;color:var(--dim)}
+.ds.live{color:var(--ok)}
+.empty{color:var(--dim);font-weight:600;padding:8px 2px}
+.addr{color:var(--dim);font-size:12px;font-weight:600;padding:8px 2px 0;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fpwrap{display:inline-flex;align-items:center;gap:6px}.fpwrap b{color:var(--muted);letter-spacing:.06em;font-weight:800}
+.q .tip.up{top:auto;bottom:calc(100% + 10px);left:auto;right:-8px;transform:translateY(4px)}
+.q:hover .tip.up{transform:none}
+
+.ghost{height:32px;padding:0 14px;border-radius:16px;font-weight:700;font-size:12.5px;color:var(--danger);border:1px solid rgba(255,138,122,.25);
+  transition:background .2s,border-color .2s,color .2s,transform .15s var(--ease);white-space:nowrap}
+.ghost:hover{background:rgba(255,138,122,.08);border-color:rgba(255,138,122,.45)}
+.ghost:active{transform:scale(.95)}
+.ghost.sure{background:var(--danger);color:#1a0b12;border-color:var(--danger)}
+.ml{margin-left:auto}
+
+/* настройки */
+#v-settings{padding:4px 24px;overflow:auto}
+/* полоса прокрутки в стиле Nyx: тонкая, скруглённая, без стрелок */
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent;margin:14px 0}
+::-webkit-scrollbar-thumb{background:rgba(168,85,247,.35);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(168,85,247,.6);background-clip:padding-box}
+::-webkit-scrollbar-button{display:none;height:0}
+.row{display:flex;align-items:center;gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+/* заголовки разделов настроек; первая строка раздела — без линии сверху */
+.sec{font-size:12px;font-weight:800;color:var(--acc2);letter-spacing:.3px;margin:22px 0 2px}
+.sec:first-child{margin-top:14px}
+.sec+.row{border-top:none}
+.row:first-child{border-top:0}
+.rt{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14.5px}
+.rs{color:var(--dim);font-size:12.5px;font-weight:600;margin-top:2px}
+.rs.ok{color:var(--ok)}
+.field{height:38px;width:190px;padding:0 16px;text-align:center;border-radius:19px;background:var(--bg);border:1px solid var(--line);color:var(--text);outline:none;
+  transition:border-color .2s,box-shadow .2s}
+.field:focus{border-color:var(--acc);box-shadow:0 0 0 4px rgba(168,85,247,.15)}
+.field::placeholder{color:var(--dim)}
+.btn:disabled{opacity:.5;pointer-events:none}
+.btn{height:38px;padding:0 18px;border-radius:19px;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,#9333EA,#A855F7);
+  box-shadow:0 6px 20px rgba(147,51,234,.3);transition:transform .15s var(--ease),filter .2s}
+.btn:hover{filter:brightness(1.1)}.btn:active{transform:scale(.95)}
+.sw{position:relative;width:46px;height:26px;border-radius:13px;background:var(--line);cursor:pointer;transition:background .25s;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#cfc6e6;
+  transition:transform .3s var(--ease),background .25s;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.sw.on{background:var(--acc)}.sw.on::after{transform:translateX(20px);background:#fff}
+
+/* секретный раздел */
+#v-fun{display:grid;place-items:center;text-align:center}
+.fun{display:flex;flex-direction:column;align-items:center;gap:14px}
+.fun-cat{width:230px;height:230px;object-fit:cover;border-radius:24px;box-shadow:0 18px 50px rgba(168,85,247,.35);
+  transition:opacity .25s,transform .25s}
+#v-fun.on .fun-cat{animation:float 3.2s ease-in-out infinite}
+.fun-cat.swap{opacity:0;transform:scale(.92)}
+/* котик подглядывает из-за угла */
+.peek{position:fixed;right:26px;bottom:-130px;width:110px;height:110px;border-radius:22px 22px 0 0;object-fit:cover;z-index:15;
+  cursor:pointer;box-shadow:0 -8px 30px rgba(168,85,247,.35);transition:bottom .7s cubic-bezier(.2,.9,.3,1.3)}
+.peek.up{bottom:-34px}
+/* котик с конфетти по 5 кликам на «Nyx» */
+.egg-cat{position:fixed;left:50%;top:50%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:26px;object-fit:cover;z-index:16;
+  box-shadow:0 20px 60px rgba(168,85,247,.5);animation:pop 2.6s cubic-bezier(.2,.9,.3,1.2) forwards;pointer-events:none}
+@keyframes pop{0%{transform:scale(.2) rotate(-12deg);opacity:0}15%{transform:scale(1.05) rotate(3deg);opacity:1}25%{transform:scale(1) rotate(0)}
+  80%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:0}}
+.confetti{position:fixed;top:-12px;width:8px;height:12px;border-radius:2px;z-index:17;pointer-events:none;animation:conf linear forwards}
+@keyframes conf{to{transform:translate3d(var(--x),110vh,0) rotate(var(--r))}}
+/* новогодняя гирлянда: провод с провисами, лампочки качаются от мышки, по клику лопаются — котик вкручивает новую */
+.garland{position:fixed;left:0;right:0;top:0;height:40px;z-index:12;pointer-events:none}
+.garland svg{position:absolute;inset:0;width:100%;height:40px}
+.bulb{position:absolute;width:12px;height:22px;margin-left:-6px;transform-origin:6px 0;pointer-events:auto;cursor:pointer;will-change:transform}
+.bulb .sock{position:absolute;left:3px;top:0;width:6px;height:6px;border-radius:1.5px;background:#3a2d5c}
+.bulb .glass{position:absolute;left:1px;top:5px;width:10px;height:14px;border-radius:50% 50% 50% 50%/60% 60% 42% 42%;
+  background:currentColor;box-shadow:0 0 10px 2px currentColor;transition:transform .25s}
+.bulb .glass::after{content:"";position:absolute;left:2px;top:2px;width:3px;height:5px;border-radius:50%;background:rgba(255,255,255,.7)}
+.bulb.off .glass{transform:scale(0);opacity:0!important}
+/* от лопнувшей лампочки остаётся зубчатый огрызок у цоколя */
+.bulb .stub{position:absolute;left:1.5px;top:5px;width:9px;height:6px;background:currentColor;opacity:0;filter:brightness(.55);
+  clip-path:polygon(0 0,100% 0,100% 55%,82% 100%,64% 45%,48% 90%,30% 40%,14% 100%,0 60%)}
+.bulb.off .stub{opacity:.9}
+.bulb.fixing{animation:knock .18s ease-in-out 4}
+@keyframes knock{50%{transform:rotate(.18rad)}}
+.bulb.fixed .glass{animation:fixflash .5s ease-out}
+@keyframes fixflash{0%{transform:scale(0);filter:brightness(3)}60%{transform:scale(1.3);filter:brightness(2)}100%{transform:scale(1)}}
+.paused *,.paused *::before,.paused *::after{animation-play-state:paused!important}   /* только opacity — идёт на видеокарте, без перерисовки тени */
+.shard{position:fixed;width:4px;height:4px;z-index:13;pointer-events:none;clip-path:polygon(50% 0,100% 100%,0 70%);
+  animation:shard .8s cubic-bezier(.2,.6,.5,1) forwards}
+@keyframes shard{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+.pop{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;z-index:13;pointer-events:none;
+  background:radial-gradient(circle,#fff 0 20%,currentColor 45%,transparent 70%);animation:popflash .35s ease-out forwards}
+@keyframes popflash{from{transform:scale(.3)}to{transform:scale(1.8);opacity:0}}
+/* котик-электрик спускается на ниточке */
+.fixer{position:fixed;z-index:13;pointer-events:none;display:flex;flex-direction:column;align-items:center}
+.fixer.rope::before{content:"";width:1px;height:400px;margin-top:-400px;background:rgba(255,255,255,.5)}
+.fixer.walk img{animation:waddle .32s ease-in-out infinite}
+@keyframes waddle{0%,100%{transform:rotate(-7deg) translateY(0)}50%{transform:rotate(7deg) translateY(-4px)}}
+.fixer img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid #FDE68A;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.fixer.hammer img{animation:hammer .18s ease-in-out 4}
+@keyframes hammer{50%{transform:rotate(-14deg) translateY(2px)}}
+.say{position:absolute;left:52px;top:calc(100% - 46px);white-space:nowrap;background:#fff;color:#1B0F33;font-size:12px;font-weight:800;
+  padding:5px 9px;border-radius:12px 12px 12px 3px;box-shadow:0 4px 14px rgba(0,0,0,.35);opacity:0;transform:scale(.6);transform-origin:0 100%;
+  transition:opacity .2s,transform .25s cubic-bezier(.3,1.5,.5,1)}
+.fixer.right .say{left:auto;right:52px;border-radius:12px 12px 3px 12px;transform-origin:100% 100%}
+.say.on{opacity:1;transform:scale(1)}
+.fw{position:fixed;width:6px;height:6px;border-radius:50%;z-index:18;pointer-events:none;animation:burst 1.4s ease-out forwards}
+@keyframes burst{to{transform:translate(var(--x),var(--y));opacity:0}}
+@keyframes float{50%{transform:translateY(-8px)}}
+.fun-t{font-weight:900;font-size:24px;margin-top:8px}
+
+/* уведомления */
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;padding:11px 18px;border-radius:16px;background:var(--card3);
+  border:1px solid var(--line2);font-weight:700;font-size:13px;box-shadow:0 14px 40px rgba(0,0,0,.5);transition:opacity .25s,transform .35s var(--ease);
+  pointer-events:none;z-index:20}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.err{color:var(--danger)}
+
+.snow{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;will-change:transform}
+.snow i.near{background:radial-gradient(circle at 35% 30%,#fff 0 35%,rgba(225,215,255,.85) 55%,rgba(200,185,255,0) 72%);box-shadow:0 0 8px 2px rgba(210,195,255,.35)}
+.snow i.star{background:none;border-radius:0;color:#ece6ff;line-height:1;text-shadow:0 0 6px rgba(200,180,255,.7)}
+html:not(.live) .snow{display:none}
+/* файлы: ПК → телефон */
+#v-files{display:flex;flex-direction:column;gap:14px;padding:20px 24px}
+.dropzone{border:2px dashed var(--line2);border-radius:22px;padding:26px 20px;text-align:center;transition:border-color .2s,background .2s}
+.dropzone b{display:block;font-size:17px;font-weight:900}
+.dropzone span{display:block;margin-top:6px;color:var(--dim);font-size:13px;font-weight:600}
+.flist{flex:1;overflow:auto;min-height:0;padding-right:6px}
+.fi{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--card2);margin-bottom:8px}
+.fi .fn{flex:1;min-width:0}
+.fi .th{width:44px;height:44px;border-radius:10px;object-fit:cover;background:#2A1D4A;flex:none}
+.fi .th.icon{object-fit:contain;padding:4px;background:transparent}
+.fi .fn div{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fi .fn small{color:var(--dim);font-weight:600;font-size:12px}
+.fi .fn small.ok{color:var(--ok)}
+.frow{display:flex;gap:10px;align-items:center;justify-content:space-between;color:var(--dim);font-size:12px;font-weight:600}
+/* история */
+#v-log{display:flex;flex-direction:column;gap:12px;padding:20px 24px}
+.lhead{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;font-weight:600}
+.lhead span{flex:1}
+.llist{flex:1;overflow:auto;min-height:0;padding-right:6px}
+.lday{position:sticky;top:0;z-index:1;padding:8px 2px 6px;background:#130D24;color:var(--muted);font-weight:900;font-size:13px}
+.le{display:grid;grid-template-columns:46px 10px 1fr auto;align-items:center;gap:10px;padding:9px 12px;border-radius:14px;
+  background:var(--card2);margin-bottom:6px;font-size:13.5px}
+.le time{color:var(--dim);font-weight:700;font-variant-numeric:tabular-nums}
+.le i{width:8px;height:8px;border-radius:50%;background:var(--acc2)}
+.le b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.le small{color:var(--dim);font-weight:600;font-size:12px;white-space:nowrap}
+.le.k-power i{background:#FF8A7A}.le.k-files i{background:#7CF0BD}.le.k-apps i{background:#9B7BF0}
+.le.k-clip i{background:#F4C76A}.le.k-screen i{background:#6AB8F4}.le.k-device i{background:#E0559C}
+.le.k-look i{background:#6E6390}.le.k-look b{font-weight:600;color:var(--muted)}
+.le.k-warn{background:rgba(255,138,122,.10);box-shadow:inset 0 0 0 1px rgba(255,138,122,.35)}.le.k-warn i{background:#FF8A7A;border-radius:2px;transform:rotate(45deg)}
+.lchips{display:flex;gap:6px}
+.lchip{height:30px;padding:0 12px;border-radius:15px;font-weight:700;font-size:12.5px;color:var(--muted);border:1px solid var(--line2)}
+.lchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.lempty{margin:auto;text-align:center;color:var(--dim);font-weight:600;font-size:14px;max-width:340px;line-height:1.5}
+/* окно-вопрос: «Принять файлы с телефона?» / «Отправить на телефон?» */
+#ask{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,3,14,.72);opacity:0;pointer-events:none;transition:opacity .18s;z-index:60}
+#ask.on{opacity:1;pointer-events:auto}
+#ask .box{width:min(460px,86vw);padding:22px 22px 18px;border-radius:24px;background:#160F2B;border:1px solid var(--line2);
+  transform:translateY(8px) scale(.98);transition:transform .2s var(--ease)}
+#ask.on .box{transform:none}
+#ask h3{margin:0 0 4px;font-size:19px;font-weight:900}
+#ask .sub2{color:var(--dim);font-size:13px;font-weight:600}
+#ask .files{margin:14px 0;max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+#ask .files div{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-radius:12px;background:var(--card2);font-weight:700;font-size:13px}
+#ask .files span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ask .files small{color:var(--dim);font-weight:600;flex:none}
+#ask .btns{display:flex;gap:10px;justify-content:flex-end}
+#ask .no{height:38px;padding:0 18px;border-radius:19px;font-weight:800;font-size:13px;color:var(--muted);border:1px solid var(--line2)}
+#drop{position:fixed;inset:10px;border-radius:26px;border:2px dashed var(--acc2);background:rgba(20,10,40,.88);display:grid;place-items:center;
+  text-align:center;opacity:0;pointer-events:none;transition:opacity .15s;z-index:50}
+#drop.on{opacity:1}
+#drop b{font-size:24px;font-weight:900;display:block}#drop span{color:var(--muted);font-weight:600;margin-top:8px;display:block}
+
+html.asleep .fun-cat{animation-play-state:paused!important}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-view="main">
+<div id="glow"><i class="v"></i><i class="p"></i><i class="n"></i><i class="m" id="g-m"></i></div>
+<header id="head">
+  <svg id="eye" viewBox="0 0 64 46" fill="none" aria-hidden="true">
+    <defs><clipPath id="e-clip"><path id="e-shape"/></clipPath>
+      <radialGradient id="e-ig"><stop offset=".15" stop-color="#3B0F7A"/><stop offset=".62" stop-color="#8B3FF0"/><stop offset="1" stop-color="#4C1596"/></radialGradient></defs>
+    <g clip-path="url(#e-clip)"><path d="M0 0H64V46H0z" fill="#DCC8FF"/>
+      <g id="e-iris"><circle r="11" fill="url(#e-ig)"/><circle r="8.4" stroke="#C79BFF" stroke-opacity=".5" stroke-width=".7"/><circle r="6" stroke="#C79BFF" stroke-opacity=".4" stroke-width=".7"/>
+        <circle id="e-pupil" r="3.4" fill="#12061F"/><circle cx="-3.6" cy="-4" r="2" fill="#fff"/></g></g>
+    <path id="e-low" stroke="#A98BDD" stroke-width="1.3" stroke-linecap="round"/>
+    <path id="e-up" stroke="#F4EEFF" stroke-width="3" stroke-linecap="round"/><path id="e-lash" stroke="#F4EEFF" stroke-width="1.7" stroke-linecap="round"/>
+    <circle cx="55" cy="38" r="1.6" fill="#E879F9"/>
+  </svg>
+  <button class="icon-btn back" id="back" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="logo" id="logo">Nyx</div>
+  <div class="pc" id="pc"><i></i><span id="pcname"></span></div>
+  <div class="title2" id="title2"></div>
+  <div class="spacer"></div>
+  <button class="fun-btn main-only" id="fun">На трусики</button>
+  <button class="icon-btn main-only" id="log" title="История"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
+  <button class="icon-btn main-only" id="files" title="Файлы на телефон"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></button>
+  <button class="icon-btn main-only" id="gear" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <div class="win"><button id="w-min" title="Свернуть" aria-label="Свернуть"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
+    <button id="w-x" class="x" title="Закрыть" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
+</header>
+
+<main>
+  <!-- главная -->
+  <section class="view on" id="v-main">
+    <div class="card pair">
+      <div class="h">Подключить устройство
+        <span class="q">?<span class="tip">Открой Nyx на телефоне и отсканируй QR, или выбери этот ПК в списке и введи код. Код одноразовый и меняется каждые 30 секунд.</span></span>
+      </div>
+      <div class="sub">Отсканируй QR или введи код</div>
+      <div class="qr" id="qr"></div>
+      <div class="code" id="code">··· ···</div>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="timer" id="timer">&nbsp;</div>
+    </div>
+    <div class="card phones">
+      <div class="h">Устройства
+        <span class="q">?<span class="tip">Телефоны и планшеты, которые могут управлять этим ПК. «Отключить» — ключ устройства перестанет работать, подключиться он сможет только заново.</span></span>
+      </div>
+      <div class="list" id="list"></div>
+      <div class="addr"><span id="addr"></span>
+        <span class="fpwrap">Отпечаток <b id="fp">—</b>
+          <span class="q">?<span class="tip up">Подпись этого ПК. При подключении по коду или паролю телефон показывает такую же — если совпадает, ты подключаешься к своему ПК, а не к подделке в сети.</span></span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- настройки -->
+  <section class="view card" id="v-settings">
+    <div class="sec">Запуск и окно</div>
+    <div class="row">
+      <div><div class="rt">Запускать вместе с Windows</div><div class="rs">Nyx будет в трее сразу после включения ПК</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Запускать вместе с Windows" id="sw-auto"></button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Кнопка <span class="kbd">—</span> прячет в трей</div><div class="rs">Окно уходит к значку возле часов, а не на панель задач</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Кнопка «—» прячет в трей" id="sw-min"></button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Кнопка <span class="kbd">✕</span> закрывает Nyx полностью
+        <span class="q">?<span class="tip">Выключено: крестик прячет окно в трей, телефон остаётся подключён. Включено: Nyx выходит совсем, и телефон отключится, пока не запустишь Nyx снова.</span></span></div>
+        <div class="rs">Иначе крестик просто прячет окно в трей</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Кнопка ✕ закрывает Nyx полностью" id="sw-close"></button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Телефону видны диски
+        <span class="q">?<span class="tip">В «Файлы» → «ПК» появятся диски C:, D: и флешки. Системное (Windows, Program Files, AppData с паролями программ) телефон не видит и открыть не может.</span></span></div>
+        <div class="rs">Иначе только Рабочий стол, Загрузки, Документы и т.п.</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Телефону видны диски" id="sw-drives"></button>
+    </div>
+    <div class="sec">Вид</div>
+    <div class="row">
+      <div><div class="rt">Матовое стекло</div><div class="rs">Сквозь окно размыто видно то, что под ним. Нужна Windows 11</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Матовое стекло" id="sw-glass"></button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Живой фон</div><div class="rs">Свечение и снег. Замирают, когда Nyx засыпает или окно спрятано</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Живой фон" id="sw-live"></button>
+    </div>
+    <div class="sec">Обновления</div>
+    <div class="row">
+      <div><div class="rt">Обновлять самостоятельно</div><div class="rs">Тихо, когда окно закрыто и телефон не подключён</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Обновлять самостоятельно" id="sw-upd"></button>
+    </div>
+    <div class="row">
+      <div><div class="rt" id="upd-v"></div><div class="rs" id="upd-s"></div></div>
+      <button class="btn ml" id="upd-go"></button>
+    </div>
+    <div class="sec">Устройства и защита</div>
+    <div class="row">
+      <div><div class="rt">Пароль для входа
+        <span class="q">?<span class="tip">Нужен, чтобы подключить новое устройство, не подходя к ПК. Хранится зашифрованным. 5 неверных попыток — вход паролем закрывается на 15 минут. Не ставь тот же пароль, что от почты или Telegram.</span></span></div>
+        <div class="rs" id="pw-state"></div></div>
+      <input class="field ml" id="pw" type="password" placeholder="Придумай пароль" autocomplete="new-password">
+      <button class="btn" id="pw-save">Сохранить</button>
+      <button class="ghost" id="pw-clear" style="display:none">Убрать</button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Сообщать о новом устройстве</div><div class="rs">Уведомление Windows, когда подключается новое устройство</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Сообщать о новом устройстве" id="sw-notify"></button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Отключить все устройства</div><div class="rs">Если телефон потерян: его ключ перестанет работать</div></div>
+      <button class="ghost ml" id="all">Отключить все</button>
+    </div>
+    <div class="sec">Этот ПК</div>
+    <div class="row">
+      <div><div class="rt">Имя ПК
+        <span class="q">?<span class="tip">Пригодится, если ПК с Nyx несколько. Телефон покажет новое имя при следующем подключении.</span></span></div>
+        <div class="rs">Так ПК называется в списке на устройстве</div></div>
+      <input class="field ml" id="name" maxlength="40">
+    </div>
+  </section>
+
+  <!-- секретный раздел -->
+  <section class="view card" id="v-fun">
+    <div class="fun">
+      <img class="fun-cat" id="fun-cat" alt="Котик">
+      <div class="fun-t" id="fun-t"></div>
+      <button class="btn" id="fun-more">Ещё котика</button>
+    </div>
+  </section>
+  <section class="view card" id="v-log">
+    <div class="lhead"><div class="lchips" id="lchips"><button class="lchip on" data-f="all">Всё</button><button class="lchip" data-f="act">Действия</button><button class="lchip" data-f="warn">Подозрительное</button></div>
+      <span title="Хранится только на этом ПК 30 дней">· 30 дней на этом ПК</span><button class="ghost" id="log-clear">Очистить</button></div>
+    <div class="llist" id="llist"></div>
+  </section>
+  <section class="view card" id="v-files">
+    <div class="dropzone"><b>Перетащи файлы в окно Nyx</b>
+      <span>После «Отправить» они появятся на телефоне: «Файлы» → «ПК» → «Для телефона». Телефон видит их сутки.</span></div>
+    <div class="flist" id="flist"></div>
+    <div class="frow"><span>Файлы с телефона приходят в «Загрузки\Nyx»</span>
+      <button class="btn" id="open-inbox">Открыть папку</button></div>
+  </section>
+</main>
+<div id="ask"><div class="box"><h3 id="ask-t"></h3><div class="sub2" id="ask-s"></div><div class="files" id="ask-f"></div>
+  <div class="btns"><button class="no" id="ask-no"></button><button class="btn" id="ask-yes"></button></div></div></div>
+<div id="drop"><div><b>Отпусти — отправлю на телефон</b><span>Файл появится в Nyx на телефоне, в «Файлах»</span></div></div>
+<div id="news" role="dialog" aria-labelledby="news-t"><b id="news-t"></b><ul id="news-l"></ul><button class="btn" id="news-ok">Понятно</button></div>
+<div id="toast"></div>
+
+<script>
+const TOKEN = location.hash.slice(1);
+const $ = (id) => document.getElementById(id);
+const PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18h3"/></svg>';
+let st = null, shownCode = null, online = true;
+const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tell = (m) => window.ipc && window.ipc.postMessage(m);           // команды окну (window.rs)
+
+// ---------- глаз Nyx ----------
+// Рисуется, только пока что-то меняется: догнал взгляд, моргнул — и кадров больше нет.
+const Eye = (() => {
+  const up = $('e-up'), low = $('e-low'), shape = $('e-shape'), lash = $('e-lash'), iris = $('e-iris'), pupil = $('e-pupil');
+  const cur = { o: 0, x: 0, y: 0, p: 1 }, to = { o: 0, x: 0, y: 0, p: 1 };   // веко, взгляд, зрачок: сейчас и куда
+  let box = null, drawn = -1, raf = 0, blinkAt = 0, blinkT = 0, moodT = 0, shut = false, last = 0;
+  function draw(o) {
+    iris.setAttribute('transform', `translate(${(31 + cur.x).toFixed(1)} ${(23.5 + cur.y).toFixed(1)})`);
+    pupil.setAttribute('r', (3.4 * cur.p).toFixed(1));
+    if (Math.abs(o - drawn) < .002) return;
+    drawn = o;
+    const cx = 36 - 10 * o, cy = 41 - 41 * o, at = (t) => [(1 - t) ** 2 * 5 + 2 * t * (1 - t) * cx + t * t * 58, (1 - t) ** 2 * 30 + 2 * t * (1 - t) * cy + t * t * 20];
+    up.setAttribute('d', `M5 30Q${cx} ${cy} 58 20`);
+    low.setAttribute('d', 'M11 32.5Q36 42 56 22');
+    shape.setAttribute('d', `M5 30Q${cx} ${cy} 58 20Q36 42 5 30`);
+    lash.setAttribute('d', [[.66, 1, -7], [.8, 4, -6.5], [.93, 7, -4.5]].map(([t, dx, dy]) => { const [x, y] = at(t); return `M${x} ${y}l${dx} ${dy * (o * 1.5 - .5)}`; }).join(''));
+  }
+  addEventListener('resize', () => { box = null; });
+  function step() {
+    const now = performance.now();
+    const k = 1 - Math.exp(-Math.min(50, now - last) / 70); last = now;       // одинаково плавно на 60 и 144 Гц
+    let far = 0;
+    for (const n in cur) { const d = to[n] - cur[n]; cur[n] += d * k; far = Math.max(far, Math.abs(d)); }
+    const b = blinkAt ? (now - blinkAt) / 190 : 1;
+    if (b >= 1) blinkAt = 0;
+    draw(cur.o * (b < 1 ? Math.abs(b * 2 - 1) ** 1.5 : 1));
+    if (far > .05 || blinkAt) raf = setTimeout(step, blinkAt ? 15 : 33);          // взгляд — 30 раз в секунду, моргание — 60
+    else { Object.assign(cur, to); draw(cur.o); raf = 0; }
+  }
+  function kick() {
+    if (calm) { Object.assign(cur, to); draw(cur.o); return; }
+    if (!raf) { last = performance.now() - 16; raf = setTimeout(step); }
+  }
+  function blink() { if (!calm && !Night.asleep && to.o > .3) { blinkAt = performance.now(); kick(); } }
+  function plan() { clearTimeout(blinkT); if (!calm) blinkT = setTimeout(() => { blink(); plan(); }, 3500 + Math.random() * 5000); }
+  function lid() { to.o = Night.asleep || shut ? 0 : 1; to.p = 1; kick(); }
+  return {
+    blink, lid,
+    look(x, y) {
+      const r = box ||= $('eye').getBoundingClientRect(), dx = x - r.x - r.width / 2, dy = y - r.y - r.height / 2, l = Math.hypot(dx, dy) || 1, m = Math.min(1, l / 260);
+      to.x = dx / l * m * 11; to.y = dy / l * m * 4.5; kick();
+    },
+    // удивление (новое устройство, файлы над окном) и недовольство (ошибка)
+    mood(o, p, ms) { clearTimeout(moodT); if (shut) return; to.o = o; to.p = p; kick(); if (ms) moodT = setTimeout(lid, ms); },
+    hide(on) { shut = on; lid(); },                                           // вводят пароль — не подглядывает
+    wake() { lid(); plan(); }, sleep() { clearTimeout(blinkT); clearTimeout(moodT); to.x = to.y = 0; lid(); },
+  };
+})();
+
+// ---------- ночь: свечение, снег, лампочки, полоска таймера ----------
+// Обычные CSS-анимации будят Edge на каждом кадре монитора (145 раз в секунду), даже если сдвигается одна точка.
+// Поэтому часы здесь свои, 24 раза в секунду: они лишь переставляют готовые картинки, рисует видеокарта.
+// 30 с без мышки и клавиатуры (или 15 с в чужом окне) — Nyx засыпает, и не рисуется вообще ничего.
+const Night = (() => {
+  const AWAKE = 30000, slow = new Set(), fast = new Set();                     // свет и лампочки — через кадр
+  let napT = 0, timer = 0, stirred = 0, n = 0, t = 0, last = 0, mx = 0, my = 0, lx = 0, ly = 0;
+  // бесконечное движение; начинается со случайного места
+  function loop(el, frames, sec, at = Math.random(), set = slow) {
+    if (calm) return;
+    const a = el.animate(frames, { duration: sec * 1000, iterations: Infinity });
+    a.pause(); a.from = at * sec * 1000; a.currentTime = a.from + t; set.add(a);
+  }
+  const orbit = (x, y, k, ph) => Array.from({ length: 33 }, (_, i) => { const q = i / 32 * 2 * Math.PI; return { transform: `translate3d(${(x * Math.sin(q)).toFixed(2)}vw,${(y * Math.sin(k * q + ph)).toFixed(2)}vh,0)` }; });
+  function tick() {
+    const now = performance.now(), live = root.classList.contains('live');
+    t += Math.min(100, now - last); last = now; n++;
+    if (live) for (const a of fast) a.currentTime = a.from + t;
+    if (n % 2) return;
+    for (const a of slow) if (live || !a.effect.target.closest('#glow')) a.currentTime = a.from + t;
+    if (n % 4 === 0) bar();
+    if (live && Math.abs(mx - lx) + Math.abs(my - ly) > 1) {                   // свет тянется за курсором с ленцой
+      lx += (mx - lx) * .12; ly += (my - ly) * .12;
+      $('g-m').style.transform = `translate3d(${lx.toFixed(1)}px,${ly.toFixed(1)}px,0)`;
+    }
+  }
+  function run() {
+    const want = !calm && !document.hidden && !N.asleep;
+    if (want && !timer) {
+      for (const set of [slow, fast]) for (const a of set) if (!a.effect.target.isConnected) { a.cancel(); set.delete(a); }
+      last = performance.now(); timer = setInterval(tick, 1000 / 24);
+    } else if (!want && timer) { clearInterval(timer); timer = 0; }
+  }
+  function nap() { if (!N.asleep) { N.asleep = true; root.classList.add('asleep'); Eye.sleep(); run(); } }
+  function stir(ms) {
+    clearTimeout(napT); napT = setTimeout(nap, ms);
+    if (N.asleep) { N.asleep = false; root.classList.remove('asleep'); Eye.wake(); run(); if (st) paintTimer(); }
+  }
+  const alive = () => { const t = Date.now(); if (N.asleep || t - stirred > 1000) { stirred = t; stir(AWAKE); } };
+  addEventListener('pointermove', (e) => {
+    alive(); Eye.look(e.clientX, e.clientY);
+    mx = e.clientX; my = e.clientY;
+  }, { passive: true });
+  addEventListener('pointerdown', alive); addEventListener('keydown', alive); addEventListener('focus', () => { if (!N.asleep) alive(); });
+  addEventListener('blur', () => { stirred = 0; if (!N.asleep) stir(15000); });
+  const N = {
+    asleep: true, run, stir, loop, AWAKE,
+    winter() {
+      if (calm) return;
+      const box = document.createElement('div'); box.className = 'snow';
+      const r = (a, b) => a + Math.random() * (b - a);
+      // три слоя глубины: дальние мелкие и медленные, ближние крупнее и быстрее; несколько ❄ вращаются
+      [[11, 1.5, 2.5, 18, 26, .15, .3], [8, 2.5, 4, 11, 16, .3, .5], [5, 4.5, 6, 7, 10, .45, .65]].forEach(([cnt, s0, s1, d0, d1, o0, o1], li) => {
+        for (let i = 0; i < cnt; i++) {
+          const star = li > 0 && i < 2, f = document.createElement('i'), sz = r(s0, s1), d = r(6, 30);
+          if (star) { f.className = 'star'; f.textContent = '❄'; f.style.fontSize = `${10 + sz * 1.8}px`; }
+          else { f.style.width = f.style.height = `${sz}px`; if (li === 2) f.className = 'near'; }
+          f.style.left = `${r(0, 100)}%`; f.style.opacity = r(o0, o1).toFixed(2);
+          box.appendChild(f);
+          loop(f, star ? [{ transform: 'translate3d(0,0,0) rotate(0) scale(.85)' }, { transform: `translate3d(${d}px,53vh,0) rotate(100deg) scale(1.15)` }, { transform: 'translate3d(0,106vh,0) rotate(200deg) scale(.85)' }]
+            : [0, 1, 0, -1, 0].map((k, q) => ({ transform: `translate3d(${k * d}px,${q * 26.5}vh,0)` })), r(d0, d1), Math.random(), fast);
+        }
+      });
+      document.body.prepend(box); document.body.classList.add('winter');
+    },
+    live(v) { root.classList.toggle('live', v); },
+  };
+  loop(document.querySelector('#glow .v'), orbit(10, 9, 2, 1), 58); loop(document.querySelector('#glow .p'), orbit(10, 10, 1, 1.6), 66);
+  loop(document.querySelector('#glow .n'), orbit(20, 18, 2, .5), 80);
+  return N;
+})();
+
+// ---------- окно открывается и закрывается, как веко ----------
+const lidPath = (c, x) => { const w = innerWidth, y = innerHeight / 2; return `path("M${-x * w} ${y}Q${w / 2} ${y - c * y} ${w + x * w} ${y}Q${w / 2} ${y + c * y} ${-x * w} ${y}")`; };
+const LID = () => [{ clipPath: lidPath(0, 0) }, { clipPath: lidPath(.9, .02), offset: .4 }, { clipPath: lidPath(2.5, 1) }];
+let lidAnim = null;
+window.nyxOpen = () => {
+  root.classList.add('open'); lidAnim?.cancel();
+  Night.asleep = true; Night.stir(Night.AWAKE); refresh();
+  if (calm) { tell('opened'); return; }
+  lidAnim = document.body.animate(LID(), { duration: 460, easing: 'cubic-bezier(.3,.7,.2,1)' });
+  lidAnim.onfinish = () => tell('opened');
+};
+window.nyxClose = () => {
+  const end = () => { root.classList.remove('open'); lidAnim?.cancel(); requestAnimationFrame(() => setTimeout(() => tell('closed'), 16)); };
+  lidAnim?.cancel();
+  if (calm) { end(); return; }
+  lidAnim = document.body.animate(LID().reverse().map(({ clipPath }) => ({ clipPath })), { duration: 230, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+  lidAnim.onfinish = end;
+};
+$('w-min').onclick = () => tell('min');
+$('w-x').onclick = () => tell('close');
+// тянуть окно можно за всю шапку, кроме кнопок, логотипа (там пасхалка) и лампочек
+addEventListener('pointerdown', (e) => { if (e.button === 0 && e.clientY < 76 && !e.target.closest('button,#logo,.bulb,.peek,#ask')) tell('drag'); });
+let clickAt = null;
+addEventListener('pointerdown', (e) => { clickAt = [e.clientX, e.clientY]; }, true);
+addEventListener('keydown', () => { clickAt = null; }, true);
+
+async function call(path, body) {
+  const r = await fetch(path, { method: body === undefined ? 'GET' : 'POST',
+    headers: { 'X-Nyx-Local': TOKEN, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || 'Ошибка');
+  return j;
+}
+
+let toastT;
+function toast(text, err) {
+  const t = $('toast'); t.textContent = text; t.className = 'on' + (err ? ' err' : '');
+  if (err) Eye.mood(.45, .7, 1200);
+  clearTimeout(toastT); toastT = setTimeout(() => t.className = err ? 'err' : '', 2400);
+}
+
+// ---------- страницы ----------
+function go(view) {
+  if (document.body.dataset.view !== view && !calm) {
+    // страница раскрывается, как радужка, — из той кнопки, которую нажали
+    const v = $('v-' + view), r = v.getBoundingClientRect(), [x, y] = clickAt || [r.x + r.width / 2, r.y];
+    v.animate([{ clipPath: `circle(0px at ${x - r.x}px ${y - r.y}px)` }, { clipPath: `circle(${Math.hypot(r.width, r.height)}px at ${x - r.x}px ${y - r.y}px)` }],
+      { duration: 420, easing: 'cubic-bezier(.3,.6,.2,1)' });
+  }
+  if (view === 'fun') showFun();
+  document.body.dataset.view = view;
+  for (const v of ['main', 'settings', 'fun', 'files', 'log']) $('v-' + v).classList.toggle('on', v === view);
+  $('title2').textContent = { settings: 'Настройки', fun: 'На трусики', files: 'Файлы на телефон', log: 'История' }[view] || '';
+  if (view === 'files') loadOutbox();
+  if (view === 'log') loadLog();
+  if (view === 'main') document.activeElement?.blur();
+}
+$('gear').onclick = () => go('settings');
+$('files').onclick = () => go('files');
+$('log').onclick = () => go('log');
+
+// ---------- история ----------
+let lastLog = '', logFilter = 'all';
+for (const b of document.querySelectorAll('.lchip')) {
+  b.onclick = () => {
+    logFilter = b.dataset.f; lastLog = '';
+    for (const x of document.querySelectorAll('.lchip')) x.classList.toggle('on', x === b);
+    loadLog();
+  };
+}
+async function loadLog() {
+  let items;
+  try { items = (await call('/api/local/journal')).items; } catch { return; }
+  // «Действия» — без просмотров; «Подозрительное» — отказы и чужие устройства
+  if (logFilter === 'act') items = items.filter((e) => e.kind !== 'look' && e.kind !== 'screen' || /Открыт экран|Скриншот|Управление/.test(e.text));
+  if (logFilter === 'warn') items = items.filter((e) => e.kind === 'warn');
+  const key = logFilter + JSON.stringify(items);
+  if (key === lastLog) return;               // ничего нового — не перерисовываем (не сбиваем прокрутку)
+  lastLog = key;
+  if (!items.length && logFilter === 'warn') { $('llist').innerHTML = '<div class="lempty">Ничего подозрительного: чужих устройств и попыток залезть в закрытые папки не было.</div>'; return; }
+  if (!items.length) { $('llist').innerHTML = '<div class="lempty">Пока пусто. Здесь появится всё, что делали с телефона: выключение, запуск игр, файлы, буфер обмена, экран.</div>'; return; }
+  const dayOf = (d) => {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const x = new Date(d); x.setHours(0, 0, 0, 0);
+    const diff = Math.round((today - x) / 864e5);
+    return diff === 0 ? 'Сегодня' : diff === 1 ? 'Вчера' : x.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' });
+  };
+  let html = '', day = '';
+  for (const e of items) {
+    const d = new Date(e.t * 1000), dd = dayOf(d);
+    if (dd !== day) { html += `<div class="lday">${esc(dd)}</div>`; day = dd; }
+    const tm = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    html += `<div class="le k-${esc(e.kind || '')}"><time>${tm}</time><i></i><b title="${esc(e.text)}">${esc(e.text)}</b><small>${esc(e.dev || '')}</small></div>`;
+  }
+  $('llist').innerHTML = html;
+}
+
+// ---------- файлы ПК → телефон ----------
+// Сам файл читает Nyx (окно передаёт ему только путь); страница лишь показывает список.
+const fmtSize = (b) => b < 1024 ** 2 ? `${Math.max(1, Math.round(b / 1024))} КБ` : b < 1024 ** 3 ? `${(b / 1024 ** 2).toFixed(1)} МБ` : `${(b / 1024 ** 3).toFixed(2)} ГБ`;
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const thumbs = new Map();     // id → blob-адрес превью (картинку отдаёт Nyx по локальному ключу)
+async function thumbInto(img, id) {
+  if (!thumbs.has(id)) {
+    thumbs.set(id, fetch('/api/local/outbox/thumb?id=' + encodeURIComponent(id), { headers: { 'X-Nyx-Local': TOKEN } })
+      .then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? URL.createObjectURL(b) : null)).catch(() => null));
+  }
+  const url = await thumbs.get(id);
+  if (url) img.src = url; else { img.style.visibility = 'hidden'; thumbs.delete(id); }   // в следующий раз попробуем снова
+}
+let lastOutbox = '';
+async function loadOutbox() {
+  let r;
+  try { r = await call('/api/local/outbox'); } catch { return; }
+  const list = $('flist');
+  const sig = JSON.stringify(r.items);
+  if (sig === lastOutbox) return;              // ничего не поменялось — не перерисовываем (без мигания превью)
+  lastOutbox = sig;
+  if (!r.items.length) { list.innerHTML = '<div class="empty">Пока ничего не отправлено</div>'; return; }
+  list.innerHTML = r.items.map((f) => `<div class="fi"><img class="th" data-th="${esc(f.id)}" alt=""><div class="fn"><div title="${esc(f.name)}">${esc(f.name)}</div>
+    <small class="${f.got ? 'ok' : ''}">${fmtSize(f.size)} · ${f.got ? '✓ скачан на телефон' : 'ждёт телефон'}</small></div>
+    <button class="ghost" data-id="${esc(f.id)}">Убрать</button></div>`).join('');
+  for (const img of list.querySelectorAll('img[data-th]')) thumbInto(img, img.dataset.th);
+  for (const b of list.querySelectorAll('button[data-id]')) {
+    b.onclick = async () => {
+      try {
+        await call('/api/local/outbox/remove', { id: b.dataset.id });
+        const u = await thumbs.get(b.dataset.id); if (u) URL.revokeObjectURL(u); thumbs.delete(b.dataset.id);
+        loadOutbox();
+      } catch (e) { toast(e.message, true); }
+    };
+  }
+}
+$('open-inbox').onclick = () => call('/api/local/inbox/open', {}).catch((e) => toast(e.message, true));
+// файлы, перетащенные в окно: ловит их само окно (window.rs) — путь к файлу странице Edge не даёт
+window.nyxDrag = (on) => { $('drop').classList.toggle('on', on); if (on) { Night.stir(Night.AWAKE); Eye.mood(1.12, 1.6); } else Eye.lid(); };
+window.nyxDrop = async (paths, total) => {
+  nyxDrag(false);
+  try { confirmSend(await call('/api/local/outbox/stage', { paths }), total); } catch (e) { toast(e.message, true); }
+};
+// окно-вопрос (одно на всё): resolve(true/false)
+let askBusy = null;
+function askBox({ title, sub, files, yes, no }) {
+  $('ask-t').textContent = title; $('ask-s').textContent = sub;
+  $('ask-f').innerHTML = files.map((f) => `<div><span title="${esc(f.name)}">${esc(f.name)}</span><small>${f.size != null ? fmtSize(f.size) : ''}</small></div>`).join('');
+  $('ask-yes').textContent = yes; $('ask-no').textContent = no;
+  $('ask').classList.add('on');
+  return new Promise((res) => {
+    const done = (v) => { $('ask').classList.remove('on'); $('ask-yes').onclick = $('ask-no').onclick = null; askBusy = null; res(v); };
+    askBusy = done;
+    $('ask-yes').onclick = () => done(true);
+    $('ask-no').onclick = () => done(false);
+  });
+}
+const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'файл' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'файла' : 'файлов');
+
+// перетащили в окно → «Отправить на телефон?»
+window.confirmSend = async (staged, total) => {
+  if (!staged.id) { toast(total ? 'Папки и ярлыки не отправляются — перетащи сами файлы' : 'Не получилось', true); return; }
+  if (askBusy) return;
+  const ok = await askBox({ title: `Отправить на телефон ${staged.names.length} ${plural(staged.names.length)}?`,
+    sub: `Всего ${fmtSize(staged.size)}. Файлы появятся в Nyx на телефоне: «Файлы» → «ПК» → «Для телефона».`,
+    files: staged.names.map((n) => ({ name: n })), yes: 'Отправить', no: 'Отмена' });
+  if (!ok) return;
+  try { const r = await call('/api/local/outbox/commit', { id: staged.id }); filesAdded(r.added, total - r.added.length); }
+  catch (e) { toast(e.message, true); }
+};
+
+// телефон хочет отправить файлы → «Принять / Отклонить»
+const answered = new Set();
+async function showOffers(list) {
+  if (askBusy || !list?.length) return;
+  const o = list.find((x) => !answered.has(x.id));
+  if (!o) return;
+  answered.add(o.id);
+  const size = o.files.reduce((a, f) => a + f.size, 0);
+  const ok = await askBox({ title: `${o.device} хочет отправить ${o.files.length} ${plural(o.files.length)}`,
+    sub: `Всего ${fmtSize(size)}. Принятые файлы попадут в «Загрузки\\Nyx».`, files: o.files, yes: 'Принять', no: 'Отклонить' });
+  try {
+    const r = await call('/api/local/offers/answer', { id: o.id, accept: ok });
+    toast(!r.ok ? 'Запрос уже устарел — пусть телефон отправит ещё раз' : ok ? 'Принимаю файлы с телефона' : 'Отклонено', !r.ok);
+  }
+  catch (e) { toast(e.message, true); }
+}
+
+// Nyx сообщает, что добавил
+window.filesAdded = (names, skipped) => {
+  nyxDrag(false);
+  if (names.length) toast(names.length === 1 ? `Отправлено на телефон: ${names[0]}` : `Отправлено на телефон: ${names.length} файла(ов)`);
+  else if (skipped) toast('Папки и ярлыки не отправляются — перетащи сами файлы', true);
+  if (document.body.dataset.view !== 'files') { clickAt = null; go('files'); } else loadOutbox();
+};
+$('fun').onclick = () => go('fun');
+$('back').onclick = () => go('main');
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && askBusy) { askBusy(false); return; }
+  if (e.key === 'Escape' && document.body.dataset.view !== 'main') go('main');
+});
+
+// пасхалка: 5 быстрых кликов по «Nyx»
+let clicks = [];
+$('logo').onclick = () => {
+  const now = Date.now(); clicks = clicks.filter((t) => now - t < 1500).concat(now);
+  if (clicks.length >= 5) {
+    clicks = []; const l = $('logo'); l.classList.remove('egg'); void l.offsetWidth; l.classList.add('egg');
+    toast('Пасхалка найдена ✨');
+    eggCat();
+  }
+};
+
+// ---------- котики ----------
+const CATS = ['nerd', 'angry', 'judge', 'glasses', 'lick', 'tree', 'blep', 'typing', 'fbi', 'shock'];
+const PHRASES = [
+  'Нашла меня? Теперь не отвертишься 😏', 'Снимай… обувь. Для начала', 'Я не толстый, я пушистый в нужных местах',
+  'Хочешь, покажу, где у меня мурчит? 😼', 'Сегодня ночью будет жарко. И процессор тут ни при чём',
+  'Не смотри так. Я и так без трусиков. Всегда.', 'Мур-мур… да, это именно то, что ты подумала 🙈',
+  'Почеши мне там, где я сам не достаю 😌', 'Залезу под одеяло. Греться буду долго, медленно и с чувством',
+  'Мой хвост — моё дело. Но тебе можно потрогать 😏', 'Лежу красиво. Жду комплиментов… и продолжения',
+  'Мандарины, шампанское и я в одной шапочке. Совсем одной 🎅', 'Разбуди меня нежно. А дальше как пойдёт',
+  'Под ёлкой подарок. Распаковывай медленно, с зубами 🎁', 'Я умею мурлыкать в трёх позах. Показать все?',
+  'Гладь по шерсти. Против шерсти — только если очень попросишь 😼', 'Пришёл за лаской. Останусь до утра',
+  'Тебе нравится, как долго ты жмёшь «Ещё»? Мне — очень', 'Ещё? Какая ненасытная 😏', 'Это не кошачья мята. Это от тебя так голову кружит 😳',
+  'Мурчу громче, когда ты рядом. Соседи уже в курсе', 'Ушки торчком. И не только ушки', 'Прогнул спинку — это приглашение',
+  'Новый год встречаю голым. Как, впрочем, и всегда 🐾', 'Ложись. Я сверху. Мне так теплее',
+  'Я вылизываюсь при всех. Стыд — это для людей', 'Медленнее… Да, вот так гладь 😮‍💨', 'Кусь. Не больно? А так?',
+  'Колени у тебя тёплые. Можно я на них… полежу', 'Я опытный. У меня девять жизней практики 😼',
+  'Хвостом машу не просто так, понимать надо', 'Март близко. Готовься 🔥', 'Сними с меня этот бантик зубами',
+  'Мы оба знаем, зачем ты сюда нажала', 'Под пледом места на двоих. Ну, почти',
+];
+// «мешок»: пока не покажутся все котики и фразы, повторов нет; потом новый круг вперемешку
+function bag(items) {
+  let left = [];
+  return (avoid) => {
+    if (!left.length) {
+      left = items.slice().sort(() => Math.random() - 0.5);
+      if (left.length > 1 && left[left.length - 1] === avoid) left.unshift(left.pop());   // без повтора на стыке кругов
+    }
+    return left.pop();
+  };
+}
+const nextCat = bag(CATS), nextPhrase = bag(PHRASES);
+const pick = (a, not) => { let x; do { x = a[Math.floor(Math.random() * a.length)]; } while (a.length > 1 && x === not); return x; };
+const catUrl = (n) => `/ui/cats/${n}.jpg`;
+let funCat = null, funPhrase = null;
+function showFun() {
+  const img = $('fun-cat');
+  funCat = nextCat(funCat); funPhrase = nextPhrase(funPhrase);
+  img.classList.add('swap');
+  setTimeout(() => { img.src = catUrl(funCat); $('fun-t').textContent = funPhrase; img.classList.remove('swap'); }, 220);
+}
+$('fun-more').onclick = showFun;
+
+function confetti(n = 70) {
+  const colors = ['#A855F7', '#E879F9', '#7CF0BD', '#FDE68A', '#F9A8D4', '#818CF8', '#fff'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i'); c.className = 'confetti';
+    c.style.cssText = `left:${Math.random() * 100}%;background:${pick(colors)};animation-duration:${(1.6 + Math.random() * 1.6).toFixed(2)}s;`
+      + `animation-delay:${(Math.random() * .4).toFixed(2)}s;--x:${(Math.random() * 160 - 80).toFixed(0)}px;--r:${(Math.random() * 900 - 450).toFixed(0)}deg`;
+    document.body.appendChild(c); setTimeout(() => c.remove(), 3800);
+  }
+}
+function eggCat() {
+  const img = document.createElement('img'); img.className = 'egg-cat'; img.alt = ''; img.src = catUrl(pick(CATS));
+  document.body.appendChild(img); setTimeout(() => img.remove(), 2700);
+  confetti();
+}
+
+// иногда (1 раз из 30 открытий окна) котик выглядывает из правого нижнего угла
+function peek() {
+  const img = document.createElement('img'); img.className = 'peek'; img.alt = 'Котик'; img.src = catUrl(pick(CATS)); img.title = 'Мяу?';
+  img.onclick = () => { toast('Нашёлся котик! Мяу 🐾'); img.classList.remove('up'); };
+  document.body.appendChild(img);
+  setTimeout(() => img.classList.add('up'), 600);
+  setTimeout(() => img.classList.remove('up'), 5600);
+  setTimeout(() => img.remove(), 6600);
+}
+if (Math.random() < 1 / 30) setTimeout(peek, 1500);
+
+// Новый год: гирлянда по верху окна (вместе со снегом), а в 00:00 31→1 — салют
+function newYear() {
+  const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+  if (!((m === 12 && day >= 20) || (m === 1 && day <= 10))) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  Night.winter(); garland();
+  const midnight = new Date(d.getFullYear() + (m === 12 ? 1 : 0), 0, 1).getTime() - Date.now();
+  if (midnight > 0 && midnight < 2 ** 31 - 1) setTimeout(fireworks, midnight);
+}
+// Гирлянда: провод провисает дугами, в нижних точках висят лампочки.
+// Мышка задевает лампочку — она качается (маятник с затуханием); клик — лопается, котик вкручивает новую.
+let garlandTimer = 0;
+addEventListener('resize', () => {
+  if (!document.querySelector('.garland')) return;
+  clearTimeout(garlandTimer);
+  garlandTimer = setTimeout(function rebuild() {
+    if (fixerBusy) { garlandTimer = setTimeout(rebuild, 1000); return; }   // котик на проводе — подождём
+    broken.length = 0;
+    document.querySelector('.garland')?.remove();
+    garland();
+  }, 250);
+});
+
+function garland() {
+  const g = document.createElement('div'); g.className = 'garland';
+  const W = innerWidth || 900, N = Math.max(8, Math.round(W / 70)), step = W / N;
+  let d = '';
+  for (let k = 0; k < N; k++) {
+    const x0 = k * step, x1 = x0 + step;
+    d += `${k ? '' : `M${x0} 4`} Q${x0 + step / 2} 26 ${x1} 4 `;
+  }
+  g.innerHTML = `<svg viewBox="0 0 ${W} 40" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#3a2d5c" stroke-width="1.6"/></svg>`;
+  const colors = ['#F472B6', '#FDE68A', '#7CF0BD', '#A78BFA', '#60A5FA'];
+  const bulbs = [];
+  for (let k = 0; k < N; k++) {
+    const b = document.createElement('div'); b.className = 'bulb';
+    b.innerHTML = '<div class="sock"></div><div class="stub"></div><div class="glass"></div>';
+    b.style.left = `${k * step + step / 2}px`; b.style.top = '14px'; b.style.color = colors[k % colors.length];
+    Night.loop(b.querySelector('.glass'), [{ opacity: 1 }, { opacity: .36, easing: 'ease-in-out' }, { opacity: 1 }], 2.6, (k % 5) / 5);
+    const st = { el: b, a: 0, w: 0, busy: false };
+    // толчок от мышки: не больше одного за кадр (мышки шлют по 500–1000 событий в секунду — иначе толчки копились)
+    b.onpointermove = (e) => {
+      if (st.pushed) return;
+      st.pushed = true;
+      st.w = Math.max(-0.035, Math.min(0.035, st.w + e.movementX * 0.004));
+      kick();
+    };
+    b.onclick = () => popBulb(st);
+    bulbs.push(st); g.appendChild(b);
+  }
+  document.body.appendChild(g);
+  // маятник: крутим кадры только пока что-то качается — в покое процессор не занят
+  let running = false;
+  function kick() { if (!running) { running = true; requestAnimationFrame(tickSwing); } }
+  function tickSwing() {
+    let moving = false;
+    for (const b of bulbs) {
+      b.pushed = false;
+      b.w += -0.045 * b.a; b.w *= 0.94; b.a = Math.max(-0.3, Math.min(0.3, b.a + b.w));   // не больше ~17°
+      if (Math.abs(b.a) > 0.002 || Math.abs(b.w) > 0.002) moving = true; else { b.a = 0; b.w = 0; }
+      b.el.style.transform = `rotate(${b.a}rad)`;
+    }
+    if (moving) requestAnimationFrame(tickSwing); else running = false;
+  }
+}
+
+// Котик-электрик: реплики зависят от того, сколько лампочек уже лопнули
+let popped = 0;
+const FIX_LINES = [
+  [1, ['Тук-тук 🔨', 'Щас починим', 'Гарантия 5 минут', 'Так, кто тут бузит?', 'Мяу-сервис, вызывали?',
+       'Без паники, я профессионал', 'Отвёртка есть, совесть есть', 'Ща всё будет светло', 'Каска на месте — работаем',
+       'Кто тут хулиганит?', 'Лампочка, не бойся, я врач', 'Минуточку, я по вызову']],
+  [5, ['Опять ты?', 'Я тебе не электрик!', 'Это уже {n}-я!', 'Счёт пришлю почтой 🧾', 'Лампочки не резиновые!',
+       'Тебе заняться нечем?', 'У меня вообще-то обед', 'Я запомню, где ты живёшь', 'Мама, я на работе 😩',
+       'Хватит лопать, я не железный', 'Ещё раз — и выключу гирлянду', 'Ты специально, да?']],
+  [10, ['Ну всё, я жалуюсь Деду Морозу', 'Мне за это не платят 😾', 'Я видел твоё лицо. Запомнил.',
+        'Ещё одна — и я уйду в запой… валерьянкой', 'Подарка не будет. Совсем.', 'Пишу заявление на отпуск',
+        'Мои лапки устали 🐾', 'Это уже {n}. Ты в порядке?', 'Звоню в профсоюз котиков', 'Я так в прошлом году уволился']],
+  [20, ['Ты маньяк лампочек 😱', 'Ладно, это даже весело', 'Новый рекорд: {n}! Медаль не дам', 'Пойду куплю гирлянду оптом',
+        'Я уже свыкся. Лопай.', 'Мы теперь почти семья', 'Однажды я отомщу. Но не сегодня', '{n} лампочек… Я сломался вместе с ними',
+        'Ты знаешь, что можно просто работать?', 'Мне снятся лампочки 😵']],
+];
+// фразы не повторяются: в каждом «уровне» свой мешок, пока не скажет все — по второму кругу не идёт
+const fixBags = FIX_LINES.map(([, lines]) => bag(lines));
+let lastFix = '';
+function fixLine() {
+  let k = 0;
+  FIX_LINES.forEach(([from], i) => { if (popped >= from) k = i; });
+  lastFix = fixBags[k](lastFix);
+  return lastFix.replace('{n}', popped);
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function popBulb(st) {
+  if (st.busy) return;
+  st.busy = true;
+  popped += 1;
+  const b = st.el, r = b.querySelector('.glass').getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, color = getComputedStyle(b).color;
+  st.cx = cx; st.cy = cy;
+  b.classList.remove('fixed'); b.classList.add('off');
+  const flash = document.createElement('i'); flash.className = 'pop'; flash.style.cssText = `left:${cx}px;top:${cy}px;color:${color}`;
+  document.body.appendChild(flash); setTimeout(() => flash.remove(), 400);
+  for (let i = 0; i < 8; i++) {
+    const sh = document.createElement('i'), a = Math.random() * Math.PI * 2, v = 20 + Math.random() * 30;
+    sh.className = 'shard';
+    sh.style.cssText = `left:${cx}px;top:${cy}px;background:${color};--x:${(Math.cos(a) * v).toFixed(0)}px;`
+      + `--y:${(Math.abs(Math.sin(a)) * v + 30).toFixed(0)}px;--r:${(Math.random() * 540).toFixed(0)}deg`;
+    document.body.appendChild(sh); setTimeout(() => sh.remove(), 850);
+  }
+  broken.push(st);
+  if (!fixerBusy) { fixerBusy = true; setTimeout(fixerRun, 1000); }
+}
+
+// Один котик-электрик на всю гирлянду: приходит (каждый раз по-разному), чинит ближайшую сломанную,
+// потом идёт вперевалочку по проводу к следующей — пока все не починит — и уходит.
+const broken = [];
+let fixerBusy = false;
+
+async function fixerRun() {
+  const f = document.createElement('div'); f.className = 'fixer';
+  f.innerHTML = `<img src="${catUrl('fixer')}" alt=""><span class="say"></span>`;
+  const say = f.querySelector('.say');
+  const place = (st) => { f.style.left = `${st.cx - 23}px`; f.style.top = `${st.cy + 8}px`; f.classList.toggle('right', st.cx > innerWidth - 300); };
+  let cur = broken.shift();
+  try {
+  place(cur);
+  const left = cur.cx - 23, top = cur.cy + 8, fromRight = cur.cx > innerWidth / 2;
+  const way = pick(['rope', 'walk', 'jump', 'peek']);
+  const side = fromRight ? innerWidth - left + 40 : -(left + 80);
+  const moves = {
+    // спускается на ниточке сверху
+    rope: { cls: 'rope', path: [{ transform: `translateY(${-top - 60}px)` }, { transform: 'translateY(6px)', offset: .8 }, { transform: 'none' }],
+            ms: 750, easing: 'cubic-bezier(.3,1.1,.5,1)' },
+    // идёт вперевалочку от края окна
+    walk: { cls: 'walk', path: [{ transform: `translateX(${side}px)` }, { transform: 'none' }], ms: 1300, easing: 'linear' },
+    // запрыгивает снизу по дуге
+    jump: { cls: '', path: [{ transform: `translate(${fromRight ? 120 : -120}px, ${innerHeight - top}px) rotate(${fromRight ? 40 : -40}deg)` },
+            { transform: `translate(${fromRight ? 50 : -50}px, -60px) rotate(${fromRight ? -10 : 10}deg)`, offset: .6 }, { transform: 'none' }],
+            ms: 800, easing: 'cubic-bezier(.2,.7,.4,1)' },
+    // осторожно выглядывает из-за верхнего края, оглядывается — и только потом спускается
+    peek: { cls: 'rope', path: [{ transform: `translateY(${-top - 60}px)` }, { transform: `translateY(${-top + 10}px)`, offset: .3 },
+            { transform: `translateY(${-top + 10}px) rotate(-12deg)`, offset: .45 }, { transform: `translateY(${-top + 10}px) rotate(12deg)`, offset: .6 },
+            { transform: `translateY(${-top + 10}px)`, offset: .7 }, { transform: 'none' }], ms: 1700, easing: 'ease-in-out' },
+  }[way];
+  if (moves.cls) f.classList.add(moves.cls);
+  document.body.appendChild(f);
+  await f.animate(moves.path, { duration: moves.ms, easing: moves.easing, fill: 'both' }).finished;
+  f.classList.remove('walk', 'rope');
+  let first = true;
+  while (cur) {
+    if (!first) {
+      // идёт по проводу к следующей лампочке
+      say.classList.remove('on');
+      f.classList.add('walk');
+      const from = parseFloat(f.style.left), dx = from - (cur.cx - 23);
+      place(cur);                                    // встаёт на новое место, а анимация «доводит» его туда шагами
+      await f.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }],
+                      { duration: Math.max(400, Math.abs(dx) * 6), easing: 'linear' }).finished;
+      f.classList.remove('walk');
+    }
+    first = false;
+    say.textContent = fixLine();
+    say.classList.add('on');
+    await sleep(450);
+    f.classList.add('hammer'); cur.el.classList.add('fixing');
+    await sleep(750);
+    cur.el.classList.remove('off', 'fixing'); cur.el.classList.add('fixed'); f.classList.remove('hammer');
+    cur.busy = false;
+    await sleep(500);
+    // следующая — ближайшая к котику из сломанных
+    if (broken.length) {
+      const here = parseFloat(f.style.left) + 23;
+      broken.sort((a, b2) => Math.abs(a.cx - here) - Math.abs(b2.cx - here));
+      cur = broken.shift();
+    } else cur = null;
+  }
+  say.classList.remove('on');
+  // уходит тем же способом, каким пришёл; сдвиг за край считаем от того места, где он сейчас
+  const nowLeft = parseFloat(f.style.left), out = fromRight ? innerWidth - nowLeft + 40 : -(nowLeft + 80);
+  let back = moves.path.slice().reverse().map((k) => ({ transform: k.transform }));
+  if (way === 'walk') { f.classList.add('walk'); back = [{ transform: 'none' }, { transform: `translateX(${out}px)` }]; }
+  if (moves.cls === 'rope') f.classList.add('rope');
+  await f.animate(back, { duration: Math.min(moves.ms, 900), easing: 'ease-in', fill: 'both' }).finished;
+  } catch { /* что-то пошло не так — не оставляем гирлянду сломанной навсегда */ }
+  finally {
+    if (cur) { cur.el.classList.remove('off', 'fixing'); cur.busy = false; }
+    f.remove();
+    fixerBusy = false;
+  }
+  if (broken.length) { fixerBusy = true; setTimeout(fixerRun, 300); }   // пока уходил, опять что-то лопнуло
+}
+
+function fireworks() {
+  const colors = ['#F472B6', '#FDE68A', '#7CF0BD', '#A78BFA', '#60A5FA', '#fff'];
+  for (let k = 0; k < 9; k++) setTimeout(() => {
+    const x = 10 + Math.random() * 80, y = 10 + Math.random() * 45, col = pick(colors);
+    for (let i = 0; i < 26; i++) {
+      const p = document.createElement('i'), a = (i / 26) * Math.PI * 2, r = 60 + Math.random() * 50;
+      p.className = 'fw'; p.style.cssText = `left:${x}%;top:${y}%;background:${col};box-shadow:0 0 6px ${col};`
+        + `--x:${(Math.cos(a) * r).toFixed(0)}px;--y:${(Math.sin(a) * r).toFixed(0)}px`;
+      document.body.appendChild(p); setTimeout(() => p.remove(), 1500);
+    }
+  }, k * 450);
+  toast('С Новым годом! 🎆');
+}
+newYear();
+
+
+// ---------- данные ----------
+function ago(ts) {
+  if (!ts) return ['ещё не заходил', false];
+  const d = Date.now() / 1000 - ts;
+  if (d < 120) return ['● В сети', true];
+  if (d < 3600) return [Math.floor(d / 60) + ' мин назад', false];
+  if (d < 86400) return [Math.floor(d / 3600) + ' ч назад', false];
+  return [new Date(ts * 1000).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }), false];
+}
+
+let devSig = '';
+function renderDevices(devs) {
+  const sig = JSON.stringify(devs.map((d) => [d.id, d.name, ago(d.last_seen)[0]]));
+  if (sig === devSig) return; devSig = sig;
+  const list = $('list');
+  if (!devs.length) { list.innerHTML = '<div class="empty">Пока ни одного. Подключи телефон или планшет через QR слева.</div>'; return; }
+  list.innerHTML = '';
+  for (const d of devs) {
+    const [text, live] = ago(d.last_seen);
+    const el = document.createElement('div'); el.className = 'dev';
+    el.innerHTML = `<div class="ph">${PHONE}</div><div><div class="dn"></div><div class="ds ${live ? 'live' : ''}">${text}</div></div><button class="ghost ml">Отключить</button>`;
+    el.querySelector('.dn').textContent = d.name;
+    confirmable(el.querySelector('button'), async () => {
+      el.classList.add('gone'); await call('/api/local/device/remove', { id: d.id });
+      setTimeout(refresh, 250); toast(`${d.name} отключён`);
+    });
+    list.appendChild(el);
+  }
+}
+
+// кнопка опасного действия: первый клик — «Точно?», второй (в течение 3 с) — выполнить
+function confirmable(btn, action) {
+  const label = btn.textContent; let t;
+  btn.onclick = async () => {
+    if (!btn.classList.contains('sure')) {
+      btn.classList.add('sure'); btn.textContent = 'Точно?';
+      t = setTimeout(() => { btn.classList.remove('sure'); btn.textContent = label; }, 3000);
+      return;
+    }
+    clearTimeout(t); btn.classList.remove('sure'); btn.textContent = label;
+    try { await action(); } catch (e) { toast(e.message, true); }
+  };
+}
+
+function setSwitch(el, on) { if (el.getAttribute('aria-checked') === String(!!on)) return; el.classList.toggle('on', !!on); el.setAttribute('aria-checked', String(!!on)); }
+
+// полоска «новый код через…»: двигают её общие часы, во сне — раз в секунду вместе с опросом
+let barEnd = 0;
+function animateBar(left) { const end = Date.now() + left * 1000; if (Math.abs(end - barEnd) > 1500) barEnd = end; bar(); }
+function bar() { $('bar').style.transform = `scaleX(${Math.max(0, Math.min(1, (barEnd - Date.now()) / 30000)).toFixed(3)})`; }
+
+let shownText = '';
+function showCode(text) {
+  if (text === shownText) return;
+  const first = !shownText; shownText = text;
+  $('code').innerHTML = [...text].map((c) => c === ' ' ? '<span class="gap"></span>' : `<span>${esc(c)}</span>`).join('');
+  if (!first && !calm && !Night.asleep) [...$('code').children].forEach((e, i) => e.animate([{ transform: 'translateY(-60%) scaleY(.2)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+    { duration: 260, delay: 90 + i * 28, easing: 'cubic-bezier(.2,.9,.3,1.25)', fill: 'backwards' }));
+}
+
+let known = null, glassOk = true;
+// окно отвечает, получилось ли стекло (до Windows 11 22H2 его нет)
+window.nyxGlass = (ok) => { glassOk = ok; if (!ok) { root.classList.remove('glass'); setSwitch($('sw-glass'), false); toast('Стекло есть только в Windows 11', true); } };
+// во сне цифры не бегут: иначе окно перерисовывалось бы каждую секунду
+function paintTimer() {
+  const s = st;
+  set($('timer'), s.locked ? `кто-то вводил неверные коды — ему ввод закрыт ещё ${Math.floor(s.locked / 60)}:${String(s.locked % 60).padStart(2, '0')}`
+    : Night.asleep ? 'код меняется каждые 30 с' : `новый код через ${s.left} с`);
+  if (!Night.asleep) animateBar(s.left);
+}
+const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+async function refresh() {
+  let s;
+  try { s = await call('/api/local/state?have=' + encodeURIComponent(shownCode || '')); }
+  catch { if (online) { online = false; $('pc').classList.add('offline'); $('pcname').textContent = 'сервер не отвечает'; } return; }
+  online = true; $('pc').classList.remove('offline');
+  st = s;
+  set($('pcname'), s.pc_name);
+  if (s.qr_svg) {
+    const qr = $('qr');
+    if (Night.asleep || !shownCode) qr.innerHTML = s.qr_svg;
+    else { qr.classList.add('swap'); Eye.blink(); setTimeout(() => { qr.innerHTML = s.qr_svg; qr.classList.remove('swap'); }, 180); }
+    shownCode = s.code;
+  }
+  const code = $('code');
+  // блокировка — только для адреса, который ошибался; свой телефон код по-прежнему вводит,
+  // поэтому код не прячем (иначе любой в Wi-Fi пятью неверными кодами скрывал бы его от хозяйки)
+  showCode(s.code.slice(0, 3) + ' ' + s.code.slice(3)); code.classList.remove('locked');
+  paintTimer();
+  set($('addr'), s.addresses.length ? 'Адрес ПК: ' + s.addresses.join('  ·  ') : 'Нет сети');
+  set($('fp'), s.fingerprint || '—');
+  if (known !== null && s.devices.length > known) Eye.mood(1.12, 1.6, 1800);     // новый телефон — удивился
+  known = s.devices.length;
+  renderDevices(s.devices);
+  root.classList.toggle('glass', s.glass && glassOk); setSwitch($('sw-glass'), s.glass && glassOk);
+  if (root.classList.contains('live') !== s.live_bg) Night.live(s.live_bg); setSwitch($('sw-live'), s.live_bg);
+  setSwitch($('sw-auto'), s.autostart); setSwitch($('sw-notify'), s.notify_new_device);
+  setSwitch($('sw-min'), s.minimize_to_tray); setSwitch($('sw-close'), s.close_quits); setSwitch($('sw-drives'), s.phone_drives);
+  const pw = $('pw-state');
+  set(pw, s.has_password ? 'Задан. С нового устройства можно войти паролем' : 'Не задан: вход только по QR или коду');
+  pw.className = 'rs' + (s.has_password ? ' ok' : '');
+  $('pw-clear').style.display = s.has_password ? '' : 'none';
+  if (document.activeElement !== $('name') && $('name').value !== s.pc_name) $('name').value = s.pc_name;
+  if (document.body.dataset.view === 'files') loadOutbox();     // видно, когда телефон скачал
+  if (document.body.dataset.view === 'log') loadLog();
+  showOffers(s.offers);
+  showUpdate(s.update);
+}
+
+// ---------- обновления ----------
+function showUpdate(u) {
+  setSwitch($('sw-upd'), u.auto);
+  set($('upd-v'), 'Версия ' + u.version);
+  const text = { check: 'Проверяю…', found: `Вышла версия ${u.new}: ${(u.notes || []).join('. ')}`, load: `Скачиваю ${u.new}: ${u.percent}%`,
+    ready: `Версия ${u.new} готова${u.auto ? ', поставлю, когда не помешаю' : ''}`, install: 'Обновляю, Nyx сейчас перезапустится' };
+  set($('upd-s'), !u.on ? u.why : u.error || text[u.phase] || (u.failed ? `Версия ${u.failed} не запустилась, поэтому работает прежняя` : 'Новых версий пока нет'));
+  const go = $('upd-go'), has = u.phase === 'found' || u.phase === 'ready';
+  set(go, has ? 'Обновить' : 'Проверить'); go.disabled = !u.on || ['check', 'load', 'install'].includes(u.phase);
+  $('gear').classList.toggle('new', u.on && has && !u.auto);
+  if (u.news && !$('news').classList.contains('on')) {
+    set($('news-t'), 'Nyx обновился до ' + u.news.version);
+    $('news-l').replaceChildren(...u.news.notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
+  }
+  $('news').classList.toggle('on', !!u.news);
+}
+$('upd-go').onclick = async () => {
+  try { await call('/api/local/update/' + ($('upd-go').textContent === 'Обновить' ? 'install' : 'check'), {}); setTimeout(refresh, 150); } catch (e) { toast(e.message, true); }
+};
+$('news-ok').onclick = async () => { $('news').classList.remove('on'); try { await call('/api/local/update/seen', {}); refresh(); } catch (e) { toast(e.message, true); } };
+
+// ---------- настройки ----------
+$('sw-auto').onclick = async () => {
+  const on = !$('sw-auto').classList.contains('on'); setSwitch($('sw-auto'), on);
+  try { await call('/api/local/settings', { autostart: on }); toast(on ? 'Nyx будет запускаться с Windows' : 'Автозапуск выключен'); }
+  catch (e) { setSwitch($('sw-auto'), !on); toast(e.message, true); }
+};
+$('sw-notify').onclick = async () => {
+  const on = !$('sw-notify').classList.contains('on'); setSwitch($('sw-notify'), on);
+  try { await call('/api/local/settings', { notify_new_device: on }); } catch (e) { setSwitch($('sw-notify'), !on); toast(e.message, true); }
+};
+for (const [id, key, onMsg, offMsg] of [
+  ['sw-min', 'minimize_to_tray', 'Кнопка — теперь прячет окно в трей', 'Кнопка — сворачивает на панель задач'],
+  ['sw-close', 'close_quits', 'Кнопка ✕ теперь закрывает Nyx полностью', 'Кнопка ✕ прячет окно в трей'],
+  ['sw-glass', 'glass', 'Стекло включено', 'Стекло выключено'],
+  ['sw-live', 'live_bg', 'Фон ожил', 'Фон замер'],
+  ['sw-upd', 'auto_update', 'Nyx будет обновляться сам', 'Nyx только скажет о новой версии'],
+  ['sw-drives', 'phone_drives', 'Телефону видны диски', 'Телефону видны только обычные папки'],
+]) {
+  $(id).onclick = async () => {
+    const on = !$(id).classList.contains('on'); setSwitch($(id), on);
+    try { await call('/api/local/settings', { [key]: on }); if (key === 'glass') { glassOk = true; tell('glass:' + on); } toast(on ? onMsg : offMsg); refresh(); }
+    catch (e) { setSwitch($(id), !on); toast(e.message, true); }
+  };
+}
+async function savePw() {
+  const p = $('pw').value;
+  try { await call('/api/local/password', { password: p }); $('pw').value = ''; toast('Пароль сохранён'); refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+$('pw').addEventListener('focus', () => Eye.hide(true)); $('pw').addEventListener('blur', () => Eye.hide(false));
+$('pw-save').onclick = savePw;
+$('pw').onkeydown = (e) => { if (e.key === 'Enter') savePw(); };
+confirmable($('pw-clear'), async () => { await call('/api/local/password', { password: null }); toast('Пароль убран'); refresh(); });
+async function saveName() {
+  const v = $('name').value.trim();
+  if (!st || !v || v === st.pc_name) { if (st && !v) $('name').value = st.pc_name; return; }
+  try { await call('/api/local/settings', { pc_name: v }); toast('Имя ПК сохранено'); refresh(); } catch (e) { toast(e.message, true); }
+}
+$('name').onblur = saveName;
+$('name').onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
+confirmable($('log-clear'), async () => { await call('/api/local/journal/clear', {}); lastLog = ''; loadLog(); toast('История очищена'); });
+confirmable($('all'), async () => { await call('/api/local/devices/remove_all', {}); toast('Все устройства отключены'); refresh(); });
+
+const startView = new URLSearchParams(location.search).get('view');
+if (startView) go(startView);
+refresh();
+// окно спрятано или свёрнуто — не опрашиваем сервер и ставим все анимации на паузу
+function onVisibility() {
+  document.documentElement.classList.toggle('paused', document.hidden); Night.run();
+  if (!document.hidden) refresh();
+}
+document.addEventListener('visibilitychange', onVisibility);
+onVisibility();
+if (!window.ipc) nyxOpen();        // страница открыта не в окне Nyx (проверка в браузере)
+// во сне спрашиваем раз в 5 с, но смену кода не пропускаем: старый QR на экране не сработал бы
+let secs = 0;
+setInterval(() => {
+  secs++;
+  if (document.hidden) return;
+  if (st && st.left > 0) st.left--;
+  if (!Night.asleep || secs % 5 === 0 || !st || st.left <= 0) refresh();
+}, 1000);
+</script>
+</body>
+</html>
