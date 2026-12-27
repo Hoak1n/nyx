@@ -332,7 +332,7 @@ Steam докачал игру ⇒ Steam finished a download
 Добавить игру или программу ⇒ Add a game or an app
 Добавить плитки ⇒ Add tiles
 Добавь игры и программы, которые запускаешь чаще всего ⇒ Add the games and apps you open most often
-Если Nyx закрыт, придёт позже: Android проверяет не чаще раза в 15 минут ⇒ Arrives later if Nyx is closed: Android checks at most every 15 minutes
+Открой Nyx, пока идёт загрузка: в уведомлении будет её ход, а о готовой игре узнаешь сразу ⇒ Open Nyx while a download is running: a notification shows the progress and tells you right away when it is done
 Ещё! ⇒ More!
 За последний час ⇒ For the last hour
 Запуск одним нажатием ⇒ Open with one tap
@@ -389,3 +389,5 @@ Steam докачал игру ⇒ Steam finished a download
 Кнопок в ряду ⇒ Buttons per row
 Плеер открыт на ПК ⇒ The player is open on the PC
 Открыть плеер на ПК ⇒ Open the player on the PC
+Steam качает игру ⇒ Steam is downloading a game
+{0}: {1}% и ещё {2} ⇒ {0}: {1}% and {2} more

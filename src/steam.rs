@@ -106,8 +106,9 @@ pub fn games() -> Vec<Value> {
     list
 }
 
-pub fn downloading() -> bool {
-    games().iter().any(|g| g.get("update").is_some())
+/// Что качается прямо сейчас: [{name, pct}].
+pub fn downloading() -> Vec<Value> {
+    games().iter().filter_map(|g| Some(json!({"name": g["name"], "pct": g.get("update")?}))).collect()
 }
 
 /// Корни «steamapps\common\» в нижнем регистре, с разделителем на конце.

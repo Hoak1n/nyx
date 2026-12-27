@@ -121,10 +121,10 @@ pub fn arm(when: &str) -> Result<Value, String> {
             (Some(g), || crate::steam::running_games().is_empty())
         }
         "steam" => {
-            if !crate::steam::downloading() {
+            if crate::steam::downloading().is_empty() {
                 return Err("Steam сейчас ничего не качает".into());
             }
-            (None, || !crate::steam::downloading())
+            (None, || crate::steam::downloading().is_empty())
         }
         _ => return Err("Неверный запрос".into()),
     };
