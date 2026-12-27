@@ -45,7 +45,7 @@ html.glass body{background:linear-gradient(150deg,rgba(26,13,51,.66),rgba(12,7,2
 html.glass .card{background:rgba(16,11,30,.5)}
 main{z-index:1}
 html{background:linear-gradient(transparent,transparent)}   /* иначе фон body занял бы всё окно и «веко» его не обрезало бы */
-#eye{width:58px;height:42px;flex:none;margin:0 -2px 0 -4px;overflow:visible}
+#eye{width:42px;height:52px;flex:none;margin:-6px 2px -4px 0;overflow:visible}#e-head{stroke-width:30}#e-wh{display:none}   /* в шапке котик мелкий: контур толще, усы не нужны */
 .win{display:flex;gap:2px;margin-left:4px}
 .win button{width:36px;height:36px;border-radius:18px;display:grid;place-items:center;transition:background .15s}
 .win svg{width:16px;height:16px;stroke:var(--muted);transition:stroke .15s}
@@ -117,7 +117,7 @@ main{position:relative;height:calc(100% - 76px)}
 .qr{margin-top:14px;width:188px;height:188px;border-radius:20px;background:#fff;padding:12px;position:relative;
   box-shadow:0 0 0 6px rgba(168,85,247,.08),0 18px 50px rgba(124,58,237,.25)}
 .qr svg{width:100%;height:100%;display:block;transition:transform .17s cubic-bezier(.5,0,.9,.5)}
-.qr.swap svg{transform:scaleY(0)}                                  /* QR моргает вместе с глазом */
+.qr.swap svg{transform:scaleY(0)}                                  /* QR моргает вместе с котиком */
 .code span{display:inline-block}.code .gap{width:.28em}
 .code{margin-top:14px;font-weight:900;font-size:36px;letter-spacing:5px;line-height:1;transition:color .2s}
 .code.locked{color:var(--danger);font-size:24px;letter-spacing:2px}
@@ -316,15 +316,15 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
 <body data-view="main">
 <div id="glow"><i class="v"></i><i class="p"></i><i class="n"></i><i class="m" id="g-m"></i></div>
 <header id="head">
-  <svg id="eye" viewBox="0 0 64 46" fill="none" aria-hidden="true">
-    <defs><clipPath id="e-clip"><path id="e-shape"/></clipPath>
-      <radialGradient id="e-ig"><stop offset=".15" stop-color="#3B0F7A"/><stop offset=".62" stop-color="#8B3FF0"/><stop offset="1" stop-color="#4C1596"/></radialGradient></defs>
-    <g clip-path="url(#e-clip)"><path d="M0 0H64V46H0z" fill="#DCC8FF"/>
-      <g id="e-iris"><circle r="11" fill="url(#e-ig)"/><circle r="8.4" stroke="#C79BFF" stroke-opacity=".5" stroke-width=".7"/><circle r="6" stroke="#C79BFF" stroke-opacity=".4" stroke-width=".7"/>
-        <circle id="e-pupil" r="3.4" fill="#12061F"/><circle cx="-3.6" cy="-4" r="2" fill="#fff"/></g></g>
-    <path id="e-low" stroke="#A98BDD" stroke-width="1.3" stroke-linecap="round"/>
-    <path id="e-up" stroke="#F4EEFF" stroke-width="3" stroke-linecap="round"/><path id="e-lash" stroke="#F4EEFF" stroke-width="1.7" stroke-linecap="round"/>
-    <circle cx="55" cy="38" r="1.6" fill="#E879F9"/>
+  <svg id="eye" viewBox="200 90 850 1070" fill="none" aria-hidden="true">
+    <defs><linearGradient id="e-ear" gradientUnits="userSpaceOnUse" x1="0" y1="180" x2="0" y2="645"><stop offset=".1" stop-color="#7A05C9"/><stop offset=".6" stop-color="#C026F5"/><stop offset="1" stop-color="#FF4DF5"/></linearGradient>
+      <linearGradient id="e-ig" gradientUnits="userSpaceOnUse" x1="0" y1="735" x2="0" y2="885"><stop stop-color="#7A0BD6"/><stop offset=".5" stop-color="#D935FB"/><stop offset="1" stop-color="#FF8CFA"/></linearGradient>
+      <clipPath id="e-clip"><path id="e-c1"/><path id="e-c2" transform="matrix(-1 0 0 1 1250 0)"/></clipPath></defs>
+    <path id="e-head" fill="#14051F" stroke="#F6B8FF" stroke-linejoin="round"/>
+    <path id="e-in1" fill="url(#e-ear)"/><path id="e-in2" fill="url(#e-ear)" transform="matrix(-1 0 0 1 1250 0)"/>
+    <g id="e-wh" fill="#F6B8FF"><path id="e-w" d="M222 932Q300 900 383 943Q300 920 222 932zM248 995Q310 945 405 972Q320 965 248 995z"/><use href="#e-w" transform="matrix(-1 0 0 1 1250 0)"/></g>
+    <g fill="url(#e-ig)" stroke="#FF8CFA" stroke-linejoin="round"><path id="e-e1"/><path id="e-e2" transform="matrix(-1 0 0 1 1250 0)"/></g>
+    <g clip-path="url(#e-clip)"><g id="e-iris"><ellipse id="e-p1" cx="462" cy="812" fill="#0B0212"/><ellipse id="e-p2" cx="788" cy="812" fill="#0B0212"/><circle cx="476" cy="782" r="11" fill="#fff"/><circle cx="802" cy="782" r="11" fill="#fff"/></g></g>
   </svg>
   <button class="icon-btn back" id="back" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
   <div class="logo" id="logo">Nyx</div>
@@ -510,22 +510,39 @@ let st = null, shownCode = null, online = true;
 const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tell = (m) => window.ipc && window.ipc.postMessage(m);           // команды окну (window.rs)
 
-// ---------- глаз Nyx ----------
+// ---------- котик Nyx ----------
 // Рисуется, только пока что-то меняется: догнал взгляд, моргнул — и кадров больше нет.
 const Eye = (() => {
-  const up = $('e-up'), low = $('e-low'), shape = $('e-shape'), lash = $('e-lash'), iris = $('e-iris'), pupil = $('e-pupil');
-  const cur = { o: 0, x: 0, y: 0, p: 1 }, to = { o: 0, x: 0, y: 0, p: 1 };   // веко, взгляд, зрачок: сейчас и куда
-  let box = null, drawn = -1, raf = 0, blinkAt = 0, blinkT = 0, moodT = 0, shut = false, last = 0;
+  // Форма котика по числам. Такая же функция — в приложении телефона (src/catShape.js), меняем вместе.
+  // e, r — левое и правое ухо: 0 торчком, 1 прижато, 1.35 лежит; o — глаза: 0 закрыты, 1 открыты, 1.3 большие; h — закрыты от радости
+  function shape({ e, r, o, h }) {
+    const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), n = (l) => l.map((v) => v.toFixed(1)).join(' ');
+    const ear = (k) => ({ tip: [270 - 76 * k, 120 + 62 * k], c1: [205 + 10 * k, 330 + 34 * k], c2: [205 + 10 * k, 490 + 16 * k] });
+    const L = ear(e), R = ear(r), m = ([x, y]) => [1250 - x, y];
+    const inner = (k) => `M${n([282 - 62 * k, 183 + 54 * k])}Q${n([345 - 24 * k, 370 + 18 * k])} 425 547Q360 575 312 645C240 520 ${n([235 - 14 * k, 330 + 34 * k])} ${n([282 - 62 * k, 183 + 54 * k])}z`;
+    // внешний угол, две точки верхнего века, внутренний угол, две точки нижнего
+    const eye = mix(mix([357, 808, 420, 868, 505, 872, 565, 835, 505, 902, 415, 895], [345, 832, 385, 742, 500, 732, 556, 847, 505, 782, 395, 782], h),
+      [316, 741, 430, 738, 550, 790, 570, 885, 455, 888, 355, 885], o);
+    return {
+      head: `M${n(L.tip)}L546 516Q625 498 704 516L${n(m(R.tip))}C${n(m(R.c1))} ${n(m(R.c2))} 976 678Q988 712 1030 715C975 880 750 965 625 1136C500 965 275 880 220 715Q262 712 274 678C${n(L.c2)} ${n(L.c1)} ${n(L.tip)}z`,
+      in1: inner(e), in2: inner(r),
+      eye: `M${n(eye.slice(0, 2))}C${n(eye.slice(2, 8))}C${n(eye.slice(8))} ${n(eye.slice(0, 2))}z`,
+    };
+  }
+  const el = Object.fromEntries(['head', 'in1', 'in2', 'e1', 'e2', 'c1', 'c2', 'iris', 'p1', 'p2'].map((k) => [k, $('e-' + k)]));
+  const REST = { o: 0, x: 0, y: 0, p: 1, e: 0, r: 0, h: 0 }, cur = { ...REST }, to = { ...REST };   // сейчас и куда
+  let box = null, drawn = '', raf = 0, blinkAt = 0, blinkT = 0, moodT = 0, twitchT = 0, shut = false, last = 0;
   function draw(o) {
-    iris.setAttribute('transform', `translate(${(31 + cur.x).toFixed(1)} ${(23.5 + cur.y).toFixed(1)})`);
-    pupil.setAttribute('r', (3.4 * cur.p).toFixed(1));
-    if (Math.abs(o - drawn) < .002) return;
-    drawn = o;
-    const cx = 36 - 10 * o, cy = 41 - 41 * o, at = (t) => [(1 - t) ** 2 * 5 + 2 * t * (1 - t) * cx + t * t * 58, (1 - t) ** 2 * 30 + 2 * t * (1 - t) * cy + t * t * 20];
-    up.setAttribute('d', `M5 30Q${cx} ${cy} 58 20`);
-    low.setAttribute('d', 'M11 32.5Q36 42 56 22');
-    shape.setAttribute('d', `M5 30Q${cx} ${cy} 58 20Q36 42 5 30`);
-    lash.setAttribute('d', [[.66, 1, -7], [.8, 4, -6.5], [.93, 7, -4.5]].map(([t, dx, dy]) => { const [x, y] = at(t); return `M${x} ${y}l${dx} ${dy * (o * 1.5 - .5)}`; }).join(''));
+    el.iris.setAttribute('transform', `translate(${cur.x.toFixed(1)} ${cur.y.toFixed(1)})`);
+    for (const p of [el.p1, el.p2]) { p.setAttribute('rx', (cur.p < 1 ? 13 * cur.p : 13 + (cur.p - 1) * 48).toFixed(1)); p.setAttribute('ry', (57 - (cur.p - 1) * 25).toFixed(1)); }
+    el.iris.setAttribute('opacity', Math.max(0, Math.min(1, o * 5 - 1)).toFixed(2));          // у закрытых глаз зрачков не видно
+    const key = [o, cur.e, cur.r, cur.h].map((v) => v.toFixed(2)).join();
+    if (key === drawn) return;
+    drawn = key;
+    const d = shape({ e: cur.e, r: cur.r, o, h: cur.h });
+    el.head.setAttribute('d', d.head); el.in1.setAttribute('d', d.in1); el.in2.setAttribute('d', d.in2);
+    for (const k of ['e1', 'e2', 'c1', 'c2']) el[k].setAttribute('d', d.eye);
+    el.e1.parentNode.setAttribute('stroke-width', (16 * Math.max(0, 1 - o * 1.6)).toFixed(1));      // закрытые глаза потолще, иначе в шапке их не видно
   }
   addEventListener('resize', () => { box = null; });
   function step() {
@@ -536,7 +553,7 @@ const Eye = (() => {
     const b = blinkAt ? (now - blinkAt) / 190 : 1;
     if (b >= 1) blinkAt = 0;
     draw(cur.o * (b < 1 ? Math.abs(b * 2 - 1) ** 1.5 : 1));
-    if (far > .05 || blinkAt) raf = setTimeout(step, blinkAt ? 15 : 33);          // взгляд — 30 раз в секунду, моргание — 60
+    if (far > .01 || blinkAt) raf = setTimeout(step, blinkAt ? 15 : 33);          // взгляд — 30 раз в секунду, моргание — 60
     else { Object.assign(cur, to); draw(cur.o); raf = 0; }
   }
   function kick() {
@@ -544,18 +561,24 @@ const Eye = (() => {
     if (!raf) { last = performance.now() - 16; raf = setTimeout(step); }
   }
   function blink() { if (!calm && !Night.asleep && to.o > .3) { blinkAt = performance.now(); kick(); } }
-  function plan() { clearTimeout(blinkT); if (!calm) blinkT = setTimeout(() => { blink(); plan(); }, 3500 + Math.random() * 5000); }
-  function lid() { to.o = Night.asleep || shut ? 0 : 1; to.p = 1; kick(); }
+  function twitch() { const k = Math.random() < .5 ? 'e' : 'r'; if (to[k]) return; to[k] = .45; kick(); clearTimeout(twitchT); twitchT = setTimeout(() => { to.e = to.r = Night.asleep && !shut ? 1.35 : 0; kick(); }, 120); }
+  function plan() { clearTimeout(blinkT); if (!calm) blinkT = setTimeout(() => { if (Math.random() < .25) twitch(); else blink(); plan(); }, 3500 + Math.random() * 5000); }
+  // обычный вид: не спит — смотрит, спит — уши лежат, вводят пароль — просто зажмурился
+  function lid() { clearTimeout(moodT); to.o = Night.asleep || shut ? 0 : 1; to.p = 1; to.h = 0; to.e = to.r = Night.asleep && !shut ? 1.35 : 0; kick(); }
+  $('eye').addEventListener('pointerdown', () => {                              // погладили
+    if (shut) return;
+    clearTimeout(moodT); to.o = 0; to.h = 1; to.e = to.r = .15; kick(); moodT = setTimeout(lid, 1100);
+  });
   return {
     blink, lid,
     look(x, y) {
       const r = box ||= $('eye').getBoundingClientRect(), dx = x - r.x - r.width / 2, dy = y - r.y - r.height / 2, l = Math.hypot(dx, dy) || 1, m = Math.min(1, l / 260);
-      to.x = dx / l * m * 11; to.y = dy / l * m * 4.5; kick();
+      to.x = dx / l * m * 62; to.y = dy / l * m * 20; kick();
     },
     // удивление (новое устройство, файлы над окном) и недовольство (ошибка)
-    mood(o, p, ms) { clearTimeout(moodT); if (shut) return; to.o = o; to.p = p; kick(); if (ms) moodT = setTimeout(lid, ms); },
+    mood(o, p, ms) { clearTimeout(moodT); if (shut) return; to.o = o; to.p = p; to.h = 0; to.e = to.r = o < 1 ? 1 : 0; kick(); if (ms) moodT = setTimeout(lid, ms); },
     hide(on) { shut = on; lid(); },                                           // вводят пароль — не подглядывает
-    wake() { lid(); plan(); }, sleep() { clearTimeout(blinkT); clearTimeout(moodT); to.x = to.y = 0; lid(); },
+    wake() { lid(); plan(); }, sleep() { clearTimeout(blinkT); clearTimeout(twitchT); to.x = to.y = 0; lid(); },
   };
 })();
 
@@ -767,7 +790,7 @@ async function loadOutbox() {
 }
 $('open-inbox').onclick = () => call('/api/local/inbox/open', {}).catch((e) => toast(e.message, true));
 // файлы, перетащенные в окно: ловит их само окно (window.rs) — путь к файлу странице Edge не даёт
-window.nyxDrag = (on) => { $('drop').classList.toggle('on', on); if (on) { Night.stir(Night.AWAKE); Eye.mood(1.12, 1.6); } else Eye.lid(); };
+window.nyxDrag = (on) => { $('drop').classList.toggle('on', on); if (on) { Night.stir(Night.AWAKE); Eye.mood(1.3, 1.6); } else Eye.lid(); };
 window.nyxDrop = async (paths, total) => {
   nyxDrag(false);
   try { confirmSend(await call('/api/local/outbox/stage', { paths }), total); } catch (e) { toast(e.message, true); }
@@ -1212,7 +1235,7 @@ async function refresh() {
   paintTimer();
   set($('addr'), s.addresses.length ? T('Адрес ПК: {0}', s.addresses.join('  ·  ')) : T('Нет сети'));
   set($('fp'), s.fingerprint || '—');
-  if (known !== null && s.devices.length > known) Eye.mood(1.12, 1.6, 1800);     // новый телефон — удивился
+  if (known !== null && s.devices.length > known) Eye.mood(1.3, 1.6, 1800);     // новый телефон — удивился
   known = s.devices.length;
   renderDevices(s.devices);
   root.classList.toggle('glass', s.glass && glassOk); setSwitch($('sw-glass'), s.glass && glassOk);

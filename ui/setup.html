@@ -21,7 +21,7 @@ button:focus-visible,input:focus-visible+i{outline:2px solid var(--acc2);outline
 .win .x:hover{background:#C2384E}
 .stage{height:172px;display:grid;place-items:center;flex:none;padding-top:26px;transition:height .4s var(--ease)}
 body.short .stage{height:240px;padding-top:70px}
-#eye{width:172px;height:124px;overflow:visible}
+#eye{width:116px;height:146px;overflow:visible}#e-head{stroke-width:18}
 h1{margin:0;font-weight:900;font-size:27px;letter-spacing:-.3px;line-height:1.2}
 .sub{color:var(--muted);margin:5px 40px 0;text-align:center;min-height:20px}
 .pane{display:none;width:440px;margin-top:20px}
@@ -78,7 +78,7 @@ label span{line-height:20px}label small{display:block;color:var(--muted);font-si
 /*LANG*/
 const $ = (id) => document.getElementById(id), root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tell = (m) => window.ipc && window.ipc.postMessage(typeof m === 'string' ? m : JSON.stringify(m));
-const Night = { asleep: true };                 // глаз спрашивает, спит ли Nyx
+const Night = { asleep: true };                 // котик спрашивает, спит ли Nyx
 /*EYE*/ ----------
 let st = null, busy = false;
 const OPTS = ['autostart', 'start', 'desktop'];
@@ -104,7 +104,7 @@ const MAIN = {
 function main() {
   const [t, s, b] = MAIN[st.mode]();
   show('main', t, s); $('go').textContent = b; $('to-remove').hidden = st.mode === 'fresh'; focus('go');
-  Eye.hide(st.mode === 'fresh');                // ещё не установлен — глаз закрыт, проснётся после установки
+  Eye.hide(st.mode === 'fresh');                // ещё не установлен — котик спит, проснётся после установки
 }
 function remove() { show('remove', T('Удалить Nyx?'), T('Телефон больше не сможет управлять этим ПК')); $('o-data').checked = false; focus('back'); Eye.hide(false); }
 function work(title) { busy = true; show('', title, T('Пара секунд')); Eye.hide(true); }
@@ -136,7 +136,7 @@ window.nyxSetup = ({ kind, ok, r, error }) => {
     show('done', was ? T('Готово') : st.mode === 'update' ? T('Обновлено') : T('Переустановлено'),
       r.busy ? T('Но запустить пока нельзя: работает другой Nyx. Закрой его через значок у часов') : was ? T('Windows может спросить про доступ к сети. Нажми «Разрешить»') : T('Настройки и телефоны на месте'));
     $('launch').hidden = false; $('launch').disabled = false; $('launch').textContent = was ? T('Подключить телефон') : T('Открыть Nyx');
-    Eye.hide(false); setTimeout(() => Eye.mood(1.12, 1.6, 900), 60); setTimeout(Eye.blink, 1300);
+    Eye.hide(false); setTimeout(() => Eye.mood(1.3, 1.6, 900), 60); setTimeout(Eye.blink, 1300);
   } else {
     show('done', T('Nyx удалён'), r.left ? T('Папка осталась: в ней есть другие файлы') : T('Передумаешь — установщик всегда под рукой'));
     $('launch').hidden = true; Eye.hide(true);
