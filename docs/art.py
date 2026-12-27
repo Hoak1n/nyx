@@ -58,7 +58,7 @@ def banner(sub, note):
 <g fill="#2B1A4F"><rect x="18" y="122" width="53" height="42" rx="12"/><rect x="79" y="122" width="53" height="42" rx="12"/><rect x="18" y="172" width="53" height="42" rx="12"/><rect x="18" y="224" width="114" height="34" rx="12"/></g><rect x="79" y="172" width="53" height="42" rx="12" fill="#A855F7"/>
 <g stroke="#D9C6FF" stroke-width="2.200" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="37.500" y="142" width="14" height="10" rx="2"/><path d="M40.500 142v-3a4 4 0 0 1 8 0v3M111 147a8 8 0 1 1-8-11a6 6 0 0 0 8 11zM36 188h6l2 3h9v11h-17z"/><path stroke="#fff" d="M105.500 185v8M100 188a8 8 0 1 0 11 0"/></g><path d="M26 246l12-7 10 4 14-10 12 6 14-4 16 5" stroke="#E879F9" stroke-width="2.500" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'''
     return 1280, 440, 0, f'''<rect width="1280" height="440" fill="url(#bg)"/>{stars(1280, 330, 90, 7, (60, 95, 640, 325))}<path d="M0 392Q200 330 430 380T860 372T1280 350V440H0Z" fill="#0D061D"/>
-<text x="76" y="212" font-weight="900" font-size="132" fill="#F4EEFF" letter-spacing="-3">Nyx</text><text x="82" y="264" font-weight="800" font-size="29" fill="#D9C6FF">{sub}</text><text x="82" y="302" font-weight="600" font-size="21" fill="#A892CF">{note}</text>
+<text x="76" y="196" font-weight="900" font-size="132" fill="#F4EEFF" letter-spacing="-3">Nyx</text><text x="82" y="272" font-weight="800" font-size="34" fill="#D9C6FF">{sub}</text><text x="82" y="312" font-weight="600" font-size="21" fill="#A892CF">{note}</text>
 {cat(752, 14, 196, (34, 12))}{laptop(660, 168, 372)}{paw(716, 166)}{paw(908, 166)}<g transform="translate(828 296)">{CUR}</g>{phone(1050, 122, 150, 284, ui, 5)}'''
 
 
@@ -105,8 +105,8 @@ def f_power():
     return scene(9, ring + zz + b(66, 176, '<rect x="34" y="50" width="40" height="30" rx="7"/><path d="M42 50V40a12 12 0 0 1 24 0v10"/>') + b(666, 176, '<path d="M54 28V54M36 38a26 26 0 1 0 36 0"/>'))
 
 
-ART = {"banner": banner("Телефон как пульт для компьютера", "По домашнему Wi-Fi, без аккаунтов и облака"),
-       "banner-en": banner("Your phone as a PC remote", "Over home Wi-Fi, no accounts, no cloud"),
+ART = {"banner": banner("Твой ПК на расстоянии лапки", "Управляй компьютером с телефона"),
+       "banner-en": banner("Your PC, one paw away", "Control your PC from your phone"),
        "screen": f_screen(), "files": f_files(), "apps": f_apps(), "power": f_power()}
 BTN = {"windows": ("Скачать для Windows", "Windows 10 и 11"), "android": ("Скачать для Android", "установка из файла apk"),
        "windows-en": ("Get it for Windows", "Windows 10 and 11"), "android-en": ("Get it for Android", "installs from an apk file")}

@@ -1,13 +1,15 @@
 <!-- before going public: add screenshots, Nyx.apk and a license -->
 <p align="center"><b>English</b> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a></p>
 
-<p align="center"><img src="docs/banner-en.png" alt="Nyx: your phone as a PC remote" width="100%"></p>
+<p align="center"><img src="docs/banner-en.png" alt="Nyx: your PC, one paw away" width="100%"></p>
 
 <p align="center">
   <a href="https://github.com/Hoak1n/nyx/releases/latest/download/Nyx-Setup.exe"><img src="docs/windows-en.png" alt="Get Nyx for Windows" height="64"></a>
   &nbsp;
   <a href="https://github.com/Hoak1n/nyx/releases/latest/download/Nyx.apk"><img src="docs/android-en.png" alt="Get Nyx for Android" height="64"></a>
 </p>
+
+<p align="center">Works over your home Wi-Fi. No accounts, no cloud.</p>
 
 <br>
 
@@ -84,7 +86,7 @@ Windows does this for programs without a paid publisher certificate, and Nyx has
 - Everything between the phone and the PC is encrypted. Only these two devices have the keys.
 - The PC answers only home networks and Tailscale, and rejects requests from the internet.
 - The phone cannot see system folders or the private data of your programs. You can turn off access to drives completely.
-- The PC accepts files from the phone only after you press Accept.
+- The PC accepts files from the phone only after you press Accept, unless you turn the question off in the settings.
 - Lost your phone? Press Disconnect in the Nyx window and its key stops working.
 
 <details>

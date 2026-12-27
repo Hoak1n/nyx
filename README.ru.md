@@ -1,13 +1,15 @@
 <!-- before going public: add screenshots, Nyx.apk and a license -->
 <p align="center"><a href="README.md">English</a> &nbsp;|&nbsp; <b>Русский</b></p>
 
-<p align="center"><img src="docs/banner.png" alt="Nyx: телефон как пульт для компьютера" width="100%"></p>
+<p align="center"><img src="docs/banner.png" alt="Nyx: твой ПК на расстоянии лапки" width="100%"></p>
 
 <p align="center">
   <a href="https://github.com/Hoak1n/nyx/releases/latest/download/Nyx-Setup.exe"><img src="docs/windows.png" alt="Скачать Nyx для Windows" height="64"></a>
   &nbsp;
   <a href="https://github.com/Hoak1n/nyx/releases/latest/download/Nyx.apk"><img src="docs/android.png" alt="Скачать Nyx для Android" height="64"></a>
 </p>
+
+<p align="center">Работает по домашнему Wi-Fi, без аккаунтов и облака.</p>
 
 <br>
 
@@ -82,7 +84,7 @@
 - Всё между телефоном и ПК зашифровано. Ключи есть только у этих двух устройств.
 - ПК отвечает только домашним сетям и Tailscale, запросы из интернета отклоняет.
 - Системные папки и личные данные программ телефон не видит. Доступ к дискам можно выключить совсем.
-- Файлы с телефона ПК принимает только после кнопки «Принять».
+- Файлы с телефона ПК принимает только после кнопки «Принять», если не выключить этот вопрос в настройках.
 - Потерян телефон? Нажми «Отключить» в окне Nyx, и его ключ перестанет работать.
 
 <details>
