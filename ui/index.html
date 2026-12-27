@@ -561,7 +561,7 @@ const Eye = (() => {
     if (!raf) { last = performance.now() - 16; raf = setTimeout(step); }
   }
   function blink() { if (!calm && !Night.asleep && to.o > .3) { blinkAt = performance.now(); kick(); } }
-  function twitch() { const k = Math.random() < .5 ? 'e' : 'r'; if (to[k]) return; to[k] = .45; kick(); clearTimeout(twitchT); twitchT = setTimeout(() => { to.e = to.r = Night.asleep && !shut ? 1.35 : 0; kick(); }, 120); }
+  function twitch() { const k = Math.random() < .5 ? 'e' : 'r'; if (to[k]) return; to[k] = .45; kick(); clearTimeout(twitchT); twitchT = setTimeout(() => { if (to[k] === .45) { to[k] = 0; kick(); } }, 120); }
   function plan() { clearTimeout(blinkT); if (!calm) blinkT = setTimeout(() => { if (Math.random() < .25) twitch(); else blink(); plan(); }, 3500 + Math.random() * 5000); }
   // обычный вид: не спит — смотрит, спит — уши лежат, вводят пароль — просто зажмурился
   function lid() { clearTimeout(moodT); to.o = Night.asleep || shut ? 0 : 1; to.p = 1; to.h = 0; to.e = to.r = Night.asleep && !shut ? 1.35 : 0; kick(); }
@@ -675,7 +675,7 @@ window.nyxClose = () => {
 $('w-min').onclick = () => tell('min');
 $('w-x').onclick = () => tell('close');
 // тянуть окно можно за всю шапку, кроме кнопок, логотипа (там пасхалка) и лампочек
-addEventListener('pointerdown', (e) => { if (e.button === 0 && e.clientY < 76 && !e.target.closest('button,#logo,.bulb,.peek,#ask')) tell('drag'); });
+addEventListener('pointerdown', (e) => { if (e.button === 0 && e.clientY < 76 && !e.target.closest('button,#eye,#logo,.bulb,.peek,#ask')) tell('drag'); });
 let clickAt = null;
 addEventListener('pointerdown', (e) => { clickAt = [e.clientX, e.clientY]; }, true);
 addEventListener('keydown', () => { clickAt = null; }, true);

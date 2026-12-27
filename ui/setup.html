@@ -161,7 +161,7 @@ window.nyxClose = () => {
   document.body.animate(LID().reverse().map(({ clipPath }) => ({ clipPath })), { duration: 230, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).onfinish = end;
 };
 addEventListener('pointerdown', (e) => { if (e.button === 0 && !e.target.closest('button,label,.dir')) tell('drag'); });
-addEventListener('pointermove', (e) => Eye.look(e.clientX, e.clientY), { passive: true });
+addEventListener('pointermove', (e) => { if (!Night.asleep) Eye.look(e.clientX, e.clientY); }, { passive: true });
 addEventListener('blur', () => { Night.asleep = true; Eye.sleep(); });        // в чужом окне — спит и ничего не рисует
 addEventListener('focus', () => { Night.asleep = false; Eye.wake(); });
 </script>
