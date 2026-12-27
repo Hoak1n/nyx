@@ -14,10 +14,11 @@ use tao::window::{Icon, WindowBuilder};
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, WAIT_OBJECT_0};
 use windows::Win32::Graphics::Dwm::{DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_TRANSITIONS_FORCEDISABLED, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
                                       DWMWINDOWATTRIBUTE, DwmSetWindowAttribute};
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::System::Threading::{CreateEventW, CreateMutexW, INFINITE, SetEvent, WaitForSingleObject};
 use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
-use windows::core::{HSTRING, w};
+use windows::core::{HSTRING, s, w};
 use wry::{DragDropEvent, MemoryUsageLevel, NewWindowResponse, PageLoadEvent, WebContext, WebViewBuilder, WebViewBuilderExtWindows,
           WebViewExtWindows};
 
@@ -40,9 +41,27 @@ pub fn dwm(h: HWND, what: DWMWINDOWATTRIBUTE, v: i32) -> bool {
     unsafe { DwmSetWindowAttribute(h, what, &v as *const _ as *const _, 4) }.is_ok()
 }
 
-/// Матовое стекло Windows 11 под страницей (3 — acrylic, 1 — без него). false — эта Windows не умеет.
+/// Матовое стекло под страницей. false — эта Windows не умеет.
 fn glass(h: HWND, on: bool) -> bool {
+    // обычное стекло Windows 11 почти непрозрачное, а в неактивном окне — просто серая заливка,
+    // поэтому сначала размытие со своим оттенком, а оно — запасное (3 — acrylic, 1 — без него)
+    if blur(h, on) {
+        return true;
+    }
     dwm(h, DWMWA_SYSTEMBACKDROP_TYPE, if on { 3 } else { 1 }) || !on
+}
+
+/// Размытие того, что за окном, со своим оттенком. Функции нет в документации Windows, поэтому ищем её при запуске.
+fn blur(h: HWND, on: bool) -> bool {
+    #[repr(C)]
+    struct Accent { state: u32, flags: u32, abgr: u32, animation: u32 }
+    #[repr(C)]
+    struct Data { what: u32, accent: *mut Accent, size: usize }
+    type Set = unsafe extern "system" fn(HWND, *mut Data) -> i32;
+    let Some(f) = (unsafe { GetModuleHandleW(w!("user32.dll")).ok().and_then(|m| GetProcAddress(m, s!("SetWindowCompositionAttribute"))) }) else { return false };
+    let set: Set = unsafe { std::mem::transmute(f) };
+    let mut a = Accent { state: if on { 4 } else { 0 }, flags: 0, abgr: 0x59280A14, animation: 0 }; // 4 — acrylic, 0 — выключено
+    unsafe { set(h, &mut Data { what: 19, accent: &mut a, size: size_of::<Accent>() }) != 0 }
 }
 
 fn cfg() -> Value {

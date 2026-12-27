@@ -44,7 +44,7 @@ html.live body{background:linear-gradient(150deg,#160B2C 0%,#0C0717 55%,#130920 
 /* стекло: размытие рисует Windows, страница лишь слегка затемняет, чтобы текст читался */
 html.glass body{background:linear-gradient(150deg,rgba(26,13,51,.36),rgba(12,7,23,.3) 55%,rgba(23,10,34,.38))}
 html.glass .card{background:rgba(16,11,30,.4)}
-html.glass #glow{opacity:.5}                               /* свет поверх стекла закрывал бы то, что за ним */
+html.glass #glow .m{display:none}html.glass #glow{opacity:.5}                               /* свет поверх стекла закрывал бы то, что за ним */
 main{z-index:1}
 /* смена языка: страница открывается заново, старая плавно перетекает в новую */
 @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
