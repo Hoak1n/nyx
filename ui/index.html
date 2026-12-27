@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Nyx</title>
+<link rel="expect" href="#end" blocking="render">   <!-- первый кадр — сразу готовая страница -->
 <style>
 @font-face{font-family:Nunito;font-weight:400;src:url(/ui/fonts/Nunito_400Regular.ttf)}
 @font-face{font-family:Nunito;font-weight:600;src:url(/ui/fonts/Nunito_600SemiBold.ttf)}
@@ -41,9 +42,13 @@ html.open body{clip-path:none}
 html.live #glow{display:block}
 html.live body{background:linear-gradient(150deg,#160B2C 0%,#0C0717 55%,#130920 100%)}
 /* стекло: размытие рисует Windows, страница лишь слегка затемняет, чтобы текст читался */
-html.glass body{background:linear-gradient(150deg,rgba(26,13,51,.66),rgba(12,7,23,.6) 55%,rgba(23,10,34,.68))}
-html.glass .card{background:rgba(16,11,30,.5)}
+html.glass body{background:linear-gradient(150deg,rgba(26,13,51,.36),rgba(12,7,23,.3) 55%,rgba(23,10,34,.38))}
+html.glass .card{background:rgba(16,11,30,.4)}
+html.glass #glow{opacity:.5}                               /* свет поверх стекла закрывал бы то, что за ним */
 main{z-index:1}
+/* смена языка: страница открывается заново, старая плавно перетекает в новую */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.42s;animation-timing-function:ease-in-out}
 html{background:linear-gradient(transparent,transparent)}   /* иначе фон body занял бы всё окно и «веко» его не обрезало бы */
 #eye{width:42px;height:52px;flex:none;margin:-6px 2px -4px 0;overflow:visible}#e-head{stroke-width:30}#e-wh{display:none}   /* в шапке котик мелкий: контур толще, усы не нужны */
 .win{display:flex;gap:2px;margin-left:4px}
@@ -334,9 +339,9 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
   <div class="title2" id="title2"></div>
   <div class="spacer"></div>
   <button class="fun-btn main-only" id="fun">На трусики</button>
-  <button class="icon-btn main-only" id="log" title="История"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
-  <button class="icon-btn main-only" id="files" title="Файлы на телефон"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></button>
-  <button class="icon-btn main-only" id="gear" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="icon-btn main-only" id="log" title="История"><svg viewBox=".7 .7 22.6 22.6" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
+  <button class="icon-btn main-only" id="files" title="Файлы на телефон"><svg viewBox="1.4 1.4 21.2 21.2" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></button>
+  <button class="icon-btn main-only" id="gear" title="Настройки"><svg viewBox="-2 -2 28 28" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <div class="win"><button id="w-min" title="Свернуть" aria-label="Свернуть"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
     <button id="w-x" class="x" title="Закрыть" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
 </header>
@@ -1222,9 +1227,9 @@ function paintTimer() {
   animateBar(s.left);
 }
 const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-async function refresh() {
-  let s;
-  try { s = await call('/api/local/state?have=' + encodeURIComponent(shownCode || '')); }
+async function refresh(ready) {
+  let s = ready;
+  if (!s) try { s = await call('/api/local/state?have=' + encodeURIComponent(shownCode || '')); }
   catch { if (online) { online = false; $('pc').classList.add('offline'); $('pcname').textContent = T('сервер не отвечает'); } return; }
   online = true; $('pc').classList.remove('offline');
   st = s;
@@ -1314,10 +1319,12 @@ for (const [id, key, onMsg, offMsg] of [
     catch (e) { setSwitch($(id), !on); toast(e.message, true); }
   };
 }
-// словарь подставляет сервер, поэтому после смены языка страница открывается заново на том же месте
+// словарь подставляет сервер, поэтому после смены языка страница открывается заново на том же месте и сразу с теми же данными
+const scroller = () => { let e = $('lang-row'); while (e && !(e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible')) e = e.parentElement; return e; };
+const keepView = (lang) => sessionStorage.setItem('lang', JSON.stringify({ st: { ...st, lang, qr_svg: $('qr').innerHTML }, top: scroller()?.scrollTop || 0 }));
 for (const b of $('lang').children) b.onclick = async () => {
   if (st?.lang === b.dataset.v) return;
-  try { await call('/api/local/settings', { lang: b.dataset.v }); sessionStorage.setItem('lang', '1'); location.reload(); } catch (e) { toast(e.message, true); }
+  try { await call('/api/local/settings', { lang: b.dataset.v }); keepView(b.dataset.v); location.replace(`${location.pathname}?lang=${b.dataset.v}${location.hash}`); } catch (e) { toast(e.message, true); }
 };
 // папку выбирает обычное окно Windows (его открывает window.rs), ответ приходит в nyxInbox
 const saveInbox = async (p) => { try { await call('/api/local/settings', { inbox: p }); toast(T('Папка сохранена')); refresh(); } catch (e) { toast(e.message, true); } };
@@ -1345,9 +1352,10 @@ confirmable($('all'), async () => { await call('/api/local/devices/remove_all', 
 
 const startView = new URLSearchParams(location.search).get('view');
 if (startView) go(startView);
-if (sessionStorage.getItem('lang')) {
-  sessionStorage.removeItem('lang'); go('settings'); $('lang-row').scrollIntoView({ block: 'center' });
-  root.classList.add('open'); Night.stir(Night.AWAKE);
+const was = sessionStorage.getItem('lang');
+if (was) {
+  sessionStorage.removeItem('lang'); document.body.dataset.view = 'settings'; go('settings'); root.classList.add('open'); Night.stir(Night.AWAKE);
+  const w = JSON.parse(was); refresh(w.st); const box = scroller(); if (box) box.scrollTop = w.top;
 }
 refresh();
 // окно спрятано или свёрнуто — не опрашиваем сервер и ставим все анимации на паузу
@@ -1367,5 +1375,6 @@ setInterval(() => {
   if (!Night.asleep || secs % 5 === 0 || !st || st.left <= 0) refresh();
 }, 1000);
 </script>
+<i id="end" hidden></i>
 </body>
 </html>

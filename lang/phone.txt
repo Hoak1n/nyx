@@ -272,7 +272,8 @@ Steam, {0} игр ⇒ Steam, games: {0}
 Загрузки ⇒ Downloads
 {0} КБ ⇒ {0} KB
 Язык приложения ⇒ App language
-Пауза ⇒ Paused
+Пауза ⇒ Pause
+На паузе ⇒ Paused
 ПК заблокирован или ждёт ответа администратора ⇒ The PC is locked or waiting for an administrator prompt
 Экран ПК переключается… ⇒ The PC screen is switching…
 Нет картинки, переподключаюсь… ⇒ No picture, reconnecting…
@@ -381,3 +382,7 @@ Steam докачал игру ⇒ Steam finished a download
 ниже ⇒ down
 свободно {0} из {1} ⇒ {0} of {1} free
 Обнови Nyx на ПК, чтобы это заработало ⇒ Update Nyx on the PC to use this
+Музыка: играть или пауза ⇒ Music: play or pause
+Вкл. звук ⇒ Unmute
+«Ещё» всегда с начала ⇒ Always open More from the start
+Иначе вкладка помнит, что на ней было открыто ⇒ Otherwise the tab remembers what was open
