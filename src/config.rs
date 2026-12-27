@@ -147,7 +147,13 @@ pub fn save(g: MutexGuard<'_, Map<String, Value>>) {
     }
     let path = config_path();
     let tmp = path.with_extension("json.tmp");
-    if let Err(e) = std::fs::write(&tmp, &d.2) {
+    // sync_all: без него при пропаже питания после rename на месте настроек остался бы пустой файл — без ключей и телефонов
+    let write = || {
+        let mut f = std::fs::File::create(&tmp)?;
+        std::io::Write::write_all(&mut f, d.2.as_bytes())?;
+        f.sync_all()
+    };
+    if let Err(e) = write() {
         eprintln!("Nyx: не удалось сохранить настройки ({e})");
         return;
     }

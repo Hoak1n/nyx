@@ -161,6 +161,9 @@ fn handle(ctx: &Ctx, host: &str, body: &[u8]) -> Response {
             return deny(StatusCode::UNAUTHORIZED, "Ключи не совпадают. Подключись к ПК заново.");
         }
     };
+    if let Some(d) = &dev {
+        ctx.auth.seen(&ctx.cfg, d);
+    }
     let path = msg["p"].as_str().unwrap_or("").to_string();
     let body = match msg.get("b") {
         Some(b @ Value::Object(_)) => b.clone(),
@@ -221,6 +224,7 @@ fn handle_bin(ctx: &Ctx, host: &str, dev: &Value, raw: &[u8]) -> Response {
     let Some((bx, Ok((msg, data, nonce)))) = bx.map(|b| { let r = crypto::open_request_bin(&b, raw, &ctx.replay, host); (b, r) }) else {
         return deny(StatusCode::UNAUTHORIZED, "Ключи не совпадают. Подключись к ПК заново.");
     };
+    ctx.auth.seen(&ctx.cfg, dev);
     let put = || {
         if msg["p"] != "files/put" {
             return Err(ApiErr::new(404, "Нет такой команды"));

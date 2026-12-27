@@ -1,7 +1,7 @@
 //! Подключённые телефоны, код подключения (6 знаков, 30 с, одноразовый), пароль (PBKDF2).
 //! Логика и формат в config.json — как у Python-версии (auth.py).
 use crate::config::lk;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -15,6 +15,7 @@ const PAIR_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PAIR_LOCKOUT: Duration = Duration::from_secs(5 * 60);
 const LOGIN_LOCKOUT: Duration = Duration::from_secs(15 * 60);
 const MAX_FAILS: u32 = 5;
+const LOGIN_FAILS_ALL: usize = 30; // неверных паролей со всех адресов за LOGIN_LOCKOUT: дальше вход только по QR
 const PBKDF2_ITER: u32 = 200_000;
 
 /// Неверные попытки отдельно для каждого адреса в сети.
@@ -81,6 +82,18 @@ struct Pairing {
     expires: Instant,
     pair_limit: Limiter,
     login_limit: Limiter,
+    login_fails: VecDeque<Instant>, // со всех адресов сразу: перебор с многих адресов предел на адрес не остановит
+}
+
+/// Сколько секунд ещё закрыт вход по паролю для всех.
+fn all_locked(fails: &mut VecDeque<Instant>, now: Instant) -> u64 {
+    while fails.front().is_some_and(|t| now.saturating_duration_since(*t) >= LOGIN_LOCKOUT) {
+        fails.pop_front();
+    }
+    if fails.len() < LOGIN_FAILS_ALL {
+        return 0;
+    }
+    (LOGIN_LOCKOUT - now.saturating_duration_since(fails[0])).as_secs().max(1)
 }
 
 pub struct Auth {
@@ -112,6 +125,7 @@ impl Auth {
                 expires: Instant::now(),
                 pair_limit: Limiter::new(PAIR_LOCKOUT),
                 login_limit: Limiter::new(LOGIN_LOCKOUT),
+                login_fails: VecDeque::new(),
             }),
             login_gate: Mutex::new(()),
         }
@@ -138,22 +152,23 @@ impl Auth {
         id
     }
 
-    /// Запись устройства по id (и «был на связи» — на диск не чаще раза в минуту).
+    /// Запись устройства по id. Номер идёт по сети открыто, поэтому сам по себе ещё ничего не доказывает.
     pub fn device(&self, cfg: &Config, dev_id: &str) -> Option<Value> {
-        let mut v = lk(&cfg.v);
-        let list = v.get_mut("devices")?.as_array_mut()?;
-        let d = list.iter_mut().find(|d| d.get("id").and_then(|x| x.as_str()) == Some(dev_id))?;
+        lk(&cfg.v).get("devices")?.as_array()?.iter().find(|d| d.get("id").and_then(|x| x.as_str()) == Some(dev_id)).cloned()
+    }
+
+    /// «Был на связи» — только после расшифровки запроса; на диск не чаще раза в минуту.
+    pub fn seen(&self, cfg: &Config, dev: &Value) {
         let now = unix();
-        let seen = d.get("last_seen").and_then(|x| x.as_i64()).unwrap_or(0);
-        let out;
-        if now - seen > 60 {
-            d["last_seen"] = json!(now);
-            out = d.clone();
-            save(v);
-        } else {
-            out = d.clone();
+        if (0..=60).contains(&(now - dev["last_seen"].as_i64().unwrap_or(0))) {
+            return;
         }
-        Some(out)
+        let mut v = lk(&cfg.v);
+        let d = v.get_mut("devices").and_then(|l| l.as_array_mut()).and_then(|l| l.iter_mut().find(|d| d["id"] == dev["id"]));
+        if let Some(d) = d {
+            d["last_seen"] = json!(now);
+            save(v);
+        }
     }
 
     /// Телефон ещё подключён к ПК?
@@ -249,14 +264,16 @@ impl Auth {
             }
         }
         save(v);
-        lk(&self.pair).login_limit.reset();
+        let mut p = lk(&self.pair);
+        p.login_limit.reset();
+        p.login_fails.clear();
     }
 
     pub fn login(&self, cfg: &Config, password: &str, name: &str, host: &str, pk: &[u8]) -> Result<String, PairErr> {
         let _gate = lk(&self.login_gate);
         {
-            let p = lk(&self.pair);
-            let left = p.login_limit.locked_for(host);
+            let mut p = lk(&self.pair);
+            let left = p.login_limit.locked_for(host).max(all_locked(&mut p.login_fails, Instant::now()));
             if left > 0 {
                 return Err(PairErr::Locked(left));
             }
@@ -275,6 +292,7 @@ impl Auth {
             let mut p = lk(&self.pair);
             if !ok {
                 p.login_limit.fail(host);
+                p.login_fails.push_back(Instant::now());
                 return Err(PairErr::Wrong);
             }
             p.login_limit.ok(host);
@@ -283,3 +301,18 @@ impl Auth {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn password_limit_for_all_hosts() {
+        let t = Instant::now();
+        let mut f: VecDeque<Instant> = (1..LOGIN_FAILS_ALL).map(|_| t).collect();
+        assert_eq!(all_locked(&mut f, t), 0);
+        f.push_back(t);
+        assert_eq!(all_locked(&mut f, t), LOGIN_LOCKOUT.as_secs());
+        assert_eq!(all_locked(&mut f, t + LOGIN_LOCKOUT), 0); // срок вышел — старые ошибки забыты
+        assert!(f.is_empty());
+    }
+}
