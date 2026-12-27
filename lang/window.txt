@@ -145,7 +145,6 @@ Nyx будет в трее сразу после включения ПК ⇒ Nyx
 Точно? ⇒ Sure?
 Стекло есть только в Windows 11 ⇒ Glass is only available on Windows 11
 кто-то вводил неверные коды — ему ввод закрыт ещё {0}:{1} ⇒ someone entered wrong codes and is blocked for {0}:{1}
-код меняется каждые 30 с ⇒ the code changes every 30 s
 новый код через {0} с ⇒ new code in {0} s
 сервер не отвечает ⇒ the server is not responding
 Адрес ПК: {0} ⇒ PC address: {0}
