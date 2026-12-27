@@ -174,3 +174,4 @@ Nyx не запустился: {0} ⇒ Nyx did not start: {0}
 На ПК нет устройства для звука ⇒ The PC has no sound device
 На ПК сейчас ничего не играет ⇒ Nothing is playing on the PC right now
 Плеер на ПК не послушался ⇒ The player on the PC did not respond to the command
+Окно плеера не нашлось ⇒ Could not find the player window

@@ -386,3 +386,6 @@ Steam докачал игру ⇒ Steam finished a download
 Вкл. звук ⇒ Unmute
 «Ещё» всегда с начала ⇒ Always open More from the start
 Иначе вкладка помнит, что на ней было открыто ⇒ Otherwise the tab remembers what was open
+Кнопок в ряду ⇒ Buttons per row
+Плеер открыт на ПК ⇒ The player is open on the PC
+Открыть плеер на ПК ⇒ Open the player on the PC

@@ -178,11 +178,11 @@ fn small(raw: Vec<u8>) -> Option<Vec<u8>> {
     Some(out.into_inner())
 }
 
-/// play | next | prev | mute | volume (v: 0–100). Отвечаем сразу новым состоянием.
+/// play | next | prev | mute | show (открыть окно плеера) | volume (v: 0–100). Отвечаем сразу новым состоянием.
 pub fn cmd(what: &str, v: Option<f64>) -> Result<Value, String> {
     let vol = match (what, v) {
         ("volume", Some(v)) if v.is_finite() => Some((v.clamp(0.0, 100.0) / 100.0) as f32),
-        ("play" | "next" | "prev" | "mute", _) => None,
+        ("play" | "next" | "prev" | "mute" | "show", _) => None,
         _ => return Err("Неверный запрос".into()),
     };
     let done = if matches!(what, "mute" | "volume") {
@@ -199,6 +199,10 @@ pub fn cmd(what: &str, v: Option<f64>) -> Result<Value, String> {
         let what = what.to_string();
         on_worker(&PLAYER, move || {
             let s = session().ok_or("На ПК сейчас ничего не играет")?;
+            if what == "show" {
+                let title = s.TryGetMediaPropertiesAsync().ok().and_then(|p| p.join().ok()).map(|p| short(p.Title())).unwrap_or_default();
+                return if crate::front::player(&short(s.SourceAppUserModelId()), &title) { Ok(true) } else { Err("Окно плеера не нашлось".into()) };
+            }
             Ok::<_, String>(match what.as_str() {
                 "play" => s.TryTogglePlayPauseAsync(),
                 "next" => s.TrySkipNextAsync(),

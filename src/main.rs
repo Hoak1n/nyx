@@ -7,6 +7,7 @@ mod autostart;
 mod clip;
 mod config;
 mod crypto;
+mod front;
 mod files;
 mod gpu_light;
 mod history;
