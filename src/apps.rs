@@ -267,20 +267,20 @@ fn nice(exe: &str, pid: u32) -> String {
 // ---------------- загрузка видеокарты по процессам (колонка «ГП» диспетчера задач)
 struct GpuUse {
     q: Option<crate::sensors::Query>,
-    failed: bool,
+    retry_at: Option<Instant>,
 }
-static GPU: Mutex<GpuUse> = Mutex::new(GpuUse { q: None, failed: false });
+static GPU: Mutex<GpuUse> = Mutex::new(GpuUse { q: None, retry_at: None });
 static ENG_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^pid_(\d+)_.*engtype_(.+)$").unwrap());
 
 fn gpu_by_pid() -> HashMap<u32, f64> {
     let mut g = lk(&GPU); // один PDH-запрос на всех: параллельные чтения ломают его
-    if g.failed {
-        return HashMap::new();
-    }
     if g.q.is_none() {
+        if g.retry_at.is_some_and(|t| Instant::now() < t) {
+            return HashMap::new();
+        }
         g.q = crate::sensors::Query::open(&[r"\GPU Engine(*)\Utilization Percentage"]);
         if g.q.is_none() {
-            g.failed = true;
+            g.retry_at = Some(Instant::now() + Duration::from_secs(60)); // сразу после входа в Windows счётчики бывают не готовы
             return HashMap::new();
         }
     }

@@ -454,6 +454,7 @@ fn video_loop(hub: &Hub) {
     let (mut dirty, mut refine) = (false, 0); // есть несжатое изменение; сколько раз ещё «дочистить» картинку
     let (mut due, mut last_enc) = (Instant::now(), Instant::now());
     let mut desk_at: Option<Instant> = None;
+    let mut stuck: Option<Instant> = None; // с какого момента кодировщик не берёт кадры
     let mut key_asked = false; // ключевой уже в пути — не просить на каждом шаге
     let mut greeted: Vec<Arc<Viewer>> = vec![]; // кому уже сказали размер и курсор
     let (mut cur, mut cur_at) = ((0, 0, false), Instant::now());
@@ -488,6 +489,7 @@ fn video_loop(hub: &Hub) {
                     pipe = Some((p, fps));
                     out.clear();
                     (dirty, due, key_asked) = (false, now, false);
+                    stuck = None;
                 }
                 Err(e) if e.encoder => return use_jpeg(hub, 600, &e.err.message()), // кодировщик не подходит
                 Err(e) => {
@@ -532,6 +534,15 @@ fn video_loop(hub: &Hub) {
                 frame += 1;
                 key_asked &= !pk.key;
                 deliver(&vs, pk, frame);
+            }
+            if now >= due && !p.ready() {
+                // кодировщик молчит (сбросился драйвер видеокарты) — картинка застыла бы навсегда: создаём заново, потом JPEG
+                if now - *stuck.get_or_insert(now) > Duration::from_secs(3) {
+                    fails += 3;
+                    return Err(windows::core::Error::new(windows::Win32::Foundation::E_FAIL, "кодировщик не отвечает"));
+                }
+            } else if now >= due {
+                stuck = None;
             }
             if now < due || !p.ready() {
                 // рано или кодировщик занят: снимать нечего, только забираем готовое

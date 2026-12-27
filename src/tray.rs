@@ -148,6 +148,9 @@ fn put(dst: &mut [u16], text: &str) {
     dst[n] = 0;
 }
 
+static ADD_TRIES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+const ADD_TIMER: usize = 1;
+
 unsafe fn add_icon(h: HWND) {
     unsafe {
         let mut d = data(h);
@@ -159,7 +162,14 @@ unsafe fn add_icon(h: HWND) {
             d.hIcon = HICON(i.0);
         }
         put(&mut d.szTip, "Nyx");
-        let _ = Shell_NotifyIconW(NIM_ADD, &d);
+        // проводник занят (вход в Windows) — значок не встал: пробуем ещё, но не бесконечно
+        if !Shell_NotifyIconW(NIM_ADD, &d).as_bool() && !Shell_NotifyIconW(NIM_MODIFY, &d).as_bool() {
+            if ADD_TRIES.fetch_add(1, Relaxed) < 20 {
+                SetTimer(Some(h), ADD_TIMER, 3000, None);
+            }
+            return;
+        }
+        ADD_TRIES.store(0, Relaxed);
         d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
         let _ = Shell_NotifyIconW(NIM_SETVERSION, &d);
     }
@@ -203,6 +213,10 @@ extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                     put(&mut d.szInfo, &t);
                     let _ = Shell_NotifyIconW(NIM_MODIFY, &d);
                 }
+            }
+            WM_TIMER if wp.0 == ADD_TIMER => {
+                let _ = KillTimer(Some(h), ADD_TIMER);
+                add_icon(h);
             }
             MSG_OPEN => open_ui(),
             MSG_QUIT => { let _ = DestroyWindow(h); }

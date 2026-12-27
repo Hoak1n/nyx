@@ -11,7 +11,7 @@ const STEP_S: i64 = 10;
 const KEEP: usize = (24 * 3600 / STEP_S) as usize;
 const MAX_POINTS: usize = 360;
 const RANGES: [i64; 4] = [600, 3600, 6 * 3600, 24 * 3600];
-const SAVE_EVERY: u32 = 30; // замеров (~5 мин)
+const SAVE_EVERY: u32 = 90; // замеров (~15 мин): файл за сутки — полмегабайта, чаще писать незачем
 
 #[derive(Clone)]
 struct Point {
@@ -126,6 +126,9 @@ pub fn start() {
         loop {
             // датчик может упасть (драйвер) — поток истории не должен умереть
             let _ = std::panic::catch_unwind(sample);
+            if n % 181 == 0 {
+                let _ = std::panic::catch_unwind(|| crate::files::UPLOADS.tidy()); // при старте и раз в полчаса
+            }
             n += 1;
             if n % SAVE_EVERY == 0 {
                 save();

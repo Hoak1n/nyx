@@ -392,3 +392,4 @@ Steam докачал игру ⇒ Steam finished a download
 Steam качает игру ⇒ Steam is downloading a game
 {0}: {1}% и ещё {2} ⇒ {0}: {1}% and {2} more
 Показать ещё {0} ⇒ Show {0} more
+Связь оборвалась в самом конце — проверь, есть ли файл на ПК ⇒ The connection dropped at the very end — check whether the file is on the PC

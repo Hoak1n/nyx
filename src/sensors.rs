@@ -123,23 +123,29 @@ impl Query {
 struct Pdh {
     thermal: Option<Query>,
     perf: Option<Query>,
+    retry_at: Instant,
 }
 
 static PDH: Mutex<Option<Pdh>> = Mutex::new(None);
 
 fn with_pdh<T>(f: impl FnOnce(&Pdh) -> T) -> T {
     let mut g = lk(&PDH);
-    if g.is_none() {
-        *g = Some(Pdh {
-            thermal: Query::open(&[r"\Thermal Zone Information(*)\High Precision Temperature"]),
-            perf: Query::open(&[
+    let p = g.get_or_insert_with(|| Pdh { thermal: None, perf: None, retry_at: Instant::now() });
+    // сразу после входа в Windows счётчики бывают не готовы — пробуем снова раз в минуту
+    if (p.thermal.is_none() || p.perf.is_none()) && Instant::now() >= p.retry_at {
+        p.retry_at = Instant::now() + Duration::from_secs(60);
+        if p.thermal.is_none() {
+            p.thermal = Query::open(&[r"\Thermal Zone Information(*)\High Precision Temperature"]);
+        }
+        if p.perf.is_none() {
+            p.perf = Query::open(&[
                 r"\Processor Information(_Total)\Processor Frequency",
                 r"\Processor Information(_Total)\% Processor Performance",
                 r"\Processor Information(_Total)\% Performance Limit",
-            ]),
-        });
+            ]);
+        }
     }
-    f(g.as_ref().unwrap())
+    f(p)
 }
 
 /// Максимальная температура среди тепловых зон, °C.

@@ -273,15 +273,19 @@ fn label_of(d: &Path) -> String {
 
 /// Сюда складываем файлы с телефона: выбранная папка, а если её сейчас нет (флешку вынули) — «Загрузки\Nyx».
 pub fn inbox() -> io::Result<PathBuf> {
+    let d = inbox_path()?;
+    std::fs::create_dir_all(&d)?;
+    Ok(d)
+}
+
+fn inbox_path() -> io::Result<PathBuf> {
     if let Some(d) = lk(&INBOX).clone().filter(|d| d.is_dir()) {
         return Ok(d);
     }
     let base = user_roots().iter().find(|r| r.id == "downloads").map(|r| r.path.clone())
         .or_else(|| std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("Downloads")))
         .ok_or(io::ErrorKind::NotFound)?;
-    let d = base.join("Nyx");
-    std::fs::create_dir_all(&d)?;
-    Ok(d)
+    Ok(base.join("Nyx"))
 }
 
 pub fn open_inbox() -> Res<String> {
@@ -875,6 +879,13 @@ impl Uploads {
             if old && p.extension().is_some_and(|x| x == PART) && !items.values().any(|u| u.part == p) {
                 let _ = std::fs::remove_file(p);
             }
+        }
+    }
+
+    /// Раз в полчаса: оборвалась отправка на 5 ГБ, а новых не было — недописанный файл не должен лежать вечно.
+    pub fn tidy(&self) {
+        if let Ok(folder) = inbox_path() {
+            self.sweep(&mut lk(&self.items), &folder);
         }
     }
 
