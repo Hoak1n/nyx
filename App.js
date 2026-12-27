@@ -1,0 +1,226 @@
+// Шрифт Nunito — тот же, что в окне Nyx на ПК.
+import {
+  Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_900Black, useFonts,
+} from '@expo-google-fonts/nunito';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import ConnectScreen from './src/ConnectScreen';
+import HomeScreen from './src/HomeScreen';
+import ScreenScreen from './src/ScreenScreen';
+import AppsScreen from './src/AppsScreen';
+import SystemScreen from './src/SystemScreen';
+import { DialogProvider } from './src/dialog';
+import Icon from './src/icons';
+import { CatProvider, touched, WinterSnow } from './src/cats';
+import { cleanOldPreviews } from './src/shots';
+import { SaverProvider, useSaver } from './src/saver';
+import AppLock from './src/AppLock';
+import HomeEdit from './src/HomeEdit';
+import { useSteamDone } from './src/steamDone';
+import SettingsScreen from './src/SettingsScreen';
+import FilesScreen from './src/FilesScreen';
+import PluginScreen from './src/PluginScreen';
+import { usePlugins } from './src/plugins';
+import { useAlertsPref, useHeatAlerts } from './src/alerts';
+import { FadeIn, PressScale } from './src/motion';
+import { clearConnection, loadConnection, saveConnection } from './src/storage';
+import { C, F } from './src/theme';
+import { cameBack, fromPc, T } from './src/lang';
+import { getPrefs, usePrefs } from './src/prefs';
+import { stopTransfers } from './src/jobs';
+
+const TABS = [
+  { key: 'home', label: T('Главная'), icon: 'home' },
+  { key: 'apps', label: T('Программы'), icon: 'monitor' },
+  { key: 'system', label: T('Система'), icon: 'pulse' },
+  { key: 'more', label: T('Ещё'), icon: 'more' },
+];
+
+// один раз при запуске: убрать временные кадры, оставшиеся от старых версий
+cleanOldPreviews();
+
+export default function App() {
+  const [fontsLoaded, fontError] = useFonts({ Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_900Black });
+  const [conn, setConn] = useState(undefined); // undefined — ещё читаем из памяти, null — нет подключения
+  const [tab, setTab] = useState(cameBack ? 'more' : 'home');
+  const [settingsOpen, setSettingsOpen] = useState(cameBack);   // «Ещё» → «Настройки»
+  const [homeEdit, setHomeEdit] = useState(false);           // настройка главного экрана
+  const [filesOpen, setFilesOpen] = useState(false);         // «Ещё» → «Файлы»
+  const closeFiles = useCallback(() => setFilesOpen(false), []);
+  const [pluginOpen, setPluginOpen] = useState(null);       // «Ещё» → плагин ПК (если на ПК они есть)
+  const closePlugin = useCallback(() => setPluginOpen(null), []);
+  const [screenOpen, setScreenOpen] = useState(false);
+  // когда ПК выключится по таймеру — живёт здесь, а не на главной, чтобы «Отменить» не терялось при смене вкладки
+  const [shutdownAt, setShutdownAt] = useState(null);
+
+  const connRef = useRef(null);
+  connRef.current = conn;
+  const [alertsOn, setAlertsOn] = useAlertsPref();
+  useHeatAlerts(conn, alertsOn);
+  useSteamDone(conn);
+  const plugins = usePlugins(conn, usePrefs().pluginNotes, tab === 'more');
+
+  useEffect(() => { loadConnection().then(setConn, () => setConn(null)); }, []);
+
+  // «Назад» на Android: с других вкладок — на главную; с главной — как обычно (выйти)
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (settingsOpen && tab === 'more') { setSettingsOpen(false); return true; }
+      if (tab === 'more' && !screenOpen && (filesOpen || pluginOpen)) return false;     // у них своя «Назад»
+      if (conn && !conn.needsKey && !screenOpen && tab !== 'home') { setTab('home'); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [conn, screenOpen, tab, settingsOpen, filesOpen, pluginOpen]);
+
+  const onConnected = useCallback(async (c) => {
+    await saveConnection(c);
+    setConn(c);
+  }, []);
+
+  // Ключ перестал подходить (например, на ПК его сменили) — снова экран подключения.
+  const onAuthError = useCallback(() => {
+    setScreenOpen(false);
+    setConn((c) => (c ? { ...c, needsKey: true } : c));
+  }, []);
+
+  // ПК нашёлся по новому адресу — запоминаем его.
+  const onHostChange = useCallback((host) => {
+    const c = connRef.current;
+    if (!c) return;
+    const next = { ...c, host };
+    setConn(next);
+    saveConnection(next).catch(() => {});
+  }, []);
+
+  const openFiles = useCallback(() => { setSettingsOpen(false); setPluginOpen(null); setFilesOpen(true); setTab('more'); }, []);
+  // «Ещё» ещё раз — к её началу; с других вкладок возвращаемся туда, где были, если в настройках не выбрано иначе
+  const openTab = (key) => {
+    if (key === 'more' && (tab === 'more' || getPrefs().moreFresh)) { setSettingsOpen(false); setFilesOpen(false); setPluginOpen(null); }
+    setTab(key);
+    setHomeEdit(false);
+  };
+  const openEdit = useCallback(() => { setTab('home'); setHomeEdit(true); }, []);
+  const closeEdit = useCallback(() => setHomeEdit(false), []);
+  const openSystem = useCallback(() => setTab('system'), []);
+  const closeScreen = useCallback(() => setScreenOpen(false), []);
+
+  async function forget() {
+    await clearConnection();
+    stopTransfers();
+    setScreenOpen(false);
+    setTab('home');
+    setConn(null);
+  }
+
+  // шрифт не загрузился — не висим на пустом экране, показываем системным
+  if ((!fontsLoaded && !fontError) || conn === undefined) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
+
+  return (
+    <SafeAreaProvider>
+     <StatusBar style="light" />
+     <AppLock>
+     <SaverProvider>
+     <DialogProvider>
+     <CatProvider shake={!screenOpen}>
+      <SafeAreaView style={s.root} edges={['top', 'bottom']} onTouchStart={touched}>
+        {!screenOpen && <Snow />}
+        {!conn || conn.needsKey ? (
+          <ConnectScreen initial={conn} onConnected={onConnected} />
+        ) : screenOpen ? (
+          <ScreenScreen conn={conn} onClose={closeScreen} onAuthError={onAuthError} />
+        ) : (
+          <>
+            <View style={{ flex: 1 }}>
+              {tab === 'home' && homeEdit && <HomeEdit onBack={closeEdit} />}
+              {tab === 'home' && !homeEdit && <HomeScreen conn={conn} onOpenSystem={openSystem} onOpenFiles={openFiles} onEdit={openEdit} onOpenScreen={() => setScreenOpen(true)} onAuthError={onAuthError} onHostChange={onHostChange}
+                                              shutdownAt={shutdownAt} setShutdownAt={setShutdownAt} />}
+              {tab === 'apps' && <AppsScreen conn={conn} onAuthError={onAuthError} />}
+              {tab === 'system' && <SystemScreen conn={conn} onAuthError={onAuthError} />}
+              {tab === 'more' && settingsOpen && <SettingsScreen onBack={() => setSettingsOpen(false)} onEditHome={openEdit} alertsOn={alertsOn} setAlertsOn={setAlertsOn} plugins={plugins.length > 0} />}
+              {tab === 'more' && filesOpen && <FilesScreen conn={conn} onBack={closeFiles} />}
+              {tab === 'more' && pluginOpen && <PluginScreen conn={conn} plugin={pluginOpen} onBack={closePlugin} />}
+              {tab === 'more' && !settingsOpen && !filesOpen && !pluginOpen && (
+                <Soon title={T('Ещё')} text="">
+                  <PressScale style={s.menuItem} scaleTo={0.97} onPress={() => setFilesOpen(true)} accessibilityRole="button">
+                    <Icon name="folder" color={C.accent2} />
+                    <Text style={s.menuText}>{T('Файлы')}</Text>
+                    <Icon name="chevron" color={C.dim} size={20} />
+                  </PressScale>
+                  {plugins.map((p) => (
+                    <PressScale key={p.id} style={s.menuItem} scaleTo={0.97} onPress={() => setPluginOpen(p)} accessibilityRole="button">
+                      <Icon name={p.icon === 'box' || p.icon === 'puzzle' ? p.icon : 'puzzle'} color={C.accent2} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[s.menuText, { flex: 0 }]}>{p.title}</Text>
+                        {p.subtitle ? <Text style={s.menuSub} numberOfLines={1}>{fromPc(p.subtitle)}</Text> : null}
+                      </View>
+                      <Icon name="chevron" color={C.dim} size={20} />
+                    </PressScale>
+                  ))}
+                  <PressScale style={s.menuItem} scaleTo={0.97} onPress={() => setSettingsOpen(true)} accessibilityRole="button">
+                    <Icon name="gear" color={C.accent2} />
+                    <Text style={s.menuText}>{T('Настройки')}</Text>
+                    <Icon name="chevron" color={C.dim} size={20} />
+                  </PressScale>
+                  <Pressable style={s.forget} onPress={forget}>
+                    <Text style={s.forgetText}>{T('Отключиться от ПК')}</Text>
+                  </Pressable>
+                </Soon>
+              )}
+            </View>
+            <View style={s.nav}>
+              {TABS.map((t) => {
+                const on = tab === t.key;
+                return (
+                  <PressScale key={t.key} style={s.navItem} scaleTo={0.88} onPress={() => openTab(t.key)}
+                              accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label}>
+                    <Icon name={t.icon} color={on ? C.accent2 : '#8A7FAA'} />
+                    <Text style={[s.navText, on && { color: '#fff' }]}>{t.label}</Text>
+                  </PressScale>
+                );
+              })}
+            </View>
+          </>
+        )}
+      </SafeAreaView>
+     </CatProvider>
+     </DialogProvider>
+     </SaverProvider>
+     </AppLock>
+    </SafeAreaProvider>
+  );
+}
+
+// снег не идёт в режиме экономии и если в телефоне выключены анимации
+function Snow() {
+  const { still } = useSaver();
+  return still ? null : <WinterSnow />;
+}
+
+function Soon({ title, text, children }) {
+  return (
+    <FadeIn style={{ flex: 1, padding: 20 }}>
+      <Text style={s.soonTitle}>{title}</Text>
+      {text ? <Text style={s.soonText}>{text}</Text> : null}
+      {children}
+    </FadeIn>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.bg },
+  nav: { flexDirection: 'row', marginHorizontal: 16, marginBottom: 10, height: 68, borderRadius: 34,
+         backgroundColor: 'rgba(27,19,48,0.95)', borderWidth: 1, borderColor: C.line, alignItems: 'center' },
+  navItem: { flex: 1, alignItems: 'center', gap: 3 },
+  navText: { fontFamily: F.bold, fontSize: 11, color: '#8A7FAA' },
+  soonTitle: { fontFamily: F.black, fontSize: 26, color: C.text, marginVertical: 12 },
+  soonText: { fontFamily: F.regular, fontSize: 15, color: C.muted, lineHeight: 22 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, padding: 16, borderRadius: 20,
+              backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  menuText: { flex: 1, fontFamily: F.bold, color: C.text, fontSize: 16 },
+  menuSub: { fontFamily: F.medium, color: C.dim, fontSize: 12, marginTop: 1 },
+  forget: { marginTop: 24, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, alignItems: 'center' },
+  forgetText: { fontFamily: F.bold, color: C.danger },
+});
