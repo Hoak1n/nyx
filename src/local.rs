@@ -188,12 +188,21 @@ fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
     if let Some(l) = lang {
         set.push(("lang", json!(l)));
     }
-    for k in ["notify_new_device", "minimize_to_tray", "close_quits", "phone_drives", "glass", "live_bg", "auto_update"] {
+    for k in ["notify_new_device", "minimize_to_tray", "close_quits", "phone_drives", "glass", "live_bg", "auto_update", "auto_accept"].into_iter().chain(crate::allow::KEYS) {
         if let Some(v) = flag(k)? {
             set.push((k, json!(v)));
         }
     }
     let auto = flag("autostart")?;
+    let inbox = match &b["inbox"] {
+        Value::Null => None,
+        Value::String(s) if s.is_empty() => Some(String::new()),
+        Value::String(s) => Some(crate::files::check_inbox(s)?),
+        _ => return Err(bad()),
+    };
+    if let Some(p) = &inbox {
+        set.push(("inbox", json!(p)));
+    }
     if let Some(n) = name {
         set.push(("pc_name", json!(n)));
     }
@@ -204,8 +213,16 @@ fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
         }
         config::save(v);
     }
+    if b["allow_power"] == false && crate::power::pending() {
+        // телефону питание больше нельзя — и то, что он уже запланировал, тоже
+        crate::power::watch_cancel();
+        crate::power::cancel_shutdown();
+    }
     if let Some(l) = lang {
         crate::lang::set(l);
+    }
+    if let Some(p) = inbox {
+        crate::files::set_inbox(&p);
     }
     if let Some(on) = auto {
         autostart::set_enabled(on).map_err(|e| ApiErr::new(500, format!("Не получилось: {e}")))?;
@@ -245,6 +262,10 @@ fn state(ctx: &Ctx, have: &str) -> Value {
         "glass": cfg.get_bool("glass", false),
         "live_bg": cfg.get_bool("live_bg", true),
         "lang": crate::lang::pref(),
+        "auto_accept": cfg.get_bool("auto_accept", false),
+        "denied": crate::allow::denied(cfg),
+        "inbox": crate::files::inbox_label(),
+        "inbox_own": !cfg.get_str("inbox").is_empty(),
         "offers": OFFERS.pending(),
         "update": crate::update::view(ctx),
     })

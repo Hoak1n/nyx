@@ -1,5 +1,6 @@
 //! Nyx — пульт для ПК с телефона. Часть на ПК (замена Python-версии).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod allow;
 mod apps;
 mod auth;
 mod autostart;
@@ -40,9 +41,10 @@ use server::{ApiErr, Ctx, Handler, Reply};
 
 type R = Result<Reply, ApiErr>;
 
-fn status(_: &Ctx, _: &Value, _: &Value) -> R {
+fn status(c: &Ctx, _: &Value, _: &Value) -> R {
     let mut r = sensors::snapshot(true);
     r["shutdown_when"] = power::watch_status();
+    r["denied"] = json!(allow::denied(&c.cfg));
     if let Some(at) = power::fired_at() {
         r["shutdown_at"] = json!((at * 1000.0) as i64);
     }
@@ -182,7 +184,7 @@ fn drives_on(c: &Ctx) -> bool {
 }
 
 fn files_roots(c: &Ctx, _: &Value, _: &Value) -> R {
-    Ok(json!({"roots": files::list_roots(drives_on(c)), "chunk": files::CHUNK, "search": true}).into())
+    Ok(json!({"roots": files::list_roots(drives_on(c)), "chunk": files::CHUNK, "search": true, "inbox": files::inbox_label(), "auto_accept": c.cfg.get_bool("auto_accept", false)}).into())
 }
 
 fn files_search(c: &Ctx, d: &Value, b: &Value) -> R {
@@ -211,9 +213,14 @@ fn files_thumb(c: &Ctx, _: &Value, b: &Value) -> R {
     files::thumb(str_arg(b, "root", 20, false)?, str_arg(b, "path", 1000, false)?, drives_on(c)).map(Reply::Bytes)
 }
 
-fn files_offer(_: &Ctx, d: &Value, b: &Value) -> R {
+fn files_offer(c: &Ctx, d: &Value, b: &Value) -> R {
     let name = d["name"].as_str().unwrap_or("Телефон");
     let id = files::OFFERS.offer(dev_id(d), name, b.get("files"))?;
+    if c.cfg.get_bool("auto_accept", false) {
+        files::OFFERS.answer(&id, true);
+        tray::notify(&lang::tr("Принимаю файлы с телефона", &[]));
+        return Ok(json!({"id": id}).into());
+    }
     tray::open_window(); // там «Принять / Отклонить»
     tray::notify(&lang::tr("Телефон хочет отправить файлы — подтверди в окне Nyx", &[]));
     Ok(json!({"id": id}).into())
@@ -240,8 +247,8 @@ fn files_cancel(_: &Ctx, d: &Value, b: &Value) -> R {
 }
 
 fn files_open_inbox(_: &Ctx, _: &Value, _: &Value) -> R {
-    files::open_inbox()?;
-    Ok(json!({"ok": true}).into())
+    let to = files::open_inbox()?;
+    Ok(json!({"ok": true, "to": to}).into())
 }
 
 fn files_outbox(_: &Ctx, _: &Value, _: &Value) -> R {
@@ -448,6 +455,7 @@ async fn prepare() -> Result<(tokio::net::TcpListener, axum::Router, Arc<Ctx>), 
     let cfg = config::Config::load();
     lang::set(&cfg.get_str("lang")); // папка настроек могла только что переехать со старого места
     let keys = load_keys(&cfg);
+    files::set_inbox(&cfg.get_str("inbox"));
     let auth = auth::Auth::new(&cfg);
     // NYX_PORT — чтобы во время переезда запускать рядом со старым Nyx (тот занимает 8765)
     let port: u16 = std::env::var("NYX_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or_else(|| cfg.port());

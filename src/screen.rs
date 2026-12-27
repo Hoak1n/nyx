@@ -34,6 +34,7 @@ pub struct Viewer {
     pub v2: bool, // новое приложение; иначе — просто JPEG, как у Python-версии
     h264: bool,
     fps: AtomicU32,
+    quality: u32, // проценты от обычного битрейта: 40 — экономить трафик, 160 — чётче
     tx: mpsc::Sender<Out>,
     flight: Mutex<Flight>,
     synced: AtomicBool, // получил ключевой кадр, дальше можно слать разницу
@@ -90,6 +91,15 @@ fn max_bitrate(fps: u32) -> u32 {
         60 => 12_000_000,
         30 => 8_000_000,
         _ => 5_000_000,
+    }
+}
+
+/// «Качество» из настроек телефона: 0 — экономно, 1 — обычно, 2 — чётче.
+fn quality(v: Option<i64>) -> u32 {
+    match v {
+        Some(0) => 40,
+        Some(2) => 160,
+        _ => 100,
     }
 }
 
@@ -150,10 +160,10 @@ impl Hub {
         !lk(&self.st).viewers.is_empty()
     }
 
-    pub fn join(self: &Arc<Self>, v2: bool, h264: bool, fps: Option<i64>) -> Option<(Arc<Viewer>, mpsc::Receiver<Out>)> {
+    pub fn join(self: &Arc<Self>, v2: bool, h264: bool, fps: Option<i64>, q: Option<i64>) -> Option<(Arc<Viewer>, mpsc::Receiver<Out>)> {
         let (tx, rx) = mpsc::channel(QUEUE);
         let v = Arc::new(Viewer {
-            v2, h264: v2 && h264, fps: AtomicU32::new(clamp_fps(fps)), tx, flight: Mutex::default(),
+            v2, h264: v2 && h264, fps: AtomicU32::new(clamp_fps(fps)), quality: quality(q), tx, flight: Mutex::default(),
             synced: AtomicBool::new(false),
         });
         let mut st = lk(&self.st);
@@ -465,9 +475,12 @@ fn video_loop(hub: &Hub) {
             }
         }
         let fps = vs.iter().map(|v| v.fps.load(Relaxed)).max().unwrap_or(15);
+        let top = max_bitrate(fps) / 100 * vs.iter().map(|v| v.quality).max().unwrap_or(100);
+        if rate.max != top {
+            rate = Rate { max: top, now: rate.now.min(top), changed: now };
+        }
         if pipe.as_ref().is_none_or(|p| p.1 != fps) {
             pipe = None; // сначала освободить старый захват: второй на тот же экран Windows не даст
-            rate = Rate { max: max_bitrate(fps), now: rate.now.min(max_bitrate(fps)), changed: now };
             match video::Pipeline::new(fps, rate.now) {
                 Ok(p) => {
                     greeted.clear();
@@ -634,7 +647,7 @@ mod tests {
     fn frames_start_with_key_and_acks_count() {
         // поток съёмки тут не нужен: зритель собран без Hub
         let (tx, mut rx) = mpsc::channel(QUEUE);
-        let v = Arc::new(Viewer { v2: true, h264: true, fps: AtomicU32::new(60), tx, flight: Mutex::default(), synced: AtomicBool::new(false) });
+        let v = Arc::new(Viewer { v2: true, h264: true, fps: AtomicU32::new(60), quality: 100, tx, flight: Mutex::default(), synced: AtomicBool::new(false) });
         let vs = [v.clone()];
         let p = |key| video::Packet { key, data: vec![1] };
         deliver(&vs, p(false), 5);
@@ -675,10 +688,10 @@ mod tests {
     fn viewers_capped_and_snapshot() {
         let hub = Arc::new(Hub::default());
         lk(&hub.st).jpeg_on = true; // не запускать съёмку в тесте
-        let all: Vec<_> = (0..MAX_VIEWERS).map(|_| hub.join(false, false, None).unwrap()).collect();
-        assert!(hub.join(false, false, None).is_none());
+        let all: Vec<_> = (0..MAX_VIEWERS).map(|_| hub.join(false, false, None, None).unwrap()).collect();
+        assert!(hub.join(false, false, None, None).is_none());
         hub.leave(&all[0].0);
-        assert!(hub.join(false, false, None).is_some());
+        assert!(hub.join(false, false, None, None).is_some());
         let j = snapshot(480).unwrap();
         assert_eq!(image::load_from_memory(&j).unwrap().width(), 480);
     }

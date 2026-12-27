@@ -225,8 +225,48 @@ pub fn root_label(id: &str) -> Option<String> {
     all_roots(true).into_iter().find(|r| r.id == id).map(|r| r.label)
 }
 
-/// «Загрузки\Nyx» — сюда складываем файлы с телефона.
+static INBOX: Mutex<Option<PathBuf>> = Mutex::new(None); // None — «Загрузки\Nyx»
+
+pub fn set_inbox(p: &str) {
+    *lk(&INBOX) = (!p.is_empty()).then(|| PathBuf::from(p));
+}
+
+/// Годится ли папка для файлов с телефона: своя, не системная, и в неё можно писать.
+pub fn check_inbox(p: &str) -> Res<String> {
+    let bad = |t: &str| ApiErr::new(400, t);
+    let full = Path::new(p).is_absolute().then(|| realpath(Path::new(p)).ok()).flatten().filter(|d| d.is_dir())
+        .ok_or_else(|| bad("Такой папки нет"))?;
+    let s = full.to_string_lossy().into_owned();
+    if s.chars().count() > 180 {
+        return Err(bad("Слишком длинный путь — выбери папку поближе к началу диска"));
+    }
+    if s.starts_with(r"\\") {
+        return Err(bad("Нужна папка на этом ПК, а не в сети")); // сервер пропадёт — и окно, и телефон будут ждать его ответа
+    }
+    if in_data_dir(&full) || blocked(true, &split(&s[2..])) {
+        return Err(bad("Это системная папка — выбери другую"));
+    }
+    let probe = full.join(format!("nyx-{}.tmp", hex::encode(random_bytes(6))));
+    std::fs::File::create_new(&probe).map_err(|_| bad("Сюда нельзя писать без прав администратора — выбери другую папку"))?;
+    let _ = std::fs::remove_file(probe);
+    Ok(s)
+}
+
+/// Как назвать эту папку человеку.
+pub fn inbox_label() -> String {
+    label_of(&inbox().unwrap_or_default())
+}
+
+fn label_of(d: &Path) -> String {
+    let own = user_roots().iter().find(|r| r.id == "downloads").is_some_and(|r| r.path.join("Nyx") == d);
+    if own { r"Загрузки\Nyx".into() } else { d.to_string_lossy().into_owned() }
+}
+
+/// Сюда складываем файлы с телефона: выбранная папка, а если её сейчас нет (флешку вынули) — «Загрузки\Nyx».
 pub fn inbox() -> io::Result<PathBuf> {
+    if let Some(d) = lk(&INBOX).clone().filter(|d| d.is_dir()) {
+        return Ok(d);
+    }
     let base = user_roots().iter().find(|r| r.id == "downloads").map(|r| r.path.clone())
         .or_else(|| std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("Downloads")))
         .ok_or(io::ErrorKind::NotFound)?;
@@ -235,9 +275,10 @@ pub fn inbox() -> io::Result<PathBuf> {
     Ok(d)
 }
 
-pub fn open_inbox() -> Res<()> {
+pub fn open_inbox() -> Res<String> {
     let d = inbox().map_err(io_err)?;
-    crate::procs::shell_open(&d.to_string_lossy()).map_err(|_| ApiErr::new(500, "Windows не открыла папку"))
+    crate::procs::shell_open(&d.to_string_lossy()).map_err(|_| ApiErr::new(500, "Windows не открыла папку"))?;
+    Ok(label_of(&d))
 }
 
 // ---------------------------------------------------------------- проверка путей
@@ -897,7 +938,7 @@ impl Uploads {
                     *io = None;
                     drop(io);
                     lk(&self.items).remove(id);
-                    return Ok(json!({"name": cand}));
+                    return Ok(json!({"name": cand, "to": label_of(folder)}));
                 }
                 Err(e) if matches!(e.raw_os_error(), Some(80 | 183)) => cand = free_name(folder, &name),
                 Err(e) => return Err(io_err(e)),
@@ -1331,6 +1372,18 @@ mod tests {
         assert_eq!(again.list()[0]["got"], true);
         assert!(again.remove(&id));
         assert_eq!(code(again.read(&id, 0)), 404);
+    }
+
+    #[test]
+    fn inbox_folder_is_checked() {
+        let t = Tmp::new();
+        let ok = check_inbox(&t.0.to_string_lossy());
+        // папка теста лежит в AppData — туда нельзя; если %TEMP% перенесли, можно
+        assert_eq!(ok.is_ok(), !t.0.to_string_lossy().to_lowercase().contains("appdata"));
+        for p in ["", "Загрузки", r"C:\Windows", r"C:\Windows\System32", r"C:\нет такой", r"C:\ProgramData"] {
+            assert_eq!(code(check_inbox(p)), 400, "{p}");
+        }
+        assert_eq!(std::fs::read_dir(&t.0).unwrap().count(), 0); // проба за собой убрала
     }
 
     #[test]

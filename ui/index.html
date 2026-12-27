@@ -162,7 +162,7 @@ main{position:relative;height:calc(100% - 76px)}
 /* заголовки разделов настроек; первая строка раздела — без линии сверху */
 .sec{font-size:12px;font-weight:800;color:var(--acc2);letter-spacing:.3px;margin:22px 0 2px}
 .sec:first-child{margin-top:14px}
-.sec+.row{border-top:none}
+.sec+.row{border-top:none}.row.off{opacity:.45}.grow{flex:1;min-width:0}.rs.path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row:first-child{border-top:0}
 .rt{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14.5px}
 .rs{color:var(--dim);font-size:12.5px;font-weight:600;margin-top:2px}
@@ -381,11 +381,44 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
         <div class="rs">Иначе крестик просто прячет окно в трей</div></div>
       <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Кнопка ✕ закрывает Nyx полностью" id="sw-close"></button>
     </div>
+    <div class="sec">Телефону можно</div>
     <div class="row">
+      <div><div class="rt">Экран и управление
+        <span class="q">?<span class="tip">Мышью и клавиатурой с телефона можно сделать на ПК всё остальное, даже если оно здесь выключено. Нужен строгий запрет — выключи и этот пункт.</span></span></div>
+        <div class="rs">Смотреть экран, водить мышью, печатать, делать скриншоты</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Экран и управление" id="sw-a-screen"></button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Файлы</div><div class="rs">Открывать папки, искать, скачивать и присылать файлы</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Файлы" id="sw-a-files"></button>
+    </div>
+    <div class="row" id="row-drives">
       <div><div class="rt">Телефону видны диски
         <span class="q">?<span class="tip">В «Файлы» → «ПК» появятся диски C:, D: и флешки. Системное (Windows, Program Files, AppData с паролями программ) телефон не видит и открыть не может.</span></span></div>
         <div class="rs">Иначе только Рабочий стол, Загрузки, Документы и т.п.</div></div>
       <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Телефону видны диски" id="sw-drives"></button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Буфер обмена</div><div class="rs">Читать скопированный на ПК текст и отправлять свой</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Буфер обмена" id="sw-a-clip"></button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Питание</div><div class="rs">Блокировка, сон и выключение. Отменить таймер можно всегда</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Питание" id="sw-a-power"></button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Игры и программы</div><div class="rs">Запускать и закрывать</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Игры и программы" id="sw-a-apps"></button>
+    </div>
+    <div class="sec">Файлы с телефона</div>
+    <div class="row">
+      <div class="grow"><div class="rt">Папка</div><div class="rs path" id="inbox-p"></div></div>
+      <button class="ghost ml" id="inbox-def" style="display:none">Вернуть обычную</button>
+      <button class="btn" id="inbox-pick">Изменить</button>
+    </div>
+    <div class="row">
+      <div><div class="rt">Принимать без вопроса</div><div class="rs">Иначе Nyx каждый раз спросит «Принять» или «Отклонить»</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Принимать без вопроса" id="sw-accept"></button>
     </div>
     <div class="sec">Вид</div>
     <div class="row" id="lang-row">
@@ -454,7 +487,7 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
     <div class="dropzone"><b>Перетащи файлы в окно Nyx</b>
       <span>После «Отправить» они появятся на телефоне: «Файлы» → «ПК» → «Для телефона». Телефон видит их сутки.</span></div>
     <div class="flist" id="flist"></div>
-    <div class="frow"><span>Файлы с телефона приходят в «Загрузки\Nyx»</span>
+    <div class="frow"><span id="inbox-f"></span>
       <button class="btn" id="open-inbox">Открыть папку</button></div>
   </section>
 </main>
@@ -772,7 +805,7 @@ async function showOffers(list) {
   answered.add(o.id);
   const size = o.files.reduce((a, f) => a + f.size, 0);
   const ok = await askBox({ title: T('{0} хочет отправить {1} {2}', fromPc(o.device), o.files.length, plural(o.files.length)),
-    sub: T('Всего {0}. Принятые файлы попадут в «Загрузки\\Nyx».', fmtSize(size)), files: o.files, yes: T('Принять'), no: T('Отклонить') });
+    sub: T('Всего {0}. Принятые файлы попадут в «{1}».', fmtSize(size), fromPc(st.inbox)), files: o.files, yes: T('Принять'), no: T('Отклонить') });
   try {
     const r = await call('/api/local/offers/answer', { id: o.id, accept: ok });
     toast(!r.ok ? T('Запрос уже устарел — пусть телефон отправит ещё раз') : ok ? T('Принимаю файлы с телефона') : T('Отклонено'), !r.ok);
@@ -1143,6 +1176,7 @@ function showCode(text) {
     { duration: 260, delay: 90 + i * 28, easing: 'cubic-bezier(.2,.9,.3,1.25)', fill: 'backwards' }));
 }
 
+const ALLOW = ['screen', 'files', 'clip', 'power', 'apps'];
 let known = null, glassOk = true;
 // окно отвечает, получилось ли стекло (до Windows 11 22H2 его нет)
 window.nyxGlass = (ok) => { glassOk = ok; if (!ok) { root.classList.remove('glass'); setSwitch($('sw-glass'), false); call('/api/local/settings', { glass: false }).catch(() => {}); toast(T('Стекло есть только в Windows 11'), true); } };
@@ -1182,6 +1216,11 @@ async function refresh() {
   for (const b of $('lang').children) b.setAttribute('aria-checked', String(b.dataset.v === s.lang));
   setSwitch($('sw-auto'), s.autostart); setSwitch($('sw-notify'), s.notify_new_device);
   setSwitch($('sw-min'), s.minimize_to_tray); setSwitch($('sw-close'), s.close_quits); setSwitch($('sw-drives'), s.phone_drives);
+  for (const k of ALLOW) setSwitch($('sw-a-' + k), !s.denied.includes(k));
+  $('row-drives').classList.toggle('off', s.denied.includes('files')); $('sw-drives').disabled = s.denied.includes('files');
+  setSwitch($('sw-accept'), s.auto_accept);
+  const box = fromPc(s.inbox); set($('inbox-p'), box); $('inbox-p').title = box; set($('inbox-f'), T('Файлы с телефона приходят в «{0}»', box));
+  $('inbox-def').style.display = s.inbox_own ? '' : 'none';
   const pw = $('pw-state');
   set(pw, s.has_password ? T('Задан. С нового устройства можно войти паролем') : T('Не задан: вход только по QR или коду'));
   pw.className = 'rs' + (s.has_password ? ' ok' : '');
@@ -1232,6 +1271,8 @@ for (const [id, key, onMsg, offMsg] of [
   ['sw-live', 'live_bg', T('Фон ожил'), T('Фон замер')],
   ['sw-upd', 'auto_update', T('Nyx будет обновляться сам'), T('Nyx только скажет о новой версии')],
   ['sw-drives', 'phone_drives', T('Телефону видны диски'), T('Телефону видны только обычные папки')],
+  ['sw-accept', 'auto_accept', T('Файлы с твоих телефонов приходят без вопроса'), T('Nyx будет спрашивать про каждую отправку')],
+  ...ALLOW.map((k) => ['sw-a-' + k, 'allow_' + k, T('Телефону снова можно'), T('Телефону больше нельзя')]),
 ]) {
   $(id).onclick = async () => {
     const on = !$(id).classList.contains('on'); setSwitch($(id), on);
@@ -1244,6 +1285,11 @@ for (const b of $('lang').children) b.onclick = async () => {
   if (st?.lang === b.dataset.v) return;
   try { await call('/api/local/settings', { lang: b.dataset.v }); sessionStorage.setItem('lang', '1'); location.reload(); } catch (e) { toast(e.message, true); }
 };
+// папку выбирает обычное окно Windows (его открывает window.rs), ответ приходит в nyxInbox
+const saveInbox = async (p) => { try { await call('/api/local/settings', { inbox: p }); toast(T('Папка сохранена')); refresh(); } catch (e) { toast(e.message, true); } };
+$('inbox-pick').onclick = () => { $('inbox-pick').disabled = true; tell('pick-inbox'); };
+window.nyxInbox = (p) => { $('inbox-pick').disabled = false; if (p) saveInbox(p); };
+$('inbox-def').onclick = () => saveInbox('');
 async function savePw() {
   const p = $('pw').value;
   try { await call('/api/local/password', { password: p }); $('pw').value = ''; toast(T('Пароль сохранён')); refresh(); }

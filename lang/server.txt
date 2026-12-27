@@ -57,9 +57,7 @@ Windows не открыла папку ⇒ Windows did not open the folder
 Поиск файлов на ПК ⇒ Searched files on the PC
 Открыта папка {0} ⇒ Opened folder {0}
 Запрос на отправку файлов на ПК: {0} шт. ⇒ Asked to send files to the PC: {0}
-Принят файл {0} → Загрузки\\Nyx ⇒ Received {0} → Downloads\\Nyx
 Скачан на телефон: {0} ⇒ Downloaded to the phone: {0}
-Открыта папка Загрузки\\Nyx на ПК ⇒ Opened Downloads\\Nyx on the PC
 Текст отправлен в буфер обмена ПК ⇒ Text sent to the PC clipboard
 Текст из буфера ПК взят на телефон ⇒ Text copied from the PC clipboard to the phone
 Открыт экран ПК — трансляция и управление ⇒ Opened the PC screen: live view and control
@@ -164,3 +162,11 @@ Nyx не запустился: {0} ⇒ Nyx did not start: {0}
 Телефон ⇒ Phone
 Загрузки ⇒ Downloads
 ПК ⇒ PC
+Принят файл {0} → {1} ⇒ Received {0} → {1}
+Открыта папка {0} на ПК ⇒ Opened {0} on the PC
+Загрузки\\Nyx ⇒ Downloads\\Nyx
+Это выключено в настройках Nyx на ПК ⇒ This is turned off in the Nyx settings on the PC
+Такой папки нет ⇒ There is no such folder
+Это системная папка — выбери другую ⇒ This is a system folder. Choose another one
+Куда складывать файлы с телефона ⇒ Where to put files from the phone
+Нужна папка на этом ПК, а не в сети ⇒ Choose a folder on this PC, not on the network

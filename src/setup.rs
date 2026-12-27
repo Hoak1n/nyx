@@ -445,12 +445,12 @@ fn uninstall(data: bool) -> Res<Value> {
 }
 
 /// Обычное окно Windows «Выбор папки».
-fn pick(owner: isize, start: &str) -> Option<String> {
+pub fn pick(owner: isize, start: &str, title: &str) -> Option<String> {
     let _com = Com::new();
     unsafe {
         let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         d.SetOptions(d.GetOptions().ok()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?;
-        let _ = d.SetTitle(&HSTRING::from(tr("Куда установить Nyx", &[])));
+        let _ = d.SetTitle(&HSTRING::from(title));
         if let Some(n) = nearest(Path::new(start))
             && let Ok(i) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(n), None) {
             let _ = d.SetFolder(&i);
@@ -558,7 +558,7 @@ fn command(p: EventLoopProxy<Msg>, owner: isize, m: Value) {
             "install" => reply(&p, "install", install(&m)),
             "uninstall" => reply(&p, "uninstall", uninstall(m["data"] == true)),
             "check" => reply(&p, "dir", dir(check(m["dir"].as_str().unwrap_or("")))),
-            "pick" => match pick(owner, m["dir"].as_str().unwrap_or("")) {
+            "pick" => match pick(owner, m["dir"].as_str().unwrap_or(""), &tr("Куда установить Nyx", &[])) {
                 Some(d) => reply(&p, "dir", dir(check(&d))),
                 None => reply(&p, "cancel", Ok(Value::Null)),
             },

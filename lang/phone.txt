@@ -11,7 +11,6 @@
 Назад ⇒ Back
 Уведомления ⇒ Notifications
 Перегрев ПК ⇒ PC overheating
-Процессор выше {0}° или видеокарта выше {1}° дольше минуты ⇒ CPU above {0}° or GPU above {1}° for over a minute
 Экономия батареи ⇒ Battery saver
 Обновляется {0}% ⇒ Updating {0}%
 Steam, {0} игр ⇒ Steam, games: {0}
@@ -123,12 +122,8 @@ Steam, {0} игр ⇒ Steam, games: {0}
 На ПК отклонили отправку ⇒ Declined on the PC
 На ПК не ответили — попробуй ещё раз ⇒ No answer on the PC. Try again
 не отправилось ⇒ not sent
-Файл на ПК — в «Загрузки\\Nyx» ⇒ The file is on the PC, in Downloads\\Nyx
-Файлов на ПК: {0} — в «Загрузки\\Nyx» ⇒ Files on the PC: {0}, in Downloads\\Nyx
 Для телефона ⇒ For the phone
 Что перетащили в окно Nyx на ПК ⇒ Files dropped into the Nyx window on the PC
-Открыть на ПК папку Загрузки Nyx ⇒ Open the Downloads Nyx folder on the PC
-Открыла на ПК «Загрузки\\Nyx» ⇒ Opened Downloads\\Nyx on the PC
 Телефон ⇒ Phone
 Пока пусто ⇒ Nothing here yet
 Перетащи файл в окно Nyx на компьютере и нажми «Отправить» — он появится тут ⇒ Drop a file into the Nyx window on the computer and press Send. It will show up here
@@ -281,3 +276,36 @@ Steam, {0} игр ⇒ Steam, games: {0}
 ПК заблокирован или ждёт ответа администратора ⇒ The PC is locked or waiting for an administrator prompt
 Экран ПК переключается… ⇒ The PC screen is switching…
 Нет картинки, переподключаюсь… ⇒ No picture, reconnecting…
+Экономно ⇒ Data saver
+Обычно ⇒ Normal
+Чётче ⇒ Sharper
+Сначала включи отпечаток или код в настройках телефона ⇒ First turn on a fingerprint or a PIN in the phone settings
+Включить вход по отпечатку ⇒ Turn on fingerprint unlock
+Выключить вход по отпечатку ⇒ Turn off fingerprint unlock
+Вход по отпечатку ⇒ Fingerprint unlock
+При запуске и если Nyx был свёрнут больше минуты ⇒ On start and after Nyx was in the background for over a minute
+Плавность, кадров в секунду ⇒ Smoothness, frames per second
+Качество картинки ⇒ Picture quality
+Чётче — больше трафика и расход батареи ⇒ Sharper uses more data and battery
+Управление при открытии ⇒ Control mode on start
+Скорость тачпада ⇒ Touchpad speed
+Если жарко дольше минуты ⇒ When it stays hot for over a minute
+Процессор от ⇒ CPU from
+Видеокарта от ⇒ GPU from
+Защита ⇒ Security
+Спрашивать перед сном ⇒ Ask before sleep
+Спрашивать перед блокировкой ⇒ Ask before locking
+меньше ⇒ less
+больше ⇒ more
+Вход в Nyx ⇒ Unlock Nyx
+Nyx закрыт ⇒ Nyx is locked
+Подтверди, что это ты ⇒ Confirm it is you
+Всего {0}. ПК примет их без вопроса. ⇒ {0} in total. The PC will accept them without asking.
+Файл на ПК, в папке {0} ⇒ The file is on the PC, in {0}
+Файлов на ПК: {0}, в папке {1} ⇒ Files on the PC: {0}, in {1}
+Открыть на ПК папку с файлами от телефона ⇒ Open the folder with files from the phone on the PC
+На ПК открыта папка {0} ⇒ Opened {0} on the PC
+Заблокировать ПК? ⇒ Lock the PC?
+Выключено на ПК ⇒ Turned off on the PC
+ПК принимает файлы без вопроса ⇒ The PC accepts files without asking
+Выбери файлы, проверь список и нажми «Отправить на ПК». ⇒ Choose files, check the list and press Send to PC.

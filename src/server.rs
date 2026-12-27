@@ -170,6 +170,7 @@ fn handle(ctx: &Ctx, host: &str, body: &[u8]) -> Response {
         if dev.is_some() { Err(ApiErr::new(400, "Неверный запрос")) } else { do_pair(ctx, &path, &body, host, &phone_pk) }
     } else {
         match (dev.as_ref(), ctx.handlers.get(path.as_str())) {
+            (Some(_), Some(_)) if !crate::allow::ok(&ctx.cfg, &path) => Err(ApiErr::new(403, crate::allow::DENIED)),
             (Some(d), Some(f)) => {
                 crate::update::phone_seen();
                 let r = f(ctx, d, &body);
@@ -223,6 +224,9 @@ fn handle_bin(ctx: &Ctx, host: &str, dev: &Value, raw: &[u8]) -> Response {
     let put = || {
         if msg["p"] != "files/put" {
             return Err(ApiErr::new(404, "Нет такой команды"));
+        }
+        if !crate::allow::ok(&ctx.cfg, "files/put") {
+            return Err(ApiErr::new(403, crate::allow::DENIED));
         }
         crate::update::phone_seen();
         let b = &msg["b"];

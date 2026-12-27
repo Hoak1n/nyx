@@ -98,7 +98,8 @@ impl Tickets {
             m.retain(|_, v| v.until > Instant::now());
             m.get(t).map(|v| (v.dev.clone(), v.sess.clone()))?
         };
-        ctx.auth.exists(&ctx.cfg, &dev).then_some(sess) // телефон отключили — билет больше не годится
+        // телефон отключили или управление выключили в настройках — билет больше не годится
+        (ctx.auth.exists(&ctx.cfg, &dev) && crate::allow::ok(&ctx.cfg, "screen/ws")).then_some(sess)
     }
 }
 
@@ -177,7 +178,7 @@ async fn run(ctx: Arc<Ctx>, t: String, mut ws: WebSocket) {
         Err(_) => return close(ws, 4401).await,
     };
     let v2 = hello["v"].as_i64() == Some(2);
-    let Some((viewer, mut rx)) = HUB.join(v2, hello["h264"] == true, hello["fps"].as_i64()) else { return close(ws, 4429).await };
+    let Some((viewer, mut rx)) = HUB.join(v2, hello["h264"] == true, hello["fps"].as_i64(), hello["q"].as_i64()) else { return close(ws, 4429).await };
     let (mut tx, mut inc) = ws.split();
 
     let send = async {

@@ -56,7 +56,6 @@ Nyx будет в трее сразу после включения ПК ⇒ Nyx
 Очистить ⇒ Clear
 Перетащи файлы в окно Nyx ⇒ Drop files into the Nyx window
 После «Отправить» они появятся на телефоне: «Файлы» → «ПК» → «Для телефона». Телефон видит их сутки. ⇒ After you press Send they appear on the phone in Files → PC → For the phone. The phone can see them for 24 hours.
-Файлы с телефона приходят в «Загрузки\\Nyx» ⇒ Files from the phone arrive in Downloads\\Nyx
 Открыть папку ⇒ Open folder
 Отпусти — отправлю на телефон ⇒ Drop to send to the phone
 Файл появится в Nyx на телефоне, в «Файлах» ⇒ The file will appear in Nyx on the phone, in Files
@@ -82,7 +81,6 @@ Nyx будет в трее сразу после включения ПК ⇒ Nyx
 Отправить ⇒ Send
 Отмена ⇒ Cancel
 {0} хочет отправить {1} {2} ⇒ {0} wants to send {1} {2}
-Всего {0}. Принятые файлы попадут в «Загрузки\\Nyx». ⇒ {0} in total. Accepted files go to Downloads\\Nyx.
 Принять ⇒ Accept
 Отклонить ⇒ Decline
 Запрос уже устарел — пусть телефон отправит ещё раз ⇒ The request has expired. Send it from the phone again
@@ -223,3 +221,27 @@ Nyx удалён ⇒ Nyx is uninstalled
 Папка осталась: в ней есть другие файлы ⇒ The folder stays because it has other files in it
 Передумаешь — установщик всегда под рукой ⇒ If you change your mind, the installer is always at hand
 Пасхалка найдена ✨ ⇒ You found the easter egg ✨
+Файлы с телефона приходят в «{0}» ⇒ Files from the phone arrive in {0}
+Всего {0}. Принятые файлы попадут в «{1}». ⇒ {0} in total. Accepted files go to {1}.
+Телефону можно ⇒ The phone can use
+Экран и управление ⇒ Screen and control
+Мышью и клавиатурой с телефона можно сделать на ПК всё остальное, даже если оно здесь выключено. Нужен строгий запрет — выключи и этот пункт. ⇒ With the mouse and keyboard, the phone can do everything else on the PC, even what is turned off here. For a strict ban, turn this off too.
+Смотреть экран, водить мышью, печатать, делать скриншоты ⇒ Watch the screen, move the mouse, type, take screenshots
+Файлы ⇒ Files
+Открывать папки, искать, скачивать и присылать файлы ⇒ Open folders, search, download and send files
+Буфер обмена ⇒ Clipboard
+Читать скопированный на ПК текст и отправлять свой ⇒ Read text copied on the PC and send text to it
+Питание ⇒ Power
+Блокировка, сон и выключение. Отменить таймер можно всегда ⇒ Lock, sleep and shut down. A timer can always be cancelled
+Игры и программы ⇒ Games and apps
+Запускать и закрывать ⇒ Launch and close them
+Файлы с телефона ⇒ Files from the phone
+Папка ⇒ Folder
+Вернуть обычную ⇒ Use the default
+Принимать без вопроса ⇒ Accept without asking
+Иначе Nyx каждый раз спросит «Принять» или «Отклонить» ⇒ Otherwise Nyx asks you to accept or decline every time
+Файлы с твоих телефонов приходят без вопроса ⇒ Files from your phones arrive without asking
+Nyx будет спрашивать про каждую отправку ⇒ Nyx will ask about every transfer
+Телефону снова можно ⇒ Allowed for the phone again
+Телефону больше нельзя ⇒ Blocked for the phone
+Папка сохранена ⇒ Folder saved

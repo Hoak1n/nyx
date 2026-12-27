@@ -33,6 +33,7 @@ enum Msg {
     Ipc(String),
     Drag(bool),
     Drop(Vec<String>),
+    Picked(Option<String>),
 }
 
 pub fn dwm(h: HWND, what: DWMWINDOWATTRIBUTE, v: i32) -> bool {
@@ -114,7 +115,7 @@ fn open() -> Result<(), Box<dyn std::error::Error>> {
         .build(&win)?;
 
     let ev = event.0 as isize;
-    let p3 = el.create_proxy();
+    let (p3, p5) = (el.create_proxy(), el.create_proxy());
     std::thread::spawn(move || {
         while unsafe { WaitForSingleObject(HANDLE(ev as *mut _), INFINITE) } == WAIT_OBJECT_0 {
             if p3.send_event(Msg::Show).is_err() {
@@ -142,7 +143,17 @@ fn open() -> Result<(), Box<dyn std::error::Error>> {
             Event::UserEvent(Msg::Drop(paths)) => {
                 let _ = web.evaluate_script(&format!("nyxDrop({}, {})", json!(paths.iter().take(50).collect::<Vec<_>>()), paths.len()));
             }
+            Event::UserEvent(Msg::Picked(p)) => { let _ = web.evaluate_script(&format!("nyxInbox({})", json!(p))); }
             Event::UserEvent(Msg::Ipc(m)) => match m.as_str() {
+                "pick-inbox" => {
+                    let (p, owner) = (p5.clone(), h.0 as isize);
+                    // язык могли сменить, пока окно открыто
+                    crate::lang::init();
+                    std::thread::spawn(move || {
+                        let start = std::env::var("USERPROFILE").unwrap_or_default();
+                        let _ = p.send_event(Msg::Picked(crate::setup::pick(owner, &start, &crate::lang::tr("Куда складывать файлы с телефона", &[]))));
+                    });
+                }
                 "drag" => { let _ = win.drag_window(); }
                 "min" => win.set_minimized(true),
                 "close" if closing.is_none() => {

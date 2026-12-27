@@ -177,12 +177,12 @@ fn describe(path: &str, body: &Value, r: &Value, dev: &Value) -> Option<(String,
             once(dev, &format!("dir\u{0}{f}"), 120.0, false).then(|| (format!("Открыта папка {f}"), "look"))
         }
         "files/offer" => k(format!("Запрос на отправку файлов на ПК: {} шт.", body["files"].as_array().map_or(0, |a| a.len())), "files"),
-        "files/finish" => k(format!("Принят файл {} → Загрузки\\Nyx", r["name"].as_str().filter(|n| !n.is_empty()).unwrap_or("файл")), "files"),
+        "files/finish" => k(format!("Принят файл {} → {}", r["name"].as_str().filter(|n| !n.is_empty()).unwrap_or("файл"), r["to"].as_str().unwrap_or("")), "files"),
         "files/get" if matches!(body.get("offset"), None | Some(Value::Null)) || body["offset"] == 0 =>
             k(format!("Скачан на телефон: {}", folder(body)), "files"),
         "files/out_get" if matches!(body.get("offset"), None | Some(Value::Null)) || body["offset"] == 0 =>
             k(format!("Скачан на телефон: {}", crate::files::OUTBOX.name(body["id"].as_str().unwrap_or("")).unwrap_or_else(|| "файл".into())), "files"),
-        "files/open_inbox" => k("Открыта папка Загрузки\\Nyx на ПК".into(), "files"),
+        "files/open_inbox" => k(format!("Открыта папка {} на ПК", r["to"].as_str().unwrap_or("")), "files"),
         "clip/set" => k("Текст отправлен в буфер обмена ПК".into(), "clip"),
         "clip/get" => r["text"].as_str().is_some_and(|t| !t.is_empty()).then(|| ("Текст из буфера ПК взят на телефон".into(), "clip")),
         "screen/session" => k("Открыт экран ПК — трансляция и управление".into(), "screen"),
