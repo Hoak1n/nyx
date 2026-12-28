@@ -30,7 +30,7 @@ input{font:inherit;-webkit-user-select:text;user-select:text}
 
 /* ---------- шапка ---------- */
 header{display:flex;align-items:center;gap:12px;height:76px;padding:0 28px;position:relative;z-index:13;pointer-events:none}
-body{clip-path:path('M0 276Q450 276 900 276Q450 276 0 276')}      /* веко закрыто: откроет nyxOpen() */
+body{clip-path:circle(0)}      /* окно закрыто: откроет nyxOpen() */
 html.open body{clip-path:none}
 /* живой фон: готовые пятна света, видеокарта их только сдвигает — перерисовывать нечего */
 #glow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;display:none}
@@ -326,11 +326,11 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
     <defs><linearGradient id="e-ear" gradientUnits="userSpaceOnUse" x1="0" y1="180" x2="0" y2="645"><stop offset=".1" stop-color="#7A05C9"/><stop offset=".6" stop-color="#C026F5"/><stop offset="1" stop-color="#FF4DF5"/></linearGradient>
       <linearGradient id="e-ig" gradientUnits="userSpaceOnUse" x1="0" y1="735" x2="0" y2="885"><stop stop-color="#7A0BD6"/><stop offset=".5" stop-color="#D935FB"/><stop offset="1" stop-color="#FF8CFA"/></linearGradient>
       <clipPath id="e-clip"><path id="e-c1"/><path id="e-c2" transform="matrix(-1 0 0 1 1250 0)"/></clipPath></defs>
-    <path id="e-head" fill="#14051F" stroke="#F6B8FF" stroke-linejoin="round"/>
+    <g id="e-cat"><path id="e-head" fill="#14051F" stroke="#F6B8FF" stroke-linejoin="round"/>
     <path id="e-in1" fill="url(#e-ear)"/><path id="e-in2" fill="url(#e-ear)" transform="matrix(-1 0 0 1 1250 0)"/>
     <g id="e-wh" fill="#F6B8FF"><path id="e-w" d="M222 932Q300 900 383 943Q300 920 222 932zM248 995Q310 945 405 972Q320 965 248 995z"/><use href="#e-w" transform="matrix(-1 0 0 1 1250 0)"/></g>
     <g fill="url(#e-ig)" stroke="#FF8CFA" stroke-linejoin="round"><path id="e-e1"/><path id="e-e2" transform="matrix(-1 0 0 1 1250 0)"/></g>
-    <g clip-path="url(#e-clip)"><g id="e-iris"><ellipse id="e-p1" cx="462" cy="812" fill="#0B0212"/><ellipse id="e-p2" cx="788" cy="812" fill="#0B0212"/><circle cx="476" cy="782" r="11" fill="#fff"/><circle cx="802" cy="782" r="11" fill="#fff"/></g></g>
+    <g clip-path="url(#e-clip)"><g id="e-iris"><ellipse id="e-p1" cx="462" cy="812" fill="#0B0212"/><ellipse id="e-p2" cx="788" cy="812" fill="#0B0212"/><circle cx="476" cy="782" r="11" fill="#fff"/><circle cx="802" cy="782" r="11" fill="#fff"/></g></g></g>
   </svg>
   <button class="icon-btn back" id="back" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
   <div class="logo" id="logo">Nyx</div>
@@ -591,7 +591,67 @@ const Eye = (() => {
     // удивление (новое устройство, файлы над окном) и недовольство (ошибка)
     mood(o, p, ms) { clearTimeout(moodT); if (shut) return; to.o = o; to.p = p; to.h = 0; to.e = to.r = o < 1 ? 1 : 0; kick(); if (ms) moodT = setTimeout(lid, ms); },
     hide(on) { shut = on; lid(); },                                           // вводят пароль — не подглядывает
+    doze() { clearTimeout(moodT); clearTimeout(blinkT); to.o = 0; to.h = 0; to.x = to.y = 0; to.e = to.r = 1; kick(); },   // окно закрывается: зажмурился, прижал уши
     wake() { lid(); plan(); }, sleep() { clearTimeout(blinkT); clearTimeout(twitchT); to.x = to.y = 0; lid(); },
+  };
+})();
+
+// ---------- окно сворачивается клубком и разворачивается обратно ----------
+// Окно стягивается в круг, круг становится спящим зверьком с логотипа, хвост укрывает нос, клубок исчезает.
+// Каждый кадр считается по времени t (мс), поэтому на любом мониторе одинаково. Работает и в окне установки.
+const Curl = (() => {
+  const R = 100, CLOSE = 860, OPEN = 480, PI = Math.PI;                         // клубок — R пикселей; R совпадает с кругом окна
+  const part = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a))), io = (k) => k * k * (3 - 2 * k), out = (k) => 1 - (1 - k) ** 3;
+  let svg = null, el = {}, raf = 0, late = 0;
+  function make() {
+    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '-150 -150 300 300'); svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'position:fixed;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;z-index:99;pointer-events:none;overflow:visible;display:none';
+    svg.innerHTML = `<defs><radialGradient id="k-fur" cx=".4" cy=".3" r=".8"><stop stop-color="#34105A"/><stop offset="1" stop-color="#14051F"/></radialGradient>
+      <linearGradient id="k-tail" gradientUnits="userSpaceOnUse" x1="95" y1="-20" x2="-80" y2="70"><stop stop-color="#5B0A9E"/><stop offset=".55" stop-color="#C026F5"/><stop offset="1" stop-color="#FF4DF5"/></linearGradient></defs>
+      <circle r="97" fill="url(#k-fur)" stroke="#F6B8FF" stroke-width="5"/>
+      <path d="M22 -70C62 -58 82 -22 74 20" fill="none" stroke="#F6B8FF" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>
+      <g transform="translate(-17 -9) rotate(-10) scale(.142) translate(-625 -640)"><use href="#e-cat"/></g>
+      <g stroke-linejoin="round"><path data-k="tail" fill="url(#k-tail)" stroke="#F6B8FF" stroke-width="5"/><path data-k="tip" fill="#FBE3FF"/></g>`;
+    for (const x of svg.querySelectorAll('[data-k]')) el[x.dataset.k] = x;
+    root.append(svg);
+  }
+  // хвост: дуга вдоль края клубка от спины (справа) через низ к носу, к середине толще, в конце острый; k — насколько вырос
+  function tail(k) {
+    const A = -.2 * PI, L = 1.1 * PI * k, at = (u, side) => {
+      const a = A + L * u, w = (3 + 23 * Math.sin(PI * u ** 1.25)) * Math.min(1, k * 2.5) * Math.min(1, (1 - u) * 4) ** .5, r = 88 - 18 * Math.sin(PI * u) + side * w;
+      return `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+    };
+    const line = (from) => { const p = []; for (let i = 0; i <= 24; i++) p.push(at(from + (1 - from) * i / 24, 1)); for (let i = 24; i >= 0; i--) p.push(at(from + (1 - from) * i / 24, -1)); return `M${p.join('L')}z`; };
+    el.tail.setAttribute('d', k > .02 ? line(0) : ''); el.tip.setAttribute('d', k > .3 ? line(.8) : '');
+  }
+  const full = () => Math.hypot(innerWidth, innerHeight) / 2 + 2;
+  const clip = (r) => { document.body.style.clipPath = r === null ? '' : `circle(${r.toFixed(1)}px at 50% 50%)`; };
+  const ball = (o, s, y) => { svg.style.opacity = o.toFixed(3); svg.style.transform = `translateY(${y.toFixed(1)}px) scale(${s.toFixed(3)})`; };
+  function closing(t) {
+    const w = io(part(t, 0, 300));
+    clip(t < 330 ? full() + (R - 3 - full()) * w : 0);
+    tail(out(part(t, 250, 580)));
+    const g = part(t, 650, CLOSE); ball(part(t, 190, 300) * (1 - part(g, .6, 1)), 1 - .92 * g * g, 70 * g * g);
+  }
+  function opening(t) {
+    tail(1 - io(part(t, 20, 220)));
+    clip(t < 130 ? 0 : R - 3 + (full() - R + 3) * io(part(t, 130, OPEN)));
+    ball(part(t, 0, 60) * (1 - part(t, 160, 300)), .5 + .5 * out(part(t, 0, 150)), 0);
+  }
+  function play(fn, ms, done) {
+    if (!svg) make();
+    stop(); fn(0); svg.style.display = 'block';
+    let t0 = 0;
+    const end = () => { stop(); done(); };
+    const step = (now) => { t0 ||= now; const t = now - t0; if (t < ms) { fn(t); raf = requestAnimationFrame(step); } else end(); };
+    raf = requestAnimationFrame(step); late = setTimeout(end, ms + 300);          // кадры не идут (окно ещё прячут или показывают) — не застрянем на клубке
+  }
+  function stop() { cancelAnimationFrame(raf); clearTimeout(late); raf = 0; if (svg) svg.style.display = 'none'; clip(null); }
+  return {
+    stop, frame(open, t) { if (!svg) make(); svg.style.display = 'block'; (open ? opening : closing)(t); },      // frame — один кадр, для проверки
+    open(done) { play(opening, OPEN, done); },
+    close(done) { Eye.doze(); play(closing, CLOSE, () => { root.classList.remove('open'); done(); }); },
   };
 })();
 
@@ -662,23 +722,16 @@ const Night = (() => {
   return N;
 })();
 
-// ---------- окно открывается и закрывается, как веко ----------
-const lidPath = (c, x) => { const w = innerWidth, y = innerHeight / 2; return `path("M${-x * w} ${y}Q${w / 2} ${y - c * y} ${w + x * w} ${y}Q${w / 2} ${y + c * y} ${-x * w} ${y}")`; };
-const LID = () => [{ clipPath: lidPath(0, 0) }, { clipPath: lidPath(.9, .02), offset: .4 }, { clipPath: lidPath(2.5, 1) }];
-let lidAnim = null;
+// ---------- окно открывается и закрывается (анимация — Curl) ----------
 window.nyxOpen = () => {
-  root.classList.add('open'); lidAnim?.cancel();
+  Curl.stop(); root.classList.add('open');
   Night.asleep = true; Night.stir(Night.AWAKE); refresh();
-  if (calm) { tell('opened'); return; }
-  lidAnim = document.body.animate(LID(), { duration: 460, easing: 'cubic-bezier(.3,.7,.2,1)' });
-  lidAnim.onfinish = () => tell('opened');
+  if (calm) tell('opened'); else Curl.open(() => tell('opened'));
 };
 window.nyxClose = () => {
-  const end = () => { root.classList.remove('open'); lidAnim?.cancel(); requestAnimationFrame(() => setTimeout(() => tell('closed'), 16)); };
-  lidAnim?.cancel();
-  if (calm) { end(); return; }
-  lidAnim = document.body.animate(LID().reverse().map(({ clipPath }) => ({ clipPath })), { duration: 230, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
-  lidAnim.onfinish = end;
+  const end = () => { root.classList.remove('open'); requestAnimationFrame(() => setTimeout(() => tell('closed'), 16)); };
+  Curl.stop();
+  if (calm) end(); else Curl.close(end);
 };
 $('w-min').onclick = () => tell('min');
 $('w-x').onclick = () => tell('close');

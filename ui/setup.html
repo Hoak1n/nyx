@@ -8,7 +8,7 @@
 html,body{margin:0;height:100%;overflow:hidden}
 html{background:linear-gradient(transparent,transparent)}
 body{color:var(--text);font:400 14px/1.4 Nunito,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;
-  clip-path:path('M0 261Q280 261 560 261Q280 261 0 261');display:flex;flex-direction:column;align-items:center;
+  clip-path:circle(0);display:flex;flex-direction:column;align-items:center;
   background:radial-gradient(620px 380px at 50% 8%,rgba(139,92,246,.42),transparent 68%),radial-gradient(520px 380px at 108% 118%,rgba(236,72,153,.28),transparent 66%),
     linear-gradient(165deg,#1A0D33 0%,#0C0717 58%,#170A22 100%)}
 html.open body{clip-path:none}
@@ -145,20 +145,17 @@ window.nyxSetup = ({ kind, ok, r, error }) => {
   if (r.warn.length) note(r.warn.map(fromPc).join('. '));
 };
 
-// окно открывается и закрывается, как веко
-const lid = (c, x) => { const w = innerWidth, y = innerHeight / 2; return `path("M${-x * w} ${y}Q${w / 2} ${y - c * y} ${w + x * w} ${y}Q${w / 2} ${y + c * y} ${-x * w} ${y}")`; };
-const LID = () => [{ clipPath: lid(0, 0) }, { clipPath: lid(.9, .02), offset: .4 }, { clipPath: lid(2.5, 1) }];
+// окно открывается и закрывается (Curl — из окна Nyx, вставлен вместе с Eye)
 window.nyxOpen = (s) => {
   st = s; for (const k of OPTS) $('o-' + k).checked = s[k];
   paintDir(s); root.classList.add('open'); Night.asleep = false; Eye.wake();
   if (s.remove) remove(); else main();
-  if (calm) { tell('opened'); return; }
-  document.body.animate(LID(), { duration: 460, easing: 'cubic-bezier(.3,.7,.2,1)' }).onfinish = () => tell('opened');
+  if (calm) tell('opened'); else Curl.open(() => tell('opened'));
 };
 window.nyxClose = () => {
   const end = () => { root.classList.remove('open'); tell('closed'); };
-  if (calm) { end(); return; }
-  document.body.animate(LID().reverse().map(({ clipPath }) => ({ clipPath })), { duration: 230, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).onfinish = end;
+  Curl.stop();
+  if (calm) end(); else Curl.close(end);
 };
 addEventListener('pointerdown', (e) => { if (e.button === 0 && !e.target.closest('button,label,.dir')) tell('drag'); });
 addEventListener('pointermove', (e) => { if (!Night.asleep) Eye.look(e.clientX, e.clientY); }, { passive: true });

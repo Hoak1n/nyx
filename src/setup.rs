@@ -521,7 +521,7 @@ enum Msg {
     Done(String), // то же, но установка или удаление закончились — окно снова можно закрыть
 }
 
-/// Страница: глаз и цвета — те же, что в окне Nyx (берём из него, чтобы не держать две копии).
+/// Страница: зверёк, анимация окна и цвета — те же, что в окне Nyx (берём из него, чтобы не держать две копии).
 pub fn page() -> String {
     let ui = crate::local::PAGE;
     let cut = |a: &str, b: &str| ui.split_once(a).and_then(|x| x.1.split_once(b)).map(|x| x.0).unwrap_or("");
@@ -652,7 +652,7 @@ fn open(remove: bool) -> Result<(), Box<dyn std::error::Error>> {
             _ => {}
         }
         if close && !busy && closing.is_none() {
-            closing = Some(Instant::now() + Duration::from_millis(600));
+            closing = Some(Instant::now() + Duration::from_millis(1500)); // страница не ответила — закрываем без анимации
             win.set_undecorated_shadow(false);
             js("nyxClose()");
         }
@@ -731,6 +731,6 @@ mod tests {
     fn page_has_all_parts() {
         let p = page();
         assert!(!p.contains("/*EYE*/") && !p.contains("<!--EYE-->") && !p.contains("/*FONTS+COLORS*/"));
-        assert!(p.contains("id=\"e-iris\"") && p.contains("--acc2:") && p.contains("return {\n    blink, lid,"));
+        assert!(p.contains("id=\"e-iris\"") && p.contains("--acc2:") && p.contains("return {\n    blink, lid,") && p.contains("const Curl = "));
     }
 }

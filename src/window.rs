@@ -25,7 +25,7 @@ use wry::{DragDropEvent, MemoryUsageLevel, NewWindowResponse, PageLoadEvent, Web
 use crate::tray::{self, shared};
 
 const SIZE: (f64, f64) = (900.0, 552.0);
-const CLOSE_WAIT: Duration = Duration::from_millis(600); // страница не ответила — прячем окно без анимации
+const CLOSE_WAIT: Duration = Duration::from_millis(1500); // страница не ответила — прячем окно без анимации
 const KEEP: Duration = Duration::from_secs(180);
 
 enum Msg {
@@ -182,7 +182,7 @@ fn open() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = web.evaluate_script("nyxClose()");
                 }
                 "opened" => if shown && closing.is_none() {
-                    win.set_undecorated_shadow(true); // тень — когда «веко» открылось: у щёлки её быть не должно
+                    win.set_undecorated_shadow(true); // тень — когда окно развернулось: у клубка её быть не должно
                     dwm(h, DWMWA_TRANSITIONS_FORCEDISABLED, 0);
                     if cfg()["glass"] == true {
                         glass(h, true);
@@ -240,7 +240,7 @@ fn open() -> Result<(), Box<dyn std::error::Error>> {
             }
         } else if doze {
             (shown, doze_till) = (false, Some(Instant::now() + KEEP));
-            let _ = web.evaluate_script("document.documentElement.classList.remove('open')"); // в следующий раз — с закрытого века
+            let _ = web.evaluate_script("document.documentElement.classList.remove('open')"); // в следующий раз — снова из клубка
             dwm(h, DWMWA_TRANSITIONS_FORCEDISABLED, 1);
             win.set_undecorated_shadow(false);
             glass(h, false);
