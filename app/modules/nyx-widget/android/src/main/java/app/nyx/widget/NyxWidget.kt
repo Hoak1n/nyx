@@ -57,10 +57,14 @@ class NyxWidget : AppWidgetProvider() {
         val before = Store.face(c)
         Store.armed = now
         Store.say(c, t.getString("again"), true)
+        val shown = Store.face(c).at
         draw(c)
         if (toast) Toast.makeText(c, t.getString("again"), Toast.LENGTH_SHORT).show()     // на кнопке в шторке подпись видна не везде
         Handler(Looper.getMainLooper()).postDelayed({
-          if (Store.armed == now) { Store.armed = 0; Store.back(c, before); draw(c) }     // второго нажатия не было
+          if (Store.armed == now) {                             // второго нажатия не было
+            Store.armed = 0
+            if (Store.face(c).at == shown) { Store.back(c, before); draw(c) }      // а свежий ответ ПК не затираем
+          }
         }, ARM_MS)
         return
       }

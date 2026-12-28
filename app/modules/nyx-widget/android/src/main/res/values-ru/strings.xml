@@ -2,6 +2,7 @@
   <string name="nyx_widget">Nyx: ПК на виду</string>
   <string name="nyx_widget_about">Температура ПК и кнопка блокировки</string>
   <string name="nyx_lock">Заблокировать ПК</string>
+  <string name="nyx_tile">Блок ПК</string>
   <string name="nyx_refresh">Обновить</string>
   <string name="nyx_open">Открой Nyx и подключись к ПК</string>
 </resources>

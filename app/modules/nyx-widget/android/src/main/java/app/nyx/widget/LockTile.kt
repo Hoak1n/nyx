@@ -41,7 +41,7 @@ class LockTile : TileService() {
     val conn = Store.load(this)
     val f = Store.face(this)
     val fresh = Math.abs(System.currentTimeMillis() - f.at) < 10_000
-    tile.label = conn?.optJSONObject("texts")?.optString("lock")?.ifEmpty { null } ?: getString(R.string.nyx_lock)
+    tile.label = conn?.optJSONObject("texts")?.optString("lock")?.ifEmpty { null } ?: getString(R.string.nyx_tile)
     tile.state = if (f.busy && fresh) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
     if (Build.VERSION.SDK_INT >= 29) tile.subtitle = if (conn == null) getString(R.string.nyx_open) else if (fresh) f.line else conn.optString("name")
     tile.updateTile()

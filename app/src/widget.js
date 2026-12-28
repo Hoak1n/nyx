@@ -11,7 +11,7 @@ const Native = requireOptionalNativeModule('NyxWidget');
 export const hasWidget = !!Native;
 
 const texts = () => ({
-  lock: T('Заблокировать ПК'), locking: T('Блокирую…'), locked: T('ПК заблокирован'), again: T('Нажми ещё раз'), asking: T('Спрашиваю ПК…'),
+  lock: T('Блок ПК'), locking: T('Блокирую…'), locked: T('ПК заблокирован'), again: T('Нажми ещё раз'), asking: T('Спрашиваю ПК…'),
   silent: T('ПК не отвечает'), failed: T('Не получилось'), denied: T('Выключено в настройках Nyx на ПК'), unpaired: T('Подключись к ПК заново'),
 });
 

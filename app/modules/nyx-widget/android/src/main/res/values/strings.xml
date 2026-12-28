@@ -2,6 +2,7 @@
   <string name="nyx_widget">Nyx: PC at a glance</string>
   <string name="nyx_widget_about">PC temperature and a lock button</string>
   <string name="nyx_lock">Lock PC</string>
+  <string name="nyx_tile">Lock PC</string>
   <string name="nyx_refresh">Refresh</string>
   <string name="nyx_open">Open Nyx and connect to the PC</string>
 </resources>

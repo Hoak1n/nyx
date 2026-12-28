@@ -403,7 +403,7 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Выключен. Включи его в окне Nyx на ПК: Настройки → «Доступ не из дома», потом открой здесь главный экран, пока телефон дома. ⇒ Off. Turn it on in the Nyx window on the PC: Settings → “Access away from home”, then open the home screen here while the phone is at home.
 Сейчас ПК найден через интернет ⇒ The PC is connected over the internet now
 Готов: вне дома Nyx сам найдёт ПК через интернет. Главное, чтобы ПК был включён и не спал. ⇒ Ready: away from home Nyx will find the PC over the internet by itself. Just keep the PC on and awake.
-Заблокировать ПК ⇒ Lock PC
+Блок ПК ⇒ Lock PC
 Блокирую… ⇒ Locking…
 ПК заблокирован ⇒ PC locked
 Нажми ещё раз ⇒ Tap again
@@ -415,6 +415,6 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Температура ПК и кнопка блокировки ⇒ PC temperature and a lock button
 Удерживай пустое место на главном экране телефона → «Виджеты» → Nyx ⇒ Hold an empty spot on the phone’s home screen → Widgets → Nyx
 Кнопка в шторке ⇒ Quick Settings button
-«Заблокировать ПК» рядом с Wi-Fi и фонариком ⇒ “Lock PC” next to Wi-Fi and the flashlight
-Открой шторку, нажми «Изменить» и перетащи кнопку «Заблокировать ПК» наверх ⇒ Open Quick Settings, tap Edit and drag “Lock PC” to the top
+«Блок ПК» рядом с Wi-Fi и фонариком ⇒ “Lock PC” next to Wi-Fi and the flashlight
+Открой шторку, нажми «Изменить» и перетащи кнопку «Блок ПК» наверх ⇒ Open Quick Settings, tap Edit and drag “Lock PC” to the top
 Они работают и без отпечатка: показывают только температуру и умеют только блокировать ⇒ They work without the fingerprint: they only show the temperature and can only lock the PC

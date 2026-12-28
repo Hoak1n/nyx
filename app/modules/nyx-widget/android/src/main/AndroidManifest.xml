@@ -8,7 +8,7 @@
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/nyx_widget_info" />
     </receiver>
     <!-- открыта только самой системе: это разрешение другим приложениям не дают -->
-    <service android:name=".LockTile" android:exported="true" android:label="@string/nyx_lock" android:icon="@drawable/nyx_lock"
+    <service android:name=".LockTile" android:exported="true" android:label="@string/nyx_tile" android:icon="@drawable/nyx_lock"
              android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
       <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
     </service>
