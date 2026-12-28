@@ -1,20 +1,36 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/nyx_root"
-  android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/nyx_widget_bg"
-  android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="14dp" android:paddingEnd="10dp">
-  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="true">
-      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CPU" android:textColor="#A99CC9" android:textSize="11sp" />
-      <TextView android:id="@+id/nyx_cpu" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
-        android:text="—" android:textColor="#F7F2FF" android:textSize="19sp" android:textStyle="bold" android:maxLines="1" />
-      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="GPU" android:textColor="#A99CC9" android:textSize="11sp" />
-      <TextView android:id="@+id/nyx_gpu" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
-        android:text="—" android:textColor="#F7F2FF" android:textSize="19sp" android:textStyle="bold" android:maxLines="1" />
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/nyx_root"
+  android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/nyx_widget_bg">
+  <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:layout_margin="5dp"
+    android:src="@drawable/nyx_stars" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical"
+    android:orientation="horizontal" android:paddingStart="6dp" android:paddingEnd="10dp">
+    <ImageView android:id="@+id/nyx_face" android:layout_width="58dp" android:layout_height="match_parent" android:maxHeight="96dp"
+      android:src="@drawable/nyx_cat" android:scaleType="fitCenter" android:contentDescription="Nyx" />
+    <!-- вся середина — «Обновить» -->
+    <LinearLayout android:id="@+id/nyx_refresh" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+      android:layout_marginStart="2dp" android:layout_marginEnd="2dp" android:background="@drawable/nyx_widget_btn" android:gravity="center"
+      android:orientation="vertical" android:paddingTop="2dp" android:paddingBottom="2dp" android:contentDescription="@string/nyx_refresh">
+      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+        <FrameLayout android:layout_width="50dp" android:layout_height="46dp">
+          <ImageView android:id="@+id/nyx_cpu_ring" android:layout_width="50dp" android:layout_height="50dp" android:src="@drawable/nyx_ring" android:importantForAccessibility="no" />
+          <TextView android:id="@+id/nyx_cpu" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="13dp" android:gravity="center_horizontal"
+            android:includeFontPadding="false" android:text="—" android:textColor="#F7F2FF" android:textSize="16dp" android:textStyle="bold" android:maxLines="1" />
+          <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="33dp" android:gravity="center_horizontal"
+            android:includeFontPadding="false" android:text="CPU" android:textColor="#C3B4E6" android:textSize="10dp" android:textStyle="bold" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="50dp" android:layout_height="46dp" android:layout_marginStart="6dp">
+          <ImageView android:id="@+id/nyx_gpu_ring" android:layout_width="50dp" android:layout_height="50dp" android:src="@drawable/nyx_ring" android:importantForAccessibility="no" />
+          <TextView android:id="@+id/nyx_gpu" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="13dp" android:gravity="center_horizontal"
+            android:includeFontPadding="false" android:text="—" android:textColor="#F7F2FF" android:textSize="16dp" android:textStyle="bold" android:maxLines="1" />
+          <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="33dp" android:gravity="center_horizontal"
+            android:includeFontPadding="false" android:text="GPU" android:textColor="#C3B4E6" android:textSize="10dp" android:textStyle="bold" />
+        </FrameLayout>
+      </LinearLayout>
+      <TextView android:id="@+id/nyx_line" android:layout_width="wrap_content" android:layout_height="wrap_content" android:drawableEnd="@drawable/nyx_refresh"
+        android:drawablePadding="4dp" android:gravity="center" android:includeFontPadding="false" android:text="Nyx" android:textColor="#D9CCF5"
+        android:textSize="11.5sp" android:maxLines="2" android:ellipsize="end" />
     </LinearLayout>
-    <TextView android:id="@+id/nyx_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Nyx"
-      android:textColor="#A99CC9" android:textSize="12sp" android:maxLines="2" android:ellipsize="end" />
+    <ImageButton android:id="@+id/nyx_lock" android:layout_width="50dp" android:layout_height="50dp"
+      android:background="@drawable/nyx_widget_btn_main" android:src="@drawable/nyx_lock" android:contentDescription="@string/nyx_lock" />
   </LinearLayout>
-  <ImageButton android:id="@+id/nyx_refresh" android:layout_width="44dp" android:layout_height="44dp" android:layout_marginStart="6dp"
-    android:background="@drawable/nyx_widget_btn" android:src="@drawable/nyx_refresh" android:contentDescription="@string/nyx_refresh" />
-  <ImageButton android:id="@+id/nyx_lock" android:layout_width="44dp" android:layout_height="44dp" android:layout_marginStart="8dp"
-    android:background="@drawable/nyx_widget_btn_main" android:src="@drawable/nyx_lock" android:contentDescription="@string/nyx_lock" />
-</LinearLayout>
+</FrameLayout>

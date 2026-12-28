@@ -96,12 +96,37 @@ class NyxWidget : AppWidgetProvider() {
       else -> 0xFFF7F2FF
     }.toInt()
 
+    /** Цвета кольца — те же пороги. */
+    private fun ring(c: Context, t: Int?, hot: Int, crit: Int) = when {
+      t != null && t >= crit -> Art.ring(c, t, 0xFFFF5C8A.toInt(), 0xFFFF8A7A.toInt())
+      t != null && t >= hot -> Art.ring(c, t, 0xFFFF9F43.toInt(), 0xFFF5C451.toInt())
+      else -> Art.ring(c, t, 0xFF8B3DF5.toInt(), 0xFFF07AFB.toInt())
+    }
+
+    private fun mood(c: Context, f: Store.Face): Mood {
+      val t = Store.load(c)?.optJSONObject("texts") ?: return Mood.SLEEP
+      val cpu = f.cpu ?: 0
+      val gpu = f.gpu ?: 0
+      return when {
+        f.busy -> if (stuck(f)) Mood.SLEEP else Mood.LOOK
+        f.line == t.optString("locked") -> Mood.HAPPY
+        f.line == t.optString("denied") || f.line == t.optString("failed") || f.line == t.optString("unpaired") -> Mood.CROSS
+        f.line == t.optString("silent") -> Mood.SLEEP
+        cpu >= 94 || gpu >= 86 -> Mood.WOW
+        cpu >= 88 || gpu >= 80 -> Mood.CROSS
+        else -> Mood.CALM
+      }
+    }
+
+    /** Систему прервали на полуслове. */
+    private fun stuck(f: Store.Face) = f.busy && Math.abs(System.currentTimeMillis() - f.at) > STUCK_MS
+
     /** Строка под температурой: «Ноутбук · 12:41». */
     fun line(c: Context): String {
       val conn = Store.load(c) ?: return c.getString(R.string.nyx_open)
       val f = Store.face(c)
       if (f.at == 0L) return conn.optString("name", "Nyx")
-      val stuck = f.busy && Math.abs(System.currentTimeMillis() - f.at) > STUCK_MS       // систему прервали на полуслове
+      val stuck = stuck(f)
       if (f.busy && !stuck) return f.line
       val text = if (stuck) conn.getJSONObject("texts").getString("silent") else f.line
       return "$text · ${DateFormat.getTimeFormat(c).format(Date(f.at))}"
@@ -120,7 +145,12 @@ class NyxWidget : AppWidgetProvider() {
       v.setTextViewText(R.id.nyx_gpu, f.gpu?.let { "$it°" } ?: "—")
       v.setTextColor(R.id.nyx_cpu, color(f.cpu, 88, 94))       // те же пороги, что в src/theme.js
       v.setTextColor(R.id.nyx_gpu, color(f.gpu, 80, 86))
+      v.setImageViewBitmap(R.id.nyx_cpu_ring, ring(c, f.cpu, 88, 94))
+      v.setImageViewBitmap(R.id.nyx_gpu_ring, ring(c, f.gpu, 80, 86))
+      v.setImageViewBitmap(R.id.nyx_face, Art.cat(c, mood(c, f)))
       v.setTextViewText(R.id.nyx_line, line(c))
+      // для тех, кому экран читает телефон: иначе прочтёт только «Обновить»
+      v.setContentDescription(R.id.nyx_refresh, "CPU ${f.cpu?.let { "$it°" } ?: "—"}, GPU ${f.gpu?.let { "$it°" } ?: "—"}, ${line(c)}. ${c.getString(R.string.nyx_refresh)}")
       v.setOnClickPendingIntent(R.id.nyx_refresh, tap(REFRESH))
       v.setOnClickPendingIntent(R.id.nyx_lock, tap(LOCK))
       c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {

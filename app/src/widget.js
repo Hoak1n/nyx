@@ -12,7 +12,7 @@ export const hasWidget = !!Native;
 
 const texts = () => ({
   lock: T('Блок ПК'), locking: T('Блокирую…'), locked: T('ПК заблокирован'), again: T('Нажми ещё раз'), asking: T('Спрашиваю ПК…'),
-  silent: T('ПК не отвечает'), failed: T('Не получилось'), denied: T('Выключено в настройках Nyx на ПК'), unpaired: T('Подключись к ПК заново'),
+  silent: T('ПК не отвечает'), failed: T('Не получилось'), denied: T('Запрещено на ПК'), unpaired: T('Подключись к ПК заново'),
 });
 
 /** Живёт в App: виджет всегда знает, к какому ПК идти. conn: undefined — ещё читаем, null — не подключены. */

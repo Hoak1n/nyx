@@ -1,5 +1,7 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-  <corners android:radius="24dp" />
-  <gradient android:startColor="#1B1330" android:endColor="#0F0A1C" android:angle="315" />
-  <stroke android:width="1dp" android:color="#2D2147" />
-</shape>
+<!-- ночь: тёмный фон, сиреневое сияние за котиком, розовое в углу -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item><shape><corners android:radius="26dp" /><gradient android:startColor="#241542" android:centerColor="#150D29" android:endColor="#0B0716" android:angle="315" /></shape></item>
+  <item><shape><corners android:radius="26dp" /><gradient android:type="radial" android:centerX="0.12" android:centerY="0.55" android:gradientRadius="120dp" android:startColor="#6B9333EA" android:endColor="#009333EA" /></shape></item>
+  <item><shape><corners android:radius="26dp" /><gradient android:type="radial" android:centerX="0.95" android:centerY="0" android:gradientRadius="150dp" android:startColor="#40E879F9" android:endColor="#00E879F9" /></shape></item>
+  <item><shape><corners android:radius="26dp" /><stroke android:width="1dp" android:color="#4A3275" /></shape></item>
+</layer-list>

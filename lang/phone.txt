@@ -408,7 +408,7 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 ПК заблокирован ⇒ PC locked
 Нажми ещё раз ⇒ Tap again
 Спрашиваю ПК… ⇒ Asking the PC…
-Выключено в настройках Nyx на ПК ⇒ Turned off in Nyx settings on the PC
+Запрещено на ПК ⇒ Not allowed on the PC
 Подключись к ПК заново ⇒ Connect to the PC again
 Без открытия Nyx ⇒ Without opening Nyx
 Виджет на главный экран ⇒ Home screen widget
