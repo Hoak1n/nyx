@@ -27,6 +27,7 @@ mod screen_ws;
 mod sensors;
 mod server;
 mod setup;
+mod steady;
 mod steam;
 mod tray;
 mod update;

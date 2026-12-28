@@ -1,0 +1,11 @@
+[package]
+name = "loss"
+version = "0.0.1"
+edition = "2024"
+[workspace]
+[dependencies]
+noq = { version = "1.7", default-features = false, features = ["ring", "rustls", "runtime-tokio"] }
+noq-proto = { version = "1.7", default-features = false }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
+tokio = { version = "1", features = ["full"] }

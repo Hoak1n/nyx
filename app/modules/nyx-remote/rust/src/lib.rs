@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use iroh::endpoint::{Connection, Endpoint, presets};
+use iroh::endpoint::{Connection, Endpoint, QuicTransportConfig, presets};
 use iroh::{EndpointId, SecretKey};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -14,6 +14,9 @@ use tokio::sync::{Mutex as AsyncMutex, Semaphore, watch};
 
 #[cfg(target_os = "android")]
 mod android;
+// общий с ПК (src/steady.rs): собирать только из репозитория, где он лежит рядом
+#[path = "../../../../../src/steady.rs"]
+mod steady;
 
 const ALPN: &[u8] = b"nyx/1";
 const CONNECT: Duration = Duration::from_secs(20);
@@ -69,7 +72,8 @@ pub fn start(secret: &[u8; 32], pc: &str) -> Result<u16, String> {
     stop();
     let key = SecretKey::from_bytes(secret);
     rt().block_on(async {
-        let ep = Endpoint::builder(presets::N0).secret_key(key).bind().await.map_err(|e| e.to_string())?;
+        let ep = Endpoint::builder(presets::N0).secret_key(key)
+            .transport_config(QuicTransportConfig::builder().congestion_controller_factory(Arc::new(crate::steady::SteadyConfig)).build()).bind().await.map_err(|e| e.to_string())?;
         let tcp = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.map_err(|e| e.to_string())?;
         let port = tcp.local_addr().map_err(|e| e.to_string())?.port();
         let road = Arc::new(Road { ep, pc, secret: *secret, port, used: AtomicU64::new(clock()), conn: AsyncMutex::new(None) });

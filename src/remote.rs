@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use axum::Extension;
 use axum::extract::ConnectInfo;
-use iroh::endpoint::{Connection, Endpoint, Incoming, RecvStream, SendStream, presets};
+use iroh::endpoint::{Connection, Endpoint, Incoming, QuicTransportConfig, RecvStream, SendStream, presets};
 use iroh::{EndpointId, SecretKey, Watcher};
 use serde_json::{Value, json};
 use tokio::sync::{Semaphore, mpsc, watch};
@@ -92,7 +92,8 @@ pub fn start(ctx: Arc<Ctx>) {
             if rx.wait_for(|on| *on).await.is_err() {
                 return;
             }
-            match Endpoint::builder(presets::N0).secret_key(key.clone()).alpns(vec![ALPN.to_vec()]).bind().await {
+            match Endpoint::builder(presets::N0).secret_key(key.clone()).alpns(vec![ALPN.to_vec()])
+                .transport_config(QuicTransportConfig::builder().congestion_controller_factory(Arc::new(crate::steady::SteadyConfig)).build()).bind().await {
                 Ok(ep) => {
                     *lk(&EP) = Some(ep.clone());
                     tokio::select! {

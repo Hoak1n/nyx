@@ -8,6 +8,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 iroh = { version = "1.7", default-features = false, features = ["tls-ring-ml-kem"] }
+noq-proto = { version = "1.7", default-features = false } # та же, что внутри iroh: для steady.rs
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
