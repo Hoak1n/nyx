@@ -11,7 +11,7 @@ const Native = requireOptionalNativeModule('NyxWidget');
 export const hasWidget = !!Native;
 
 const texts = () => ({
-  lock: T('Блок ПК'), locking: T('Блокирую…'), locked: T('ПК заблокирован'), again: T('Нажми ещё раз'), asking: T('Спрашиваю ПК…'),
+  lock: T('Блок ПК'), lockShort: T('Заблокировать'), locking: T('Блокирую…'), locked: T('ПК заблокирован'), again: T('Нажми ещё раз'), asking: T('Спрашиваю ПК…'),
   silent: T('ПК не отвечает'), failed: T('Не получилось'), denied: T('Запрещено на ПК'), unpaired: T('Подключись к ПК заново'),
 });
 
@@ -34,5 +34,5 @@ export function feedWidget(conn, st) {
 }
 
 /** true — Android сам спросит, поставить ли. */
-export const pinWidget = () => { try { return Native.pin(); } catch { return false; } };
+export const pinWidget = (big) => { try { return Native.pin(big); } catch { return false; } };
 export const addLockTile = () => { try { return Native.addTile(); } catch { return false; } };

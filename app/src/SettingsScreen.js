@@ -72,8 +72,10 @@ export default function SettingsScreen({ conn, onBack, onEditHome, alertsOn, set
 
         {hasWidget ? (
           <Card title={T('Без открытия Nyx')}>
-            <Go text={T('Виджет на главный экран')} sub={hint.pin || T('Температура ПК и кнопка блокировки')}
-                onPress={() => setHint((h) => ({ ...h, pin: pinWidget() ? '' : T('Удерживай пустое место на главном экране телефона → «Виджеты» → Nyx') }))} />
+            <Go text={T('Узкий виджет')} sub={hint.slim || T('Один ряд: котик, температура ПК и кнопка блокировки')}
+                onPress={() => setHint((h) => ({ ...h, slim: pinWidget(false) ? '' : T('Удерживай пустое место на главном экране телефона → «Виджеты» → Nyx') }))} />
+            <Go text={T('Высокий виджет')} sub={hint.big || T('Два ряда: котик побольше и широкая кнопка')}
+                onPress={() => setHint((h) => ({ ...h, big: pinWidget(true) ? '' : T('Удерживай пустое место на главном экране телефона → «Виджеты» → Nyx') }))} />
             <Go text={T('Кнопка в шторке')} sub={hint.tile || T('«Блок ПК» рядом с Wi-Fi и фонариком')}
                 onPress={() => setHint((h) => ({ ...h, tile: addLockTile() ? '' : T('Открой шторку, нажми «Изменить» и перетащи кнопку «Блок ПК» наверх') }))} />
             {p.appLock ? <Text style={s.sub}>{T('Они работают и без отпечатка: показывают только температуру и умеют только блокировать')}</Text> : null}

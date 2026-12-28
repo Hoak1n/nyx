@@ -1,0 +1,3 @@
+<scale xmlns:android="http://schemas.android.com/apk/res/android" android:scaleWidth="100%" android:scaleGravity="left">
+  <shape><corners android:radius="4dp" /><gradient android:startColor="#FF5C8A" android:endColor="#FF8A7A" /></shape>
+</scale>

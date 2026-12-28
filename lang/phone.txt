@@ -411,8 +411,11 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Запрещено на ПК ⇒ Not allowed on the PC
 Подключись к ПК заново ⇒ Connect to the PC again
 Без открытия Nyx ⇒ Without opening Nyx
-Виджет на главный экран ⇒ Home screen widget
-Температура ПК и кнопка блокировки ⇒ PC temperature and a lock button
+Узкий виджет ⇒ Slim widget
+Один ряд: котик, температура ПК и кнопка блокировки ⇒ One row: the cat, PC temperature and a lock button
+Высокий виджет ⇒ Tall widget
+Два ряда: котик побольше и широкая кнопка ⇒ Two rows: a bigger cat and a wide button
+Заблокировать ⇒ Lock
 Удерживай пустое место на главном экране телефона → «Виджеты» → Nyx ⇒ Hold an empty spot on the phone’s home screen → Widgets → Nyx
 Кнопка в шторке ⇒ Quick Settings button
 «Блок ПК» рядом с Wi-Fi и фонариком ⇒ “Lock PC” next to Wi-Fi and the flashlight

@@ -39,10 +39,10 @@ class WidgetModule : Module() {
     }
 
     /** Android сам спросит, куда поставить. false — эта оболочка так не умеет. */
-    Function("pin") {
+    Function("pin") { big: Boolean ->
       val m = AppWidgetManager.getInstance(context)
       Build.VERSION.SDK_INT >= 26 && m != null && m.isRequestPinAppWidgetSupported &&
-        m.requestPinAppWidget(ComponentName(context, NyxWidget::class.java), null, null)
+        m.requestPinAppWidget(ComponentName(context, if (big) NyxWidgetBig::class.java else NyxWidget::class.java), null, null)
     }
 
     /** false — до Android 13 кнопку в шторку добавляют только руками. */

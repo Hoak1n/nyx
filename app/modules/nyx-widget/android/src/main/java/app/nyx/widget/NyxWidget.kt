@@ -6,20 +6,30 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.ConnectivityManager
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.format.DateFormat
+import android.util.SizeF
+import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import android.widget.Toast
 import java.util.Date
 
 /** Виджет главного экрана: температура ПК, «Обновить» и «Заблокировать». */
-class NyxWidget : AppWidgetProvider() {
+open class NyxWidget : AppWidgetProvider() {
   override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
     draw(c)
     AskJob.run(c, AskJob.QUIET)
+  }
+
+  override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) {
+    if (Build.VERSION.SDK_INT < 31) draw(c)       // дальше вид под размер выбирает сам Android
   }
 
   override fun onReceive(c: Context, i: Intent) {
@@ -35,6 +45,7 @@ class NyxWidget : AppWidgetProvider() {
     private const val LOCK = "app.nyx.widget.LOCK"
     private const val ARM_MS = 6_000L
     private const val STUCK_MS = 60_000L
+    private const val TALL = 140        // с такой высоты, dp, помещается высокий вид
 
     private fun refresh(c: Context) {
       val conn = Store.load(c) ?: return open(c)
@@ -87,7 +98,10 @@ class NyxWidget : AppWidgetProvider() {
       }
     }
 
-    fun ids(c: Context): IntArray = AppWidgetManager.getInstance(c)?.getAppWidgetIds(ComponentName(c, NyxWidget::class.java)) ?: IntArray(0)
+    fun ids(c: Context): IntArray {
+      val m = AppWidgetManager.getInstance(c) ?: return IntArray(0)
+      return m.getAppWidgetIds(ComponentName(c, NyxWidget::class.java)) + m.getAppWidgetIds(ComponentName(c, NyxWidgetBig::class.java))
+    }
 
     private fun color(t: Int?, hot: Int, crit: Int) = when {
       t == null -> 0xFF6E6390
@@ -96,11 +110,10 @@ class NyxWidget : AppWidgetProvider() {
       else -> 0xFFF7F2FF
     }.toInt()
 
-    /** Цвета кольца — те же пороги. */
-    private fun ring(c: Context, t: Int?, hot: Int, crit: Int) = when {
-      t != null && t >= crit -> Art.ring(c, t, 0xFFFF5C8A.toInt(), 0xFFFF8A7A.toInt())
-      t != null && t >= hot -> Art.ring(c, t, 0xFFFF9F43.toInt(), 0xFFF5C451.toInt())
-      else -> Art.ring(c, t, 0xFF8B3DF5.toInt(), 0xFFF07AFB.toInt())
+    /** Полоска: от 20 до 100°, цвет — по тем же порогам. */
+    private fun bar(v: RemoteViews, id: Int, t: Int?, hot: Int, crit: Int) {
+      v.setImageViewResource(id, if (t != null && t >= crit) R.drawable.nyx_bar_crit else if (t != null && t >= hot) R.drawable.nyx_bar_hot else R.drawable.nyx_bar)
+      v.setInt(id, "setImageLevel", if (t == null) 0 else ((t - 20) * 125).coerceIn(600, 10000))
     }
 
     private fun mood(c: Context, f: Store.Face): Mood {
@@ -121,42 +134,77 @@ class NyxWidget : AppWidgetProvider() {
     /** Систему прервали на полуслове. */
     private fun stuck(f: Store.Face) = f.busy && Math.abs(System.currentTimeMillis() - f.at) > STUCK_MS
 
-    /** Строка под температурой: «Ноутбук · 12:41». */
-    fun line(c: Context): String {
+    /** Что сказать словами; пусто — всё в порядке, и температура говорит сама за себя. */
+    private fun words(c: Context, f: Store.Face): String {
       val conn = Store.load(c) ?: return c.getString(R.string.nyx_open)
-      val f = Store.face(c)
-      if (f.at == 0L) return conn.optString("name", "Nyx")
-      val stuck = stuck(f)
-      if (f.busy && !stuck) return f.line
-      val text = if (stuck) conn.getJSONObject("texts").getString("silent") else f.line
-      return "$text · ${DateFormat.getTimeFormat(c).format(Date(f.at))}"
+      if (stuck(f)) return conn.getJSONObject("texts").getString("silent")
+      return if (f.line == conn.optString("name", "Nyx")) "" else f.line
     }
 
+    private fun build(c: Context, layout: Int, f: Store.Face, face: Bitmap, short: Boolean = false): RemoteViews {
+      val tap = { action: String ->
+        PendingIntent.getBroadcast(c, 0, Intent(c, NyxWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+      }
+      val v = RemoteViews(c.packageName, layout)
+      val cpu = f.cpu?.let { "$it°" } ?: "—"
+      val gpu = f.gpu?.let { "$it°" } ?: "—"
+      val words = words(c, f)
+      val time = if (f.at == 0L) "" else DateFormat.getTimeFormat(c).format(Date(f.at))
+      v.setTextViewText(R.id.nyx_cpu, cpu)
+      v.setTextViewText(R.id.nyx_gpu, gpu)
+      v.setTextColor(R.id.nyx_cpu, color(f.cpu, 88, 94))       // те же пороги, что в src/theme.js
+      v.setTextColor(R.id.nyx_gpu, color(f.gpu, 80, 86))
+      bar(v, R.id.nyx_cpu_bar, f.cpu, 88, 94)
+      bar(v, R.id.nyx_gpu_bar, f.gpu, 80, 86)
+      v.setImageViewBitmap(R.id.nyx_face, face)
+      v.setTextViewText(R.id.nyx_time, time)
+      v.setTextViewText(R.id.nyx_line, words)
+      v.setViewVisibility(R.id.nyx_line, if (words.isEmpty()) View.GONE else View.VISIBLE)
+      if (layout == R.layout.nyx_widget) {
+        // в низкой клетке полоски и слова вместе не помещаются
+        val bars = if (words.isEmpty()) View.VISIBLE else View.GONE
+        v.setViewVisibility(R.id.nyx_cpu_bar, bars)
+        v.setViewVisibility(R.id.nyx_gpu_bar, bars)
+        v.setTextViewTextSize(R.id.nyx_cpu, TypedValue.COMPLEX_UNIT_DIP, if ((f.cpu ?: 0) > 99) 19f else 25f)
+        v.setTextViewTextSize(R.id.nyx_gpu, TypedValue.COMPLEX_UNIT_DIP, if ((f.gpu ?: 0) > 99) 19f else 25f)
+      }
+      if (layout == R.layout.nyx_widget_big) {
+        Store.load(c)?.optJSONObject("texts")?.optString(if (short) "lock" else "lockShort")?.ifEmpty { null }?.let { v.setTextViewText(R.id.nyx_lock_text, it) }
+      }
+      // для тех, кому экран читает телефон: иначе прочтёт только «Обновить»
+      v.setContentDescription(R.id.nyx_refresh, "CPU $cpu, GPU $gpu, $words $time. ${c.getString(R.string.nyx_refresh)}")
+      v.setOnClickPendingIntent(R.id.nyx_refresh, tap(REFRESH))
+      v.setOnClickPendingIntent(R.id.nyx_time, tap(REFRESH))
+      v.setOnClickPendingIntent(R.id.nyx_lock, tap(LOCK))
+      c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
+        v.setOnClickPendingIntent(R.id.nyx_root, PendingIntent.getActivity(c, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+      }
+      return v
+    }
+
+    /** Вид зависит от высоты, а не от того, какой из двух поставили: растянули узкий — стал высоким. */
     fun draw(c: Context) {
       LockTile.redraw()
       val ids = ids(c)
       if (ids.isEmpty()) return
       val f = Store.face(c)
-      val tap = { action: String ->
-        PendingIntent.getBroadcast(c, 0, Intent(c, NyxWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+      val face = Art.cat(c, mood(c, f))
+      val slim = build(c, R.layout.nyx_widget, f, face)
+      val big = build(c, R.layout.nyx_widget_big, f, face)
+      val m = AppWidgetManager.getInstance(c)
+      if (Build.VERSION.SDK_INT >= 31) {
+        m.updateAppWidget(ids, RemoteViews(mapOf(SizeF(180f, 50f) to slim, SizeF(230f, TALL.toFloat()) to build(c, R.layout.nyx_widget_big, f, face, true), SizeF(272f, TALL.toFloat()) to big)))
+        return
       }
-      val v = RemoteViews(c.packageName, R.layout.nyx_widget)
-      v.setTextViewText(R.id.nyx_cpu, f.cpu?.let { "$it°" } ?: "—")
-      v.setTextViewText(R.id.nyx_gpu, f.gpu?.let { "$it°" } ?: "—")
-      v.setTextColor(R.id.nyx_cpu, color(f.cpu, 88, 94))       // те же пороги, что в src/theme.js
-      v.setTextColor(R.id.nyx_gpu, color(f.gpu, 80, 86))
-      v.setImageViewBitmap(R.id.nyx_cpu_ring, ring(c, f.cpu, 88, 94))
-      v.setImageViewBitmap(R.id.nyx_gpu_ring, ring(c, f.gpu, 80, 86))
-      v.setImageViewBitmap(R.id.nyx_face, Art.cat(c, mood(c, f)))
-      v.setTextViewText(R.id.nyx_line, line(c))
-      // для тех, кому экран читает телефон: иначе прочтёт только «Обновить»
-      v.setContentDescription(R.id.nyx_refresh, "CPU ${f.cpu?.let { "$it°" } ?: "—"}, GPU ${f.gpu?.let { "$it°" } ?: "—"}, ${line(c)}. ${c.getString(R.string.nyx_refresh)}")
-      v.setOnClickPendingIntent(R.id.nyx_refresh, tap(REFRESH))
-      v.setOnClickPendingIntent(R.id.nyx_lock, tap(LOCK))
-      c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
-        v.setOnClickPendingIntent(R.id.nyx_root, PendingIntent.getActivity(c, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+      for (id in ids) {
+        // сам телефон выберет по повороту экрана: первый — лёжа, второй — стоя
+        val o = m.getAppWidgetOptions(id)
+        val pick = { key: String -> if (o.getInt(key) >= TALL) big else slim }
+        m.updateAppWidget(id, RemoteViews(pick(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), pick(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)))
       }
-      AppWidgetManager.getInstance(c).updateAppWidget(ids, v)
     }
   }
 }
+
+/** Тот же виджет, но в списке виджетов — сразу высокий. */
+class NyxWidgetBig : NyxWidget()

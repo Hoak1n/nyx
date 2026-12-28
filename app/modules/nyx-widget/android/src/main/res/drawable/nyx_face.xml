@@ -1,0 +1,16 @@
+<!-- котик для окна выбора виджета; живого рисует Art.kt -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="72dp" android:height="90dp" android:viewportWidth="880" android:viewportHeight="1090">
+  <group android:translateX="-185" android:translateY="-80">
+    <path android:fillColor="#14051F" android:strokeColor="#F6B8FF" android:strokeWidth="28" android:strokeLineJoin="round" android:pathData="M270.0 120.0L546 516Q625 498 704 516L980.0 120.0C1045.0 330.0 1045.0 490.0 976 678Q988 712 1030 715C975 880 750 965 625 1136C500 965 275 880 220 715Q262 712 274 678C205.0 490.0 205.0 330.0 270.0 120.0z" />
+    <path android:pathData="M282.0 183.0Q345.0 370.0 425 547Q360 575 312 645C240 520 235.0 330.0 282.0 183.0z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="180" android:endX="0" android:endY="645"><item android:offset="0.1" android:color="#7A05C9" /><item android:offset="0.6" android:color="#C026F5" /><item android:offset="1" android:color="#FF4DF5" /></gradient></aapt:attr></path>
+    <path android:fillColor="#F6B8FF" android:pathData="M222 932Q300 900 383 943Q300 920 222 932zM248 995Q310 945 405 972Q320 965 248 995z" />
+    <path android:pathData="M316.0 741.0C430.0 738.0 550.0 790.0 570.0 885.0C455.0 888.0 355.0 885.0 316.0 741.0z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="735" android:endX="0" android:endY="885"><item android:offset="0" android:color="#7A0BD6" /><item android:offset="0.5" android:color="#D935FB" /><item android:offset="1" android:color="#FF8CFA" /></gradient></aapt:attr></path>
+    <path android:fillColor="#0B0212" android:pathData="M449 812a13 46 0 1 0 26 0a13 46 0 1 0 -26 0z" />
+    <group android:scaleX="-1" android:translateX="1250">
+    <path android:pathData="M282.0 183.0Q345.0 370.0 425 547Q360 575 312 645C240 520 235.0 330.0 282.0 183.0z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="180" android:endX="0" android:endY="645"><item android:offset="0.1" android:color="#7A05C9" /><item android:offset="0.6" android:color="#C026F5" /><item android:offset="1" android:color="#FF4DF5" /></gradient></aapt:attr></path>
+    <path android:fillColor="#F6B8FF" android:pathData="M222 932Q300 900 383 943Q300 920 222 932zM248 995Q310 945 405 972Q320 965 248 995z" />
+    <path android:pathData="M316.0 741.0C430.0 738.0 550.0 790.0 570.0 885.0C455.0 888.0 355.0 885.0 316.0 741.0z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="735" android:endX="0" android:endY="885"><item android:offset="0" android:color="#7A0BD6" /><item android:offset="0.5" android:color="#D935FB" /><item android:offset="1" android:color="#FF8CFA" /></gradient></aapt:attr></path>
+    <path android:fillColor="#0B0212" android:pathData="M449 812a13 46 0 1 0 26 0a13 46 0 1 0 -26 0z" />
+    </group>
+  </group>
+</vector>

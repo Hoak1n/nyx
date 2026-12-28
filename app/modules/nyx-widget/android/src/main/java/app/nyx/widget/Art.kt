@@ -9,7 +9,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.SweepGradient
 
 /** Настроение котика; числа — те же позы, что в src/NyxCat.js. */
 enum class Mood(val o: Float, val p: Float, val e: Float, val h: Float, val x: Float) {
@@ -21,45 +20,20 @@ enum class Mood(val o: Float, val p: Float, val e: Float, val h: Float, val x: F
   WOW(1.3f, 1.6f, 0f, 0f, 0f),         // перегрев
 }
 
-/** Рисунки для виджета: анимаций и своих видов там нельзя, поэтому котик и кольца — картинками. */
+/** Рисунки для виджета: анимаций и своих видов там нельзя, поэтому котик — картинкой. */
 object Art {
   private const val LILAC = 0xFFF6B8FF.toInt()
   private fun scale(c: Context) = c.resources.displayMetrics.density.coerceIn(1.5f, 3f)     // крупнее не нужно: картинки летят в чужой процесс
   private fun brush(f: Paint.() -> Unit) = Paint(Paint.ANTI_ALIAS_FLAG).apply(f)
   private fun mix(a: Float, b: Float, k: Float) = a + (b - a) * k
 
-  /** Кольцо температуры: пустая дорожка и цветная дуга от 30 до 100°. */
-  fun ring(c: Context, t: Int?, from: Int, to: Int): Bitmap {
-    val k = scale(c)
-    val s = 54 * k
-    val w = 4.5f * k
-    val b = Bitmap.createBitmap(s.toInt(), s.toInt(), Bitmap.Config.ARGB_8888)
-    val g = Canvas(b)
-    val pad = w / 2 + 2 * k
-    val box = RectF(pad, pad, s - pad, s - pad)
-    val line = brush { style = Paint.Style.STROKE; strokeWidth = w; strokeCap = Paint.Cap.ROUND; color = 0xFF2F2350.toInt() }
-    g.drawArc(box, 135f, 270f, false, line)
-    if (t == null) return b
-    val sweep = 270f * ((t - 30) / 70f).coerceIn(.04f, 1f)
-    line.shader = SweepGradient(s / 2, s / 2, intArrayOf(from, to, to, from), floatArrayOf(0f, .75f, .87f, 1f)).apply {
-      setLocalMatrix(Matrix().apply { setRotate(135f, s / 2, s / 2) })
-    }
-    line.alpha = 70                                       // мягкое свечение под дугой
-    line.strokeWidth = w + 3 * k
-    g.drawArc(box, 135f, sweep, false, line)
-    line.alpha = 255
-    line.strokeWidth = w
-    g.drawArc(box, 135f, sweep, false, line)
-    return b
-  }
-
   /** Котик по числам из src/catShape.js — меняем вместе. */
   fun cat(c: Context, m: Mood): Bitmap {
     val k = scale(c)
-    val b = Bitmap.createBitmap((60 * k).toInt(), (66 * k).toInt(), Bitmap.Config.ARGB_8888)
+    val b = Bitmap.createBitmap((84 * k).toInt(), (102 * k).toInt(), Bitmap.Config.ARGB_8888)
     val g = Canvas(b)
-    val z = 58 * k / 1090f
-    g.translate((60 * k - 880 * z) / 2 - 185 * z, 7 * k - 80 * z)
+    val z = 98 * k / 1090f
+    g.translate((84 * k - 880 * z) / 2 - 185 * z, 2 * k - 80 * z)
     g.scale(z, z)
     val ear = m.e
     val tipX = 270 - 76 * ear; val tipY = 120 + 62 * ear
