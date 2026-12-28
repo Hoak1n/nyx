@@ -45,7 +45,7 @@ open class NyxWidget : AppWidgetProvider() {
     private const val LOCK = "app.nyx.widget.LOCK"
     private const val ARM_MS = 6_000L
     private const val STUCK_MS = 60_000L
-    private const val TALL = 140        // с такой высоты, dp, помещается высокий вид
+    private const val TALL = 160        // с такой высоты, dp, помещается высокий вид
 
     private fun refresh(c: Context) {
       val conn = Store.load(c) ?: return open(c)
@@ -141,7 +141,7 @@ open class NyxWidget : AppWidgetProvider() {
       return if (f.line == conn.optString("name", "Nyx")) "" else f.line
     }
 
-    private fun build(c: Context, layout: Int, f: Store.Face, face: Bitmap, short: Boolean = false): RemoteViews {
+    private fun build(c: Context, layout: Int, f: Store.Face, face: Bitmap): RemoteViews {
       val tap = { action: String ->
         PendingIntent.getBroadcast(c, 0, Intent(c, NyxWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
       }
@@ -149,7 +149,7 @@ open class NyxWidget : AppWidgetProvider() {
       val cpu = f.cpu?.let { "$it°" } ?: "—"
       val gpu = f.gpu?.let { "$it°" } ?: "—"
       val words = words(c, f)
-      val time = if (f.at == 0L) "" else DateFormat.getTimeFormat(c).format(Date(f.at))
+      val time = if (f.at == 0L) "" else DateFormat.format(if (DateFormat.is24HourFormat(c)) "HH:mm" else "h:mm", Date(f.at)).toString()
       v.setTextViewText(R.id.nyx_cpu, cpu)
       v.setTextViewText(R.id.nyx_gpu, gpu)
       v.setTextColor(R.id.nyx_cpu, color(f.cpu, 88, 94))       // те же пороги, что в src/theme.js
@@ -158,8 +158,6 @@ open class NyxWidget : AppWidgetProvider() {
       bar(v, R.id.nyx_gpu_bar, f.gpu, 80, 86)
       v.setImageViewBitmap(R.id.nyx_face, face)
       v.setTextViewText(R.id.nyx_time, time)
-      v.setTextViewText(R.id.nyx_line, words)
-      v.setViewVisibility(R.id.nyx_line, if (words.isEmpty()) View.GONE else View.VISIBLE)
       if (layout == R.layout.nyx_widget) {
         // в низкой клетке полоски и слова вместе не помещаются
         val bars = if (words.isEmpty()) View.VISIBLE else View.GONE
@@ -169,7 +167,16 @@ open class NyxWidget : AppWidgetProvider() {
         v.setTextViewTextSize(R.id.nyx_gpu, TypedValue.COMPLEX_UNIT_DIP, if ((f.gpu ?: 0) > 99) 19f else 25f)
       }
       if (layout == R.layout.nyx_widget_big) {
-        Store.load(c)?.optJSONObject("texts")?.optString(if (short) "lock" else "lockShort")?.ifEmpty { null }?.let { v.setTextViewText(R.id.nyx_lock_text, it) }
+        // говорит сама кнопка: «Блокирую…», «Нажми ещё раз», «ПК не отвечает»
+        val lock = Store.load(c)?.optJSONObject("texts")?.optString("lockShort")?.ifEmpty { null } ?: c.getString(R.string.nyx_lock_short)
+        v.setTextViewText(R.id.nyx_lock_text, words.ifEmpty { lock })
+        v.setTextViewTextSize(R.id.nyx_lock_text, TypedValue.COMPLEX_UNIT_DIP, if (words.length > 18) 13.5f else 16f)
+        v.setContentDescription(R.id.nyx_lock, if (words.isEmpty()) c.getString(R.string.nyx_lock) else "$words. ${c.getString(R.string.nyx_lock)}")
+        v.setTextViewTextSize(R.id.nyx_cpu, TypedValue.COMPLEX_UNIT_DIP, if ((f.cpu ?: 0) > 99) 20f else 26f)
+        v.setTextViewTextSize(R.id.nyx_gpu, TypedValue.COMPLEX_UNIT_DIP, if ((f.gpu ?: 0) > 99) 20f else 26f)
+      } else {
+        v.setTextViewText(R.id.nyx_line, words)
+        v.setViewVisibility(R.id.nyx_line, if (words.isEmpty()) View.GONE else View.VISIBLE)
       }
       // для тех, кому экран читает телефон: иначе прочтёт только «Обновить»
       v.setContentDescription(R.id.nyx_refresh, "CPU $cpu, GPU $gpu, $words $time. ${c.getString(R.string.nyx_refresh)}")
@@ -177,7 +184,9 @@ open class NyxWidget : AppWidgetProvider() {
       v.setOnClickPendingIntent(R.id.nyx_time, tap(REFRESH))
       v.setOnClickPendingIntent(R.id.nyx_lock, tap(LOCK))
       c.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
-        v.setOnClickPendingIntent(R.id.nyx_root, PendingIntent.getActivity(c, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        val app = PendingIntent.getActivity(c, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        v.setOnClickPendingIntent(R.id.nyx_root, app)
+        v.setOnClickPendingIntent(R.id.nyx_face, app)
       }
       return v
     }
@@ -188,12 +197,20 @@ open class NyxWidget : AppWidgetProvider() {
       val ids = ids(c)
       if (ids.isEmpty()) return
       val f = Store.face(c)
-      val face = Art.cat(c, mood(c, f))
-      val slim = build(c, R.layout.nyx_widget, f, face)
-      val big = build(c, R.layout.nyx_widget_big, f, face)
+      val mood = mood(c, f)
+      val peek = Art.peek(c, mood)
+      val slim = build(c, R.layout.nyx_widget, f, Art.cat(c, mood))
+      val big = build(c, R.layout.nyx_widget_big, f, peek)
       val m = AppWidgetManager.getInstance(c)
       if (Build.VERSION.SDK_INT >= 31) {
-        m.updateAppWidget(ids, RemoteViews(mapOf(SizeF(180f, 50f) to slim, SizeF(230f, TALL.toFloat()) to build(c, R.layout.nyx_widget_big, f, face, true), SizeF(272f, TALL.toFloat()) to big)))
+        // узкая клетка — кот и цифры мельче
+        val tight = build(c, R.layout.nyx_widget_big, f, peek).apply {
+          setViewLayoutWidth(R.id.nyx_center, 98f, TypedValue.COMPLEX_UNIT_DIP)
+          for ((id, t) in listOf(R.id.nyx_cpu to f.cpu, R.id.nyx_gpu to f.gpu)) setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, if ((t ?: 0) > 99) 18f else 23f)
+        }
+        // места много — кот крупнее
+        val huge = build(c, R.layout.nyx_widget_big, f, peek).apply { setViewLayoutWidth(R.id.nyx_center, 158f, TypedValue.COMPLEX_UNIT_DIP) }
+        m.updateAppWidget(ids, RemoteViews(mapOf(SizeF(180f, 50f) to slim, SizeF(220f, TALL.toFloat()) to tight, SizeF(258f, TALL.toFloat()) to big, SizeF(300f, 215f) to huge)))
         return
       }
       for (id in ids) {

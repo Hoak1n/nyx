@@ -27,13 +27,23 @@ object Art {
   private fun brush(f: Paint.() -> Unit) = Paint(Paint.ANTI_ALIAS_FLAG).apply(f)
   private fun mix(a: Float, b: Float, k: Float) = a + (b - a) * k
 
-  /** Котик по числам из src/catShape.js — меняем вместе. */
+  /** Кот целиком. */
   fun cat(c: Context, m: Mood): Bitmap {
     val k = scale(c)
-    val b = Bitmap.createBitmap((84 * k).toInt(), (102 * k).toInt(), Bitmap.Config.ARGB_8888)
+    return paint(m, (84 * k).toInt(), (102 * k).toInt(), 98 * k / 1090f) { z -> translate((84 * k - 880 * z) / 2 - 185 * z, 2 * k - 80 * z) }
+  }
+
+  /** Кот выглядывает: до носа, ниже его закрывает кнопка. */
+  fun peek(c: Context, m: Mood): Bitmap {
+    val z = 150 * scale(c).coerceAtMost(2.3f) / 1020f
+    return paint(m, (1020 * z).toInt(), (875 * z).toInt(), z) { translate(-115 * z, -60 * z) }
+  }
+
+  /** Числа — из src/catShape.js, меняем вместе. */
+  private fun paint(m: Mood, w: Int, h: Int, z: Float, place: Canvas.(Float) -> Unit): Bitmap {
+    val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val g = Canvas(b)
-    val z = 98 * k / 1090f
-    g.translate((84 * k - 880 * z) / 2 - 185 * z, 2 * k - 80 * z)
+    g.place(z)
     g.scale(z, z)
     val ear = m.e
     val tipX = 270 - 76 * ear; val tipY = 120 + 62 * ear

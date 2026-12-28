@@ -3,7 +3,7 @@
   <string name="nyx_widget_about">Температура ПК и кнопка блокировки</string>
   <string name="nyx_lock">Заблокировать ПК</string>
   <string name="nyx_widget_big">Nyx: высокий</string>
-  <string name="nyx_widget_big_about">То же, но выше: большой котик и широкая кнопка</string>
+  <string name="nyx_widget_big_about">То же, но выше: кот выглядывает из-за широкой кнопки</string>
   <string name="nyx_lock_short">Заблокировать</string>
   <string name="nyx_tile">Блок ПК</string>
   <string name="nyx_refresh">Обновить</string>
