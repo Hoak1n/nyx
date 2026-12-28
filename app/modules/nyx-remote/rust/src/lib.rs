@@ -65,6 +65,9 @@ pub fn public_id(secret: &[u8; 32]) -> String {
 /// Открыть дорогу; уже открыта к этому ПК — вернуть её же. Возвращает порт на 127.0.0.1.
 pub fn start(secret: &[u8; 32], pc: &str) -> Result<u16, String> {
     let pc: EndpointId = pc.parse().map_err(|_| "номер ПК".to_string())?;
+    // приложение и виджет могут прийти разом: второй должен получить ту же дорогу, а не закрыть её первому
+    static OPENING: Mutex<()> = Mutex::new(());
+    let _one = OPENING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(t) = now().as_ref().filter(|t| t.road.pc == pc && t.road.secret == *secret) {
         t.road.used.store(clock(), Ordering::Relaxed);
         return Ok(t.road.port);

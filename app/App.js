@@ -30,8 +30,9 @@ import { C, F } from './src/theme';
 import { cameBack, fromPc, T } from './src/lang';
 import { getPrefs, usePrefs } from './src/prefs';
 import { stopTransfers } from './src/jobs';
-import { api } from './src/api';
+import { api, onStatus } from './src/api';
 import { useRemote } from './src/remote';
+import { feedWidget, useWidget } from './src/widget';
 
 const TABS = [
   { key: 'home', label: T('Главная'), icon: 'home' },
@@ -42,6 +43,7 @@ const TABS = [
 
 // один раз при запуске: убрать временные кадры, оставшиеся от старых версий
 cleanOldPreviews();
+onStatus(feedWidget);
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({ Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_900Black });
@@ -99,6 +101,7 @@ export default function App() {
   }, []);
   const onHostChange = useCallback((host) => patchConn(connRef.current?.deviceId, { host }), [patchConn]);
   useRemote(conn, patchConn, api.remoteHello);
+  useWidget(conn);
 
   const openFiles = useCallback(() => { setSettingsOpen(false); setPluginOpen(null); setFilesOpen(true); setTab('more'); }, []);
   // «Ещё» ещё раз — к её началу; с других вкладок возвращаемся туда, где были, если в настройках не выбрано иначе

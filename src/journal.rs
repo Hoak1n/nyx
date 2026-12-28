@@ -153,6 +153,7 @@ fn folder(body: &Value) -> String {
 fn describe(path: &str, body: &Value, r: &Value, dev: &Value) -> Option<(String, &'static str)> {
     let k = |text: String, kind: &'static str| Some((text, kind));
     match path {
+        "status" if body["widget"] == true => None, // виджет спрашивает сам каждые полчаса — это не человек
         "status" => once(dev, "hello", 900.0, true).then(|| ("Телефон подключился к ПК".into(), "device")),
         "power/lock" => k("Блокировка ПК".into(), "power"),
         "power/sleep" => k("Спящий режим".into(), "power"),

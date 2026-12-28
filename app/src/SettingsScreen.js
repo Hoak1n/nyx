@@ -11,6 +11,7 @@ import { canRemote, useRoute } from './remote';
 import { useSaver } from './saver';
 import { loadPref, savePref } from './storage';
 import { C, F } from './theme';
+import { addLockTile, hasWidget, pinWidget } from './widget';
 
 const SAVER = [['off', T('Выкл')], ['on', T('Вкл')], ['auto', T('Авто')]];
 // имя языка — на нём самом: так его найдёт и тот, кто не читает на текущем
@@ -31,6 +32,7 @@ export default function SettingsScreen({ conn, onBack, onEditHome, alertsOn, set
   const page = useRef(null), back = useRef(cameBack && !wasBack);
   const toLang = () => { if (back.current) { back.current = false; wasBack = true; page.current?.scrollToEnd({ animated: false }); } };
   const [lockText, setLockText] = useState('');
+  const [hint, setHint] = useState({});        // Android не показал свой вопрос — подсказываем, как поставить руками
   const [lang, pickLang] = useState(langPref);
   const changeLang = (k) => { if (k !== lang) { pickLang(k); setLang(k).catch(() => pickLang(lang)); } };
   useEffect(() => { loadPref('fps', 0).then((v) => setFps(v === 15 || v === 30 || v === 60 ? v : 0)); }, []);
@@ -67,6 +69,16 @@ export default function SettingsScreen({ conn, onBack, onEditHome, alertsOn, set
           <Toggle text={T('«Ещё» всегда с начала')} sub={T('Иначе вкладка помнит, что на ней было открыто')} value={p.moreFresh} onChange={(moreFresh) => setPref({ moreFresh })} />
           <Toggle text={T('Вибрация при нажатии')} value={p.haptic} onChange={(haptic) => setPref({ haptic })} />
         </Card>
+
+        {hasWidget ? (
+          <Card title={T('Без открытия Nyx')}>
+            <Go text={T('Виджет на главный экран')} sub={hint.pin || T('Температура ПК и кнопка блокировки')}
+                onPress={() => setHint((h) => ({ ...h, pin: pinWidget() ? '' : T('Удерживай пустое место на главном экране телефона → «Виджеты» → Nyx') }))} />
+            <Go text={T('Кнопка в шторке')} sub={hint.tile || T('«Заблокировать ПК» рядом с Wi-Fi и фонариком')}
+                onPress={() => setHint((h) => ({ ...h, tile: addLockTile() ? '' : T('Открой шторку, нажми «Изменить» и перетащи кнопку «Заблокировать ПК» наверх') }))} />
+            {p.appLock ? <Text style={s.sub}>{T('Они работают и без отпечатка: показывают только температуру и умеют только блокировать')}</Text> : null}
+          </Card>
+        ) : null}
 
         <Card title={T('Экран ПК')}>
           <Label text={T('Плавность, кадров в секунду')} />
@@ -112,6 +124,12 @@ export default function SettingsScreen({ conn, onBack, onEditHome, alertsOn, set
 }
 
 const Card = ({ title, children }) => <View style={s.card}><Text style={s.cardTitle}>{title}</Text>{children}</View>;
+const Go = ({ text, sub, onPress }) => (
+  <PressScale style={s.row} scaleTo={0.98} onPress={onPress} accessibilityRole="button">
+    <View style={{ flex: 1 }}><Text style={s.name}>{text}</Text><Text style={s.sub}>{sub}</Text></View>
+    <Icon name="chevron" color={C.dim} size={20} />
+  </PressScale>
+);
 const Label = ({ text, sub }) => <View style={s.label}><Text style={s.name}>{text}</Text>{sub ? <Text style={s.sub}>{sub}</Text> : null}</View>;
 
 export function Seg({ items, value, onChange }) {

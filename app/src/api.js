@@ -140,6 +140,9 @@ async function connect(target, path, body) {
 }
 
 export let pcFiles = {};
+let tell = null;
+/** Каждую свежую сводку отдаём и сюда (виджет). */
+export const onStatus = (f) => { tell = f; };
 export const api = {
   ping: (conn, timeout) => ping(conn, timeout),
   pair: (target, code) => connect(target, 'pair', { code }),
@@ -148,6 +151,7 @@ export const api = {
     const st = await call(conn, 'status');
     lastStatus = { pk: conn.pcPk, at: Date.now(), st };
     learn(conn, st.remote, api.remoteHello);
+    tell?.(conn, st);
     return st;
   },
   // то же, но если экран только что спрашивал — берём его ответ, а не беспокоим ПК ещё раз

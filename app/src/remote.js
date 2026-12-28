@@ -51,7 +51,7 @@ let turn = Promise.resolve();        // открываем и закрываем
 const inTurn = (f) => { const p = turn.then(f); turn = p.catch(() => {}); return p; };
 const secrets = new Map();
 // свой ключ для iroh, из ключа телефона: по нему ключ телефона не восстановить
-function secretOf(conn) {
+export function secretOf(conn) {
   if (!secrets.has(conn.sk)) {
     const what = utf8('nyx-remote-1'), sk = unb64(conn.sk);
     const all = new Uint8Array(what.length + sk.length);
