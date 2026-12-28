@@ -34,6 +34,9 @@ function setRoute(p) {
   route = next;
   subs.forEach((f) => f());
 }
+// Последний известный домашний адрес по номеру телефона: у идущей передачи conn старый, а роутер мог дать ПК новый адрес
+const hostNow = new Map();
+const hostOf = (conn) => (conn.deviceId && hostNow.get(conn.deviceId)) || conn.host;
 /** Адрес для того, кто ходит к ПК сам (экран). */
 export const originOf = (conn, r) => (r.away && r.dev === conn.deviceId ? `http://127.0.0.1:${r.port}` : baseUrl(conn.host, conn.port));
 export const useRoute = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => route);
@@ -81,10 +84,14 @@ async function hears(conn, base, ms) {
 }
 
 // ---------- где ПК сейчас
+let heard = 0;             // когда ПК в последний раз ответил через интернет: дорога жива, просто занята большим файлом
+/** Запрос прошёл. */
+export const answered = (away) => { if (away) heard = Date.now(); };
 let finding = null, rest = 0, misses = 0, cell = false, homes = [];      // cell — ищем по мобильному интернету
 let patch = () => {};          // записать новое о ПК в подключение (адрес, номер)
 
 function goHome(conn, host) {
+  hostNow.set(conn.deviceId, host);
   setRoute({ dev: conn.deviceId, away: false, port: 0, metered: false });
   if (host !== conn.host) patch(conn, { host });
   // начатое ещё едет старой дорогой — даём доехать
@@ -95,7 +102,7 @@ async function look(conn) {
   const net = await Network.getNetworkStateAsync().catch(() => ({}));
   const none = net.type === Network.NetworkStateType.NONE;
   if (none) return false;
-  const hosts = [...new Set([conn.host, ...homes])];
+  const hosts = [...new Set([hostOf(conn), conn.host, ...homes])];
   cell = net.type === Network.NetworkStateType.CELLULAR;
   // по мобильному интернету домашний адрес не ответит; Tailscale (100.x) — может
   const near = cell ? hosts.filter((h) => !HOME_IP.test(h)) : hosts;
@@ -110,7 +117,7 @@ async function look(conn) {
     const before = opened;
     const port = await openRoad(conn);
     const old = !!port && port === before;
-    if (port && await hears(conn, `http://127.0.0.1:${port}`, old ? AWAY_MS / 3 : AWAY_MS)) {
+    if (port && await hears(conn, `http://127.0.0.1:${port}`, old && Date.now() - heard > 15e3 ? AWAY_MS / 3 : AWAY_MS)) {
       setRoute({ dev: conn.deviceId, away: true, port, metered: metered() });
       return true;
     }
@@ -139,7 +146,7 @@ let asked = 0;
 export async function where(conn) {
   asked = Date.now();
   // далеко и в прошлый раз не нашли: во время передышки не беспокоим ни сеть, ни батарею, потом ищем снова
-  if (conn.remoteId && conn.deviceId && misses && !finding && (isAway(conn) || (cell && HOME_IP.test(conn.host)))) {
+  if (conn.remoteId && conn.deviceId && misses && !finding && (isAway(conn) || (cell && HOME_IP.test(hostOf(conn))))) {
     if (Date.now() < rest) return null;
     find(conn);
   }
@@ -148,7 +155,7 @@ export async function where(conn) {
     const r = await Promise.race([finding, new Promise((done) => setTimeout(done, WAIT_MS, slow))]);
     if (r === slow || (!r && (isAway(conn) || cell))) return null;
   }
-  if (!isAway(conn)) return { base: baseUrl(conn.host, conn.port), away: false };
+  if (!isAway(conn)) return { base: baseUrl(hostOf(conn), conn.port), away: false };
   // свернули — дорогу закрыли, а запрос всё же пришёл (уведомления Steam)
   const port = await openRoad(conn).catch(() => 0);
   if (!port) { lost(conn); return null; }
@@ -182,6 +189,7 @@ export async function learn(conn, remote, hello) {
 export function useRemote(conn, save, hello) {
   const id = conn?.remoteId, dev = conn?.deviceId;
   useEffect(() => { patch = (c, p) => save(c.deviceId, p); return () => { patch = () => {}; }; }, [save]);
+  useEffect(() => { if (dev && conn?.host) hostNow.set(dev, conn.host); }, [dev, conn?.host]);
   useEffect(() => {
     if (!id || !dev || conn.needsKey || !canRemote()) {
       setRoute({ dev: null, away: false, port: 0, metered: false });
@@ -209,6 +217,7 @@ export function useRemote(conn, save, hello) {
       if (now === was) return;
       was = now;
       cell = false;            // новая сеть — узнаем заново
+      heard = 0;
       try { Native.networkChanged(); } catch { /* */ }
       if (route.away) setRoute({ metered: metered() });
       clearTimeout(home);

@@ -395,7 +395,7 @@ pub fn codec_string(d: &[u8]) -> Option<String> {
 pub enum Grab {
     Nothing,
     Pointer, // двинулся только курсор
-    Image,
+    Image { small: bool }, // small — изменилась мелочь
 }
 
 /// Почему не вышло начать: экран временно недоступен или кодировщик не подходит.
@@ -421,6 +421,24 @@ pub struct Pipeline {
     enc: Encoder,
     pub size: (u32, u32),
     fps: u32,
+}
+
+/// Изменилась мелочь — мигнул курсор в тексте, сменились секунды на часах: меньше сотой доли экрана и ничего не сдвинулось.
+/// Windows не сказала — считаем изменение большим.
+fn small_change(dup: &IDXGIOutputDuplication, (w, h): (u32, u32)) -> bool {
+    let (mut moves, mut rects, mut n) = ([DXGI_OUTDUPL_MOVE_RECT::default(); 1], [RECT::default(); 32], 0u32);
+    unsafe {
+        if dup.GetFrameMoveRects(size_of_val(&moves) as u32, moves.as_mut_ptr(), &mut n).is_err() || n > 0
+            || dup.GetFrameDirtyRects(size_of_val(&rects) as u32, rects.as_mut_ptr(), &mut n).is_err() {
+            return false;
+        }
+    }
+    is_small(&rects[..(n as usize / size_of::<RECT>()).min(rects.len())], (w, h))
+}
+
+fn is_small(rects: &[RECT], (w, h): (u32, u32)) -> bool {
+    let area: i64 = rects.iter().map(|r| (r.right - r.left).max(0) as i64 * (r.bottom - r.top).max(0) as i64).sum();
+    !rects.is_empty() && area * 100 < w as i64 * h as i64
 }
 
 fn fit((w, h): (u32, u32)) -> (u32, u32) {
@@ -494,6 +512,7 @@ impl Pipeline {
                     Err(e) => return Err(e),
                 }
                 let fresh = info.LastPresentTime != 0; // 0 — двинулся только курсор
+                let small = fresh && filled && small_change(dup, self.gpu.size); // спрашивать можно только до ReleaseFrame
                 // повёрнутый экран через GDI не заполнить (seed) — берём и первый «пустой» кадр
                 let copied = match (&res, fresh || (!filled && self.turned)) {
                     (Some(r), true) => r.cast::<ID3D11Texture2D>().map(|t| self.gpu.ctx.CopyResource(&self.last, &t)),
@@ -504,9 +523,9 @@ impl Pipeline {
                 copied?;
                 if fresh || (!filled && self.turned) {
                     self.filled = true;
-                    return Ok(Grab::Image);
+                    return Ok(Grab::Image { small });
                 }
-                Ok(if self.seed()? == Grab::Image { Grab::Image } else { Grab::Pointer })
+                Ok(match self.seed()? { Grab::Nothing => Grab::Pointer, g => g })
             },
             Source::Pattern(n) => {
                 *n += 1;
@@ -524,7 +543,7 @@ impl Pipeline {
                 fill(0, h / 2, w, 100, [40, 160, 40, 255]);
                 fill(x, h / 2, 100, 100, [220, 60, 60, 255]);
                 self.filled = true;
-                Ok(Grab::Image)
+                Ok(Grab::Image { small: false })
             }
         }
     }
@@ -538,7 +557,7 @@ impl Pipeline {
         let px = crate::screen::grab_bgra(w as i32, h as i32).ok_or_else(|| fail("экран не снять"))?;
         unsafe { self.gpu.ctx.UpdateSubresource(&self.last, 0, None, px.as_ptr() as *const _, w * 4, 0) };
         self.filled = true;
-        Ok(Grab::Image)
+        Ok(Grab::Image { small: false })
     }
 
     pub fn ready(&self) -> bool {
@@ -577,6 +596,10 @@ mod tests {
         assert_eq!(fit((2560, 1440)), (1920, 1080));
         assert_eq!(fit((3440, 1440)), (1920, 804));
         assert_eq!(fit((1366, 768)), (1366, 768));
+        let r = |w, h| RECT { left: 10, top: 10, right: 10 + w, bottom: 10 + h };
+        assert!(is_small(&[r(2, 20), r(100, 30)], (1920, 1080))); // курсор в тексте и часы
+        assert!(!is_small(&[r(2, 20), r(300, 100)], (1920, 1080)));
+        assert!(!is_small(&[], (1920, 1080))); // не знаем, что изменилось
         let d = [0, 0, 0, 1, 0x67, 0x42, 0xC0, 0x1F, 0, 0, 1, 0x68, 1, 0, 0, 1, 0x65, 9];
         assert_eq!(nal_types(&d).collect::<Vec<_>>(), [7, 8, 5]);
         assert_eq!(codec_string(&d).unwrap(), "avc1.42c01f");

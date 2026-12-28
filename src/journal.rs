@@ -9,6 +9,8 @@ use crate::config::lk;
 
 const KEEP_S: i64 = 30 * 24 * 3600;
 const KEEP_N: usize = 2000;
+const KEEP_UNKNOWN: usize = 100; // из них об отказах неизвестным: иначе за сутки-двое флуда они вытеснили бы всё остальное
+const UNKNOWN: &str = " с неизвестн";
 
 #[derive(Clone)]
 struct Item {
@@ -252,5 +254,34 @@ pub fn note_unknown(host: &str) {
         who += " и др.";
     }
     let text = if n == 1 { "Отклонён запрос с неизвестного устройства".to_string() } else { format!("Отклонено запросов с неизвестных устройств: {n}") };
+    forget_unknown(items(&mut lk(&J)));
     add(&who, &text, "warn");
+}
+
+/// Освободить место для ещё одной записи об отказе неизвестным.
+fn forget_unknown(list: &mut VecDeque<Item>) {
+    let is = |i: &Item| i.kind == "warn" && i.text.contains(UNKNOWN);
+    let mut extra = (list.iter().filter(|i| is(i)).count() + 1).saturating_sub(KEEP_UNKNOWN);
+    list.retain(|i| {
+        let drop = extra > 0 && is(i);
+        extra -= drop as usize;
+        !drop
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_do_not_push_out_history() {
+        let item = |text: &str, kind: &str| Item { t: 0, dev: String::new(), text: text.into(), kind: kind.into() };
+        let mut l: VecDeque<Item> = [item("Спящий режим", "power")].into();
+        l.extend((0..KEEP_UNKNOWN + 5).map(|_| item("Отклонено запросов с неизвестных устройств: 7", "warn")));
+        l.push_back(item("Отклонён запрос с неизвестного устройства", "warn"));
+        l.push_back(item("Отказано в доступе к закрытой папке: C", "warn"));
+        forget_unknown(&mut l);
+        assert_eq!(l.len(), KEEP_UNKNOWN - 1 + 2);
+        assert!(l[0].kind == "power" && l.back().unwrap().text.starts_with("Отказано"));
+    }
 }

@@ -551,7 +551,9 @@ fn video_loop(hub: &Hub) {
                 return Ok(());
             }
             match p.grab(Duration::from_millis(if p.busy() { 1 } else { 12 }))? {
-                video::Grab::Image => (dirty, refine) = (true, 4),
+                // после мелочи хватит одного повтора: каждый — почти целый кадр, и курсор, мигающий в тексте, слал бы их без конца.
+                // max — чтобы он не отменил дочистку после большого движения
+                video::Grab::Image { small } => (dirty, refine) = (true, if small { refine.max(1) } else { 4 }),
                 video::Grab::Pointer if !dirty => due = Instant::now() + gap,
                 _ => {}
             }

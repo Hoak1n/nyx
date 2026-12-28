@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { api } from './api';
+import { far } from './remote';
 import { loadPref, savePref } from './storage';
 import { T } from './lang';
 
@@ -27,6 +28,8 @@ export function usePlugins(conn, notifyOn, visible) {
     let alive = true, timer = null, running = false;
     const check = async () => {
       if (!alive || running) return;
+      // свёрнуты и не дома — связь через интернет ради плагинов не держим; вернутся в приложение — спросим сразу
+      if (far() && AppState.currentState !== 'active') return;
       running = true;
       try {
         const r = await api.pluginsList(conn);

@@ -839,6 +839,7 @@ fn file_size(v: Option<&Value>) -> Res<u64> {
 struct Upload {
     dev: String,
     offer: String,
+    asked: String, // имя, как его назвал телефон
     part: PathBuf,
     size: u64,
     got: AtomicU64,
@@ -891,8 +892,19 @@ impl Uploads {
 
     pub fn start(&self, offers: &Offers, folder: &Path, dev: &str, name: &str, size: Option<&Value>, mime: &str, offer: &str) -> Res<Value> {
         let size = file_size(size)?;
+        if let Some(r) = self.same(dev, name, size, offer) {
+            return Ok(r);
+        }
         let i = offers.take(dev, offer, name, size)?; // без «Принять» на ПК — ни байта
         self.begin(folder, dev, name, size, mime, offer).inspect_err(|_| offers.give_back(offer, i))
+    }
+
+    /// Телефон просит то же самое ещё раз: ответ до него не дошёл. Ничего ещё не прислано — отдаём ту же загрузку.
+    fn same(&self, dev: &str, name: &str, size: u64, offer: &str) -> Option<Value> {
+        let items = lk(&self.items);
+        let (id, u) = items.iter().find(|(_, u)| u.dev == dev && u.offer == offer && u.asked == name && u.size == size && u.got.load(Ordering::Relaxed) == 0)?;
+        let name = u.io.try_lock().ok()?.clone()?; // занято — уже пишут, значит ответ дошёл
+        Some(json!({"id": id, "name": name, "chunk": CHUNK}))
     }
 
     fn begin(&self, folder: &Path, dev: &str, name: &str, size: u64, mime: &str, offer: &str) -> Res<Value> {
@@ -906,6 +918,7 @@ impl Uploads {
         if items.values().filter(|u| u.dev == dev).count() >= 4 {
             return Err(conflict("Слишком много загрузок сразу"));
         }
+        let asked = name.to_string();
         let mut name = clean_name(name);
         if splitext(&name).1.is_empty() {
             name += ext_of_mime(mime);
@@ -916,7 +929,7 @@ impl Uploads {
         mark_from_internet(&part); // метка переедет вместе с файлом
         let id = hex::encode(random_bytes(16));
         items.insert(id.clone(), Arc::new(Upload {
-            dev: dev.into(), offer: offer.into(), part, size, got: AtomicU64::new(0), seen: AtomicU64::new(unix()), io: Mutex::new(Some(name.clone())),
+            dev: dev.into(), offer: offer.into(), asked, part, size, got: AtomicU64::new(0), seen: AtomicU64::new(unix()), io: Mutex::new(Some(name.clone())),
         }));
         Ok(json!({"id": id, "name": name, "chunk": CHUNK}))
     }
@@ -1126,9 +1139,7 @@ impl Outbox {
         self.with(|items| {
             let mut added = vec![];
             for (path, size) in files {
-                if items.iter().any(|i| i.path == path) {
-                    continue;
-                }
+                items.retain(|i| i.path != path); // перетащили снова — файл могли обновить: для телефона он новый
                 if items.len() >= OUT_MAX {
                     break;
                 }
@@ -1154,7 +1165,8 @@ impl Outbox {
 
     pub fn list(&self) -> Vec<Value> {
         let mut v = self.with(|items| {
-            items.retain(|i| i.path.is_file());
+            // размер — сегодняшний: файл могли дописать, а по старому телефон скачал бы только начало
+            items.retain_mut(|i| std::fs::metadata(&i.path).is_ok_and(|m| { i.size = m.len(); m.is_file() }));
             items.clone()
         });
         v.sort_by(|a, b| b.added.total_cmp(&a.added));
@@ -1256,8 +1268,13 @@ mod tests {
         assert_eq!(start("other", "a.txt", 3, &id), 409);
         assert_eq!(start("d", "b.txt", 3, &id), 409);
         assert_eq!(start("d", "a.txt", 4, &id), 409);
-        assert_eq!(start("d", "a.txt", 3, &id), 200);
-        assert_eq!(start("d", "a.txt", 3, &id), 409); // второй раз — нет
+        let begin = || u.start(&o, &t.0, "d", "a.txt", Some(&json!(3)), "", &id);
+        let first = begin().ok().unwrap();
+        assert_eq!(begin().ok().unwrap(), first); // ответ потерялся, телефон повторил — та же загрузка, а не вторая
+        assert_eq!(std::fs::read_dir(&t.0).unwrap().count(), 1);
+        assert_eq!(start("other", "a.txt", 3, &id), 409); // чужому телефону её не отдаём
+        u.put(&o, "d", first["id"].as_str().unwrap(), 0, b"a").ok().unwrap();
+        assert_eq!(start("d", "a.txt", 3, &id), 409); // файл уже пошёл — второй раз нет
         for bad in [json!([]), json!("x"), json!([{"name": 1, "size": 1}]), json!([{"name": "a", "size": -1}]), json!([{"name": "a", "size": true}])] {
             assert_eq!(code(o.offer("d", "Тел", Some(&bad))), 409);
         }
@@ -1409,6 +1426,21 @@ mod tests {
         assert_eq!(code(o.read("nope", 0)), 404);
         let again = Outbox::new(Some(store)); // после перезапуска список на месте
         assert_eq!(again.list()[0]["got"], true);
+        let first = id.clone();
+        std::fs::write(&p, b"xyz-longer").unwrap();
+        assert_eq!(again.list()[0]["size"], 10); // файл дописали — размер новый
+        let st = again.stage(&[s(&p)]);
+        assert_eq!(again.commit(st["id"].as_str().unwrap()), ["send.bin"]); // перетащили снова — отправляем снова
+        let l = again.list();
+        assert_eq!((l.len(), &l[0]["got"], &l[0]["size"]), (1, &json!(false), &json!(10)));
+        assert_eq!(code(again.read(&first, 0)), 404);
+        std::fs::write(&p, b"xyz-even-longer").unwrap(); // телефон ещё не скачал, а файл снова обновили
+        assert_eq!(again.list()[0]["size"], 15);
+        let st = again.stage(&[s(&p)]);
+        assert_eq!(again.commit(st["id"].as_str().unwrap()), ["send.bin"]);
+        assert_eq!(again.list().len(), 1); // второй записи нет
+        assert_ne!(again.list()[0]["id"], l[0]["id"]);
+        let id = again.list()[0]["id"].as_str().unwrap().to_string();
         assert!(again.remove(&id));
         assert_eq!(code(again.read(&id, 0)), 404);
     }

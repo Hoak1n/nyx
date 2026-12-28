@@ -90,7 +90,7 @@ export async function upload(conn, { file, uri, name, size, offer }, { onProgres
   const src = file || new File(uri);          // File из выбора файлов уже несёт право на чтение
   if (!(size > 0) && !offer) size = src.size;       // выбор файла не всегда знает размер (с offer — как подтвердили)
   if (!(size >= 0)) throw new Error(T('Не получилось узнать размер файла'));
-  const start = await api.fileStart(conn, name, size, src.type || null, offer);
+  const start = await again(() => api.fileStart(conn, name, size, src.type || null, offer), cancelled, guard);
   const h = src.open(FileMode.ReadOnly);
   try {
     let off = 0, stuck = 0;

@@ -4,7 +4,7 @@
 import * as Device from 'expo-device';
 import { b64, fromUtf8, newKeyPair, open, seal, sharedKey, utf8 } from './crypto';
 import { fromPc, T } from './lang';
-import { baseUrl, DEFAULT_PORT, learn, lost, where } from './remote';
+import { answered, baseUrl, DEFAULT_PORT, learn, lost, where } from './remote';
 
 export { baseUrl, DEFAULT_PORT };
 const TIMEOUT_MS = 4000;
@@ -38,6 +38,7 @@ async function http(conn, path, init, timeout) {
   try {
     const res = await fetch(to.base + path, { ...init, signal: ctrl.signal });
     const body = new Uint8Array(await res.arrayBuffer());
+    answered(to.away);
     return { status: res.status, ok: res.ok, type: res.headers.get('content-type') || '', body };
   } catch {
     lost(conn);

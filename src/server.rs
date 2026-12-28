@@ -25,6 +25,10 @@ pub const VERSION: &str = match option_env!("NYX_TEST_VERSION") { Some(v) if cfg
 pub static MARK: &[u8] = concat!("nyx-version=", env!("CARGO_PKG_VERSION"), ";").as_bytes(); // по ней tools/release.py узнаёт версию exe
 const MAX_BODY: usize = 64 * 1024; // самый большой честный запрос — пара сотен байт
 const MAX_BIN: usize = crate::files::CHUNK + 4096; // /api/xb: кусок файла + заголовок и шифр
+static BIN_DOOR: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(16); // столько кусков разом держим в памяти
+const BIN_EACH: usize = 4; // из них с одного адреса: иначе чужой занял бы все места, и свой телефон ждал бы вечно
+static BIN_FROM: std::sync::Mutex<Vec<std::net::IpAddr>> = std::sync::Mutex::new(vec![]);
+const BIN_WAIT: std::time::Duration = std::time::Duration::from_secs(35); // телефон сам ждёт не дольше 30 с
 
 /// Ошибка для телефона: код + понятный текст (приходит внутри шифрованного ответа).
 pub struct ApiErr(pub u16, pub String);
@@ -210,6 +214,28 @@ fn handle(ctx: &Ctx, host: &str, away: bool, body: &[u8]) -> Response {
     }
 }
 
+/// Место для куска файла с этого адреса; освобождается само, даже если телефон пропал.
+struct Seat(std::net::IpAddr);
+impl Seat {
+    fn take(ip: std::net::IpAddr) -> Option<Seat> {
+        let mut g = crate::config::lk(&BIN_FROM);
+        // из интернета (0.0.0.0) сюда попадают только свои телефоны, и адрес у них общий — их не делим
+        if !ip.is_unspecified() && g.iter().filter(|x| **x == ip).count() >= BIN_EACH {
+            return None;
+        }
+        g.push(ip);
+        Some(Seat(ip))
+    }
+}
+impl Drop for Seat {
+    fn drop(&mut self) {
+        let mut g = crate::config::lk(&BIN_FROM);
+        if let Some(i) = g.iter().position(|x| *x == self.0) {
+            g.swap_remove(i);
+        }
+    }
+}
+
 /// Двоичный запрос — только кусок файла (в 1,8 раза меньше трафика, чем через JSON).
 async fn secure_bin(State(ctx): State<Arc<Ctx>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, req: Request<Body>) -> Response {
     let fail = |_| deny(StatusCode::INTERNAL_SERVER_ERROR, "Ошибка сервера");
@@ -222,8 +248,13 @@ async fn secure_bin(State(ctx): State<Arc<Ctx>>, ConnectInfo(peer): ConnectInfo<
         Ok(None) => return deny(StatusCode::UNAUTHORIZED, "Этот телефон отключён от ПК. Подключись заново."),
         Err(e) => return fail(e),
     };
-    let Ok(raw) = axum::body::to_bytes(req.into_body(), MAX_BIN).await else {
-        return deny(StatusCode::PAYLOAD_TOO_LARGE, "bad request");
+    // номер телефона виден в сети открыто: чужой мог бы начать тысячи таких запросов, не дослать и съесть всю память
+    let Some(_seat) = Seat::take(peer.ip()) else { return deny(StatusCode::SERVICE_UNAVAILABLE, "bad request") };
+    let Ok(_place) = BIN_DOOR.acquire().await else { return deny(StatusCode::SERVICE_UNAVAILABLE, "bad request") };
+    let raw = match tokio::time::timeout(BIN_WAIT, axum::body::to_bytes(req.into_body(), MAX_BIN)).await {
+        Ok(Ok(raw)) => raw,
+        Ok(Err(_)) => return deny(StatusCode::PAYLOAD_TOO_LARGE, "bad request"),
+        Err(_) => return deny(StatusCode::REQUEST_TIMEOUT, "bad request"),
     };
     tokio::task::spawn_blocking(move || handle_bin(&ctx, &host, &dev, &raw)).await.unwrap_or_else(fail)
 }
@@ -281,5 +312,22 @@ fn do_pair(ctx: &Ctx, path: &str, body: &Value, host: &str, pk: &[u8]) -> Result
         } else {
             "Неверный пароль."
         })),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_address_does_not_take_all_seats() {
+        let ip = |n| std::net::IpAddr::from([10, 9, 8, n]);
+        let mut held: Vec<Seat> = (0..BIN_EACH).map(|_| Seat::take(ip(1)).unwrap()).collect();
+        assert!(Seat::take(ip(1)).is_none());
+        assert!(Seat::take(ip(2)).is_some()); // свой телефон проходит
+        held.pop();
+        assert!(Seat::take(ip(1)).is_some()); // место освободилось
+        let away = std::net::IpAddr::from([0, 0, 0, 0]);
+        let _all: Vec<Seat> = (0..BIN_EACH + 1).map(|_| Seat::take(away).unwrap()).collect();
     }
 }
