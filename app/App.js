@@ -14,6 +14,7 @@ import SystemScreen from './src/SystemScreen';
 import { DialogProvider } from './src/dialog';
 import Icon from './src/icons';
 import { CatProvider, WinterSnow } from './src/cats';
+import SnowDrift, { snowHands } from './src/drift';
 import EyesBackdrop from './src/eyes';
 import { accentOf, Backdrop, CAT_ROOM, hasCat, Paws, PeekCat, touched, useSeason } from './src/seasons';
 import { cleanOldPreviews } from './src/shots';
@@ -139,7 +140,7 @@ export default function App() {
      <DialogProvider>
      <CatProvider shake={!screenOpen}>
       <Guard onForget={forget}>
-      <SafeAreaView style={s.root} edges={['top', 'bottom']} onTouchStart={touched}>
+      <SafeAreaView style={s.root} edges={['top', 'bottom']} onTouchStart={touched} {...snowHands}>
         {!screenOpen && <Season free={tab === 'home' && !homeEdit ? room : 0} />}
         {!conn || conn.needsKey ? (
           <ConnectScreen initial={conn} onConnected={onConnected} />
@@ -197,6 +198,7 @@ export default function App() {
                 );
               })}
               {peek && <Paws />}
+              {season === 'winter' && tab === 'home' && !homeEdit && <Drift />}
             </View>
           </>
         )}
@@ -235,6 +237,11 @@ function Season({ free }) {
   if (hasCat(season)) return <Backdrop season={season} />;
   if (season === 'eyes') return <EyesBackdrop free={free} />;
   return season === 'winter' && !still ? <WinterSnow /> : null;
+}
+
+// сугроб на нижней панели; в экономии нет и его
+function Drift() {
+  return useSaver().still ? null : <SnowDrift />;
 }
 
 function Soon({ title, text, children }) {
