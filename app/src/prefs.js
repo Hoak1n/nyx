@@ -10,6 +10,7 @@ const DEFAULTS = {
   touch: 'pad',                 // чем открывается экран: 'pad' — тачпад, 'touch' — касание
   sens: 2.2,                    // скорость тачпада
   askSleep: true, askLock: false,
+  darkHold: false,              // погашенный экран ПК включает только телефон
   appLock: false,               // вход по отпечатку
   widgetCat: 'night',           // кот на виджете (widgetCats.json)
   theme: 'dark',                // 'dark' | 'light'; меняет setTheme (lang.js)
@@ -21,8 +22,8 @@ const DEFAULTS = {
   buttons: ['lock', 'sleep', 'shot', 'off'],
   perRow: 4,                    // быстрых кнопок в ряду
 };
-const TILE_IDS = ['screen', 'buttons', 'temps', 'cat', 'music', 'game', 'favs', 'chart', 'storage', 'files'];
-const BUTTON_IDS = ['lock', 'sleep', 'shot', 'off', 'play', 'mute', 'files', 'steam'];
+const TILE_IDS = ['screen', 'buttons', 'temps', 'cat', 'music', 'game', 'favs', 'chart', 'storage', 'files', 'fans'];
+const BUTTON_IDS = ['lock', 'sleep', 'shot', 'off', 'play', 'mute', 'files', 'steam', 'dark', 'quiet'];
 const OK = {
   tiles: Array.isArray, buttons: Array.isArray,
   theme: (v) => v === 'dark' || v === 'light',

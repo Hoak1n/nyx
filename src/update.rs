@@ -211,7 +211,7 @@ fn load(f: &Found) -> Result<(), String> {
 
 fn quiet() -> bool {
     now().saturating_sub(PHONE.load(Relaxed)) > QUIET && !tray::window_alive() && !crate::screen::HUB.watched()
-        && crate::files::OFFERS.pending().is_empty() && !crate::power::pending()
+        && crate::files::OFFERS.pending().is_empty() && !crate::power::pending() && !crate::quiet::busy()
 }
 
 /// Поставить скачанное: файл — на место, дальше за запуском следит прежний exe.

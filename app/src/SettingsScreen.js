@@ -92,6 +92,8 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
           <Seg items={TOUCH} value={p.touch} onChange={(touch) => setPref({ touch })} />
           <Stepper text={T('Скорость тачпада')} value={`${speed + 1}`} canDown={speed > 0} canUp={speed < SPEEDS.length - 1}
                    onStep={(d) => setPref({ sens: SPEEDS[speed + d] })} />
+          <Toggle text={T('Погашенный экран включает только телефон')} sub={T('От мышки и клавиатуры он сразу погаснет снова. Запасной способ: подержать Esc 3 секунды')}
+                  value={p.darkHold} onChange={(darkHold) => setPref({ darkHold })} />
         </Card>
 
         <Card title={T('Уведомления')}>

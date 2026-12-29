@@ -443,3 +443,33 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Тема ⇒ Theme
 Тёмная ⇒ Dark
 Светлая ⇒ Light
+Погасить экран ⇒ Turn the screen off
+Экран ⇒ Screen
+Тихий режим (эксперимент) ⇒ Quiet mode (experimental)
+Тихий режим ⇒ Quiet mode
+Сначала обнови Nyx на ПК ⇒ Update Nyx on the PC first
+Гашу экран ⇒ Turning the screen off
+Включаю экран ⇒ Turning the screen on
+Возвращаю ⇒ Bringing the PC back
+Включить тихий режим? ⇒ Turn on quiet mode?
+ПК запрётся, погасит экран и будет экономить, но останется на связи. Батарею тратит быстрее, чем сон. Это эксперимент. ⇒ The PC locks, turns its screen off and saves power, but stays reachable. It uses more battery than sleep. This is an experiment.
+Включить ⇒ Turn on
+Вкл. экран ⇒ Screen on
+Вернуть ПК ⇒ Wake the PC
+Погашенный экран включает только телефон ⇒ Only the phone can turn the screen back on
+От мышки и клавиатуры он сразу погаснет снова. Запасной способ: подержать Esc 3 секунды ⇒ If the PC’s mouse or keyboard wakes it, it goes dark again. As a backup, hold Esc for 3 seconds
+Профиль ноутбука ⇒ Laptop profile
+Тихий, обычный или производительность. Для HP Victus ⇒ Quiet, normal or performance. For HP Victus
+Тихий ⇒ Quiet
+Обычный ⇒ Normal
+Мощный ⇒ Performance
+Меньше мощность, нагрев и шум. Для браузера, видео и учёбы ⇒ Less power, heat and noise. For browsing, video and study
+На каждый день, ноутбук решает сам ⇒ For every day, the laptop decides
+Полная мощность для игр. Шумнее и горячее ⇒ Full power for games. Louder and hotter
+На этом ПК профилей нет: они есть только у некоторых ноутбуков HP Victus ⇒ This PC has no profiles: only some HP Victus laptops do
+Включи на ПК: окно Nyx → настройки → «Профили ноутбука с телефона» ⇒ Turn it on on the PC: Nyx window → settings → “Laptop profiles from the phone”
+Какой включён сейчас, Nyx узнает после первого выбора ⇒ Nyx will know the current one after your first choice
+Профиль включён ⇒ Profile is on
+Ноутбук не принял этот профиль ⇒ The laptop didn’t accept this profile
+Сначала включи профили в окне Nyx на ПК ⇒ First turn the profiles on in the Nyx window on the PC
+На этом ноутбуке профилей нет ⇒ This laptop has no profiles

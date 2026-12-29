@@ -34,6 +34,11 @@ pub fn shared(name: &str) -> HSTRING {
     HSTRING::from(format!("{name}{tail}"))
 }
 
+/// Окно значка (0 — ещё или уже нет).
+pub fn hwnd() -> isize {
+    WND.load(Relaxed) as isize
+}
+
 fn post(msg: u32) {
     let h = WND.load(Relaxed);
     if h != 0 {
@@ -223,6 +228,7 @@ extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             WM_ENDSESSION if wp.0 != 0 => crate::save_all(), // Windows выключается — потом времени не будет
             WM_DESTROY => {
                 let _ = Shell_NotifyIconW(NIM_DELETE, &data(h));
+                WND.store(0, Relaxed);
                 PostQuitMessage(0);
             }
             m if m != 0 && m == TASKBAR.load(Relaxed) => add_icon(h), // проводник перезапустился — вернуть значок

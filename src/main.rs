@@ -22,16 +22,19 @@ mod net;
 mod plugins;
 mod power;
 mod procs;
+mod quiet;
 mod remote;
 mod screen;
 mod screen_ws;
 mod sensors;
+mod temps;
 mod server;
 mod setup;
 mod steady;
 mod steam;
 mod tray;
 mod update;
+mod victus;
 mod video;
 mod window;
 
@@ -49,6 +52,9 @@ type R = Result<Reply, ApiErr>;
 fn status(c: &Ctx, d: &Value, _: &Value) -> R {
     let mut r = sensors::snapshot(true);
     r["shutdown_when"] = power::watch_status();
+    r["fans"] = victus::info(); // null — не HP Victus
+    r["dark"] = json!(quiet::dark()); // экран погашен
+    r["quiet"] = json!(quiet::on()); // поля нет — старый Nyx, тихого режима не умеет
     r["game"] = history::game_now(); // null — не играет; поля нет совсем — старый Nyx
     r["denied"] = json!(allow::denied(&c.cfg));
     r["remote"] = remote::info(c, d);
@@ -70,6 +76,30 @@ fn power_lock(_: &Ctx, _: &Value, _: &Value) -> R {
 fn power_sleep(_: &Ctx, _: &Value, _: &Value) -> R {
     power::later(power::sleep);
     Ok(json!({"ok": true, "message": "Усыпляю"}).into())
+}
+
+/// Тихий режим: {"on": true} — запереть и погасить экран, false — вернуть.
+fn power_quiet(_: &Ctx, _: &Value, b: &Value) -> R {
+    let on = b.get("on").and_then(|v| v.as_bool()).ok_or_else(|| ApiErr::new(400, "Неверный запрос"))?;
+    if on {
+        power::later(quiet::start);
+    } else {
+        quiet::stop();
+    }
+    Ok(json!({"ok": true, "message": if on { "Тихий режим" } else { "Возвращаю" }}).into())
+}
+
+/// Только экран: {"on": false} — погасить, true — зажечь; "hold": true — мышка и клавиатура его не включат. ПК работает дальше и не запирается.
+fn power_screen(_: &Ctx, _: &Value, b: &Value) -> R {
+    let on = b.get("on").and_then(|v| v.as_bool()).ok_or_else(|| ApiErr::new(400, "Неверный запрос"))?;
+    if on { quiet::screen_on() } else { quiet::screen_off(b["hold"] == true) }
+    Ok(json!({"ok": true, "message": if on { "Включаю экран" } else { "Гашу экран" }}).into())
+}
+
+/// Профиль HP Victus: {"mode": "quiet" | "normal" | "fast"}.
+fn power_fans(_: &Ctx, _: &Value, b: &Value) -> R {
+    victus::set(b["mode"].as_str().unwrap_or("")).map_err(|e| ApiErr::new(409, e))?;
+    Ok(json!({"ok": true, "message": "Профиль включён"}).into())
 }
 
 /// Питание могли запретить, пока план ставился, — тогда он не должен остаться.
@@ -344,6 +374,9 @@ fn handlers() -> HashMap<&'static str, Handler> {
     h.insert("history", history_get);
     h.insert("power/lock", power_lock);
     h.insert("power/sleep", power_sleep);
+    h.insert("power/quiet", power_quiet);
+    h.insert("power/screen", power_screen);
+    h.insert("power/fans", power_fans);
     h.insert("power/shutdown", power_shutdown);
     h.insert("power/when", power_when);
     h.insert("power/cancel", power_cancel);
@@ -502,6 +535,7 @@ fn main() {
         update::start(ctx);
         tray::run(has("--show"));
     }
+    quiet::stop();
     save_all();
     std::process::exit(0); // не ждём открытые соединения телефона
 }
@@ -536,6 +570,7 @@ async fn prepare() -> Result<(tokio::net::TcpListener, axum::Router, Arc<Ctx>), 
         handlers: handlers(),
         tickets: Default::default(),
     });
+    quiet::init();
     history::start();
     *lk(&journal::ROOT_LABEL) = Some(files::root_label);
     println!("Nyx {} слушает порт {port}", server::VERSION);

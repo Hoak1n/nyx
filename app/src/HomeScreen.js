@@ -16,7 +16,7 @@ import { loadPref, saveData } from './storage';
 import { PickFavs } from './AppsScreen';
 import { BUTTONS } from './homeTiles';
 import useMedia from './media';
-import { CatTile, ChartTile, FavsTile, FAVS_MAX, GameTile, loadFavs, MusicTile, RecentTile, StorageTile } from './tiles';
+import { CatTile, ChartTile, FansTile, FavsTile, FAVS_MAX, GameTile, loadFavs, MusicTile, RecentTile, StorageTile } from './tiles';
 import { CATS, randomFun, SnowCap, useCats } from './cats';
 import { Branch, BRANCH_H, HeartString, useSeason } from './seasons';
 import { openInGallery, saveScreenshot } from './shots';
@@ -35,6 +35,7 @@ const same = (a, b) => (a == null || b == null ? a === b : Math.round(a) === Mat
 const search = { id: null, last: 0, n: 0 };
 const sameStatus = (a, b) => a && b && same(a.cpu?.temp, b.cpu?.temp) && same(a.gpu?.temp, b.gpu?.temp)
   && same(a.cpu?.load, b.cpu?.load) && same(a.memory?.used_gb, b.memory?.used_gb) && a.game?.id === b.game?.id && a.game?.name === b.game?.name && a.game?.mins === b.game?.mins && String(a.denied) === String(b.denied) && a.shutdown_at === b.shutdown_at
+  && a.dark === b.dark && a.quiet === b.quiet && a.fans?.ready === b.fans?.ready && a.fans?.mode === b.fans?.mode
   && JSON.stringify(a.shutdown_when) === JSON.stringify(b.shutdown_when);
 
 export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, onOpenScreen, onAuthError, onHostChange, shutdownAt, setShutdownAt, onRoom }) {
@@ -187,6 +188,22 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     if (k === 'yes' && await run(api.sleep, T('Усыпляю'))) showCat('sleep', T('Спокойной ночи, ПК 💤'));
   }
 
+  // Старый Nyx на ПК этих команд не знает: полей dark и quiet в его ответе нет
+  const switchPc = (field, send, say, warn) => async () => {
+    if (status && status[field] === undefined) { showToast(T('Сначала обнови Nyx на ПК')); return; }
+    const on = !status?.[field];
+    if (on && warn && !await warn()) return;
+    if (!await run((c) => send(c, on), say(on))) return;
+    setStatus((p) => p && { ...p, [field]: on });
+    setTimeout(refreshStatus, 3000);          // экран гаснет не сразу
+  };
+  const toggleDark = switchPc('dark', (c, off) => api.pcScreen(c, !off, off && getPrefs().darkHold), (off) => (off ? T('Гашу экран') : T('Включаю экран')));
+  const toggleQuiet = switchPc('quiet', api.quiet, (on) => (on ? T('Тихий режим') : T('Возвращаю')), async () => await ask({
+    title: T('Включить тихий режим?'),
+    text: T('ПК запрётся, погасит экран и будет экономить, но останется на связи. Батарею тратит быстрее, чем сон. Это эксперимент.'),
+    buttons: [{ key: 'no', text: T('Не надо') }, { key: 'yes', text: T('Включить'), primary: true }],
+  }) === 'yes');
+
   // Скриншот экрана ПК в полном качестве → галерея телефона
   const [shooting, setShooting] = useState(false);
   async function takeScreenshot() {
@@ -241,12 +258,14 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
       if (what === 'mute') showToast(r.muted ? T('Звук выключен') : T('Звук включён'));
     } catch (e) { showToast(e.message); }
   };
-  const act = { lock: askLock, sleep: askSleep, shot: takeScreenshot, off: askShutdown, play: press('play'), mute: press('mute'),
+  const act = { lock: askLock, sleep: askSleep, dark: toggleDark, quiet: toggleQuiet, shot: takeScreenshot, off: askShutdown, play: press('play'), mute: press('mute'),
                 files: onOpenFiles, steam: () => run((c) => api.openApp(c, 'steam')) };
 
-  // эти две кнопки показывают, что случится по нажатию
+  // эти кнопки показывают, что случится по нажатию
   const face = (k) => {
     if (k === 'play' && media.m) return media.m.playing ? ['pause', T('Пауза')] : ['play', T('Играть')];
+    if (k === 'dark' && status?.dark) return ['monitor', T('Вкл. экран')];
+    if (k === 'quiet' && status?.quiet) return ['quiet', T('Вернуть ПК')];
     if (k === 'mute' && media.m?.muted) return ['sound', T('Вкл. звук')];
     return [BUTTONS[k].icon, BUTTONS[k].short || BUTTONS[k].name];
   };
@@ -292,6 +311,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     game: () => <GameTile conn={conn} status={online === false ? null : status} />,
     favs: () => <FavsTile conn={conn} off={denied('apps')} onToast={showToast} onAdd={pickFavs} />,
     chart: () => <ChartTile conn={conn} onOpen={onOpenSystem} />,
+    fans: () => <FansTile conn={conn} status={online === false ? null : status} off={denied('power')} onToast={showToast} onDone={refreshStatus} />,
     storage: () => <StorageTile conn={conn} status={status} />,
     files: () => <RecentTile conn={conn} off={denied('files')} onToast={showToast} onOpenFiles={onOpenFiles} />,
   };

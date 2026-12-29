@@ -254,3 +254,7 @@ Nyx будет спрашивать про каждую отправку ⇒ Nyx
 Работает. Открой Nyx на телефоне один раз дома, и он запомнит дорогу ⇒ On. Open Nyx on the phone once at home and it will remember the way
 Телефон найдёт ПК и не из дома ⇒ The phone will find the PC away from home too
 Телефон увидит ПК только дома ⇒ The phone will see the PC only at home
+Профили ноутбука с телефона ⇒ Laptop profiles from the phone
+Тихий, обычный и производительность, как в OMEN Gaming Hub. Windows один раз спросит разрешение ⇒ Quiet, normal and performance, like in OMEN Gaming Hub. Windows asks for permission once
+Профили теперь есть в телефоне ⇒ The profiles are now on your phone
+Профили убраны ⇒ Profiles removed

@@ -404,6 +404,11 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
         <div class="rs">Иначе крестик просто прячет окно в трей</div></div>
       <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Кнопка ✕ закрывает Nyx полностью" id="sw-close"></button>
     </div>
+    <div class="row" id="row-fans" style="display:none">
+      <div><div class="rt">Профили ноутбука с телефона</div>
+        <div class="rs">Тихий, обычный и производительность, как в OMEN Gaming Hub. Windows один раз спросит разрешение</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Профили ноутбука с телефона" id="sw-fans"></button>
+    </div>
     <div class="sec">Доступ не из дома</div>
     <div class="row">
       <div><div class="rt">Подключаться через интернет
@@ -1478,6 +1483,7 @@ async function refresh(ready) {
   root.classList.toggle('glass', s.glass && glassOk); setSwitch($('sw-glass'), s.glass && glassOk);
   if (root.classList.contains('live') !== s.live_bg) Night.live(s.live_bg); setSwitch($('sw-live'), s.live_bg);
   for (const b of $('lang').children) b.setAttribute('aria-checked', String(b.dataset.v === s.lang));
+  $('row-fans').style.display = s.fans ? '' : 'none'; if (!$('sw-fans').disabled) setSwitch($('sw-fans'), !!s.fans?.ready);
   setSwitch($('sw-auto'), s.autostart); setSwitch($('sw-notify'), s.notify_new_device);
   setSwitch($('sw-min'), s.minimize_to_tray); setSwitch($('sw-close'), s.close_quits); setSwitch($('sw-drives'), s.phone_drives);
   for (const k of ALLOW) setSwitch($('sw-a-' + k), !s.denied.includes(k));
@@ -1525,6 +1531,12 @@ $('sw-auto').onclick = async () => {
   const on = !$('sw-auto').classList.contains('on'); setSwitch($('sw-auto'), on);
   try { await call('/api/local/settings', { autostart: on }); toast(on ? T('Nyx будет запускаться с Windows') : T('Автозапуск выключен')); }
   catch (e) { setSwitch($('sw-auto'), !on); toast(e.message, true); }
+};
+$('sw-fans').onclick = async () => {
+  const b = $('sw-fans'), on = !b.classList.contains('on'); b.disabled = true; setSwitch(b, on);      // пока Windows спрашивает разрешение
+  try { await call('/api/local/fans', { on }); toast(on ? T('Профили теперь есть в телефоне') : T('Профили убраны')); }
+  catch (e) { setSwitch(b, !on); toast(e.message, true); }
+  b.disabled = false; refresh();
 };
 $('sw-notify').onclick = async () => {
   const on = !$('sw-notify').classList.contains('on'); setSwitch($('sw-notify'), on);

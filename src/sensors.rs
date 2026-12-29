@@ -340,7 +340,7 @@ pub fn snapshot(phone: bool) -> Value {
     };
     let (total, avail) = mem;
     json!({
-        "cpu": {"temp": cpu_temp(), "load": load.map(round1)},
+        "cpu": {"temp": cpu_temp().or_else(crate::temps::cpu), "load": load.map(round1)},
         "gpu": gpu(phone),
         "memory": {"used_gb": round1((total - avail) / GB), "total_gb": round1(total / GB),
                    "percent": if total > 0.0 { round1((total - avail) / total * 100.0) } else { 0.0 }},

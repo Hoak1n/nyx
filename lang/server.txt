@@ -42,6 +42,10 @@ Windows не открыла папку ⇒ Windows did not open the folder
 Телефон подключился к ПК ⇒ Phone connected to the PC
 Блокировка ПК ⇒ PC locked
 Спящий режим ⇒ PC put to sleep
+Тихий режим включён ⇒ Quiet mode on
+Тихий режим выключен ⇒ Quiet mode off
+Экран ПК включён ⇒ PC screen turned on
+Экран ПК погашен ⇒ PC screen turned off
 Выключение ПК ⇒ PC shutdown
 Выключение ПК через {0} мин ⇒ PC shutdown in {0} min
 Выключение по условию ⇒ Conditional shutdown
@@ -183,3 +187,13 @@ Nyx не запустился: {0} ⇒ Nyx did not start: {0}
 Здесь стоит сам Nyx — выбери другую папку ⇒ Nyx itself is installed here — choose another folder
 Сюда Nyx складывает файлы с телефона — выбери другую папку ⇒ Nyx saves files from the phone here — choose another folder
 Применилось, но не сохранилось на диск: после перезапуска вернётся как было. Попробуй ещё раз ⇒ Applied but not saved to disk: it will be undone after a restart. Try again
+На этом ноутбуке профилей нет ⇒ This laptop has no profiles
+Сначала включи профили в окне Nyx на ПК ⇒ First turn the profiles on in the Nyx window on the PC
+Ноутбук не принял этот профиль ⇒ The laptop didn’t accept this profile
+Windows не назвала пользователя ⇒ Windows didn’t name the user
+Windows не дала разрешения ⇒ Windows didn’t give permission
+Не получилось настроить профили ⇒ Couldn’t set the profiles up
+Профиль ноутбука: тихий ⇒ Laptop profile: quiet
+Профиль ноутбука: производительность ⇒ Laptop profile: performance
+Профиль ноутбука: по умолчанию ⇒ Laptop profile: default
+Профиль включён ⇒ Profile is on
