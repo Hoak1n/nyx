@@ -1,4 +1,3 @@
-<!-- before going public: add screenshots, Nyx.apk and a license -->
 <p align="center"><b>English</b> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a></p>
 
 <p align="center"><img src="docs/banner-en.png" alt="Nyx: your PC, one paw away" width="100%"></p>
@@ -53,6 +52,8 @@ CPU and GPU temperature, load, memory and drives, with charts.
 Lock it, put it to sleep or shut it down without getting up.
 
 Shutdown can wait for a timer or until you close the game.
+
+**Quiet** keeps the processor from boosting, so the PC runs cooler and makes less noise. **Nap mode** (experimental) locks the PC and turns its screen off, but it stays reachable. Press again and everything goes back to how it was.
 
 <br clear="both">
 <br>
@@ -143,3 +144,7 @@ npx expo run:android
 ```
 
 </details>
+
+## License
+
+Nyx is licensed under [GPL-3.0](LICENSE). Third-party libraries and their licenses: [THIRD-PARTY.txt](THIRD-PARTY.txt).
