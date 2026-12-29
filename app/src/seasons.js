@@ -22,22 +22,8 @@ const touches = new Set();
 export const onTouch = (f) => { touches.add(f); return () => touches.delete(f); };
 export const touched = (e) => touches.forEach((f) => f(e));
 
-// Снег и лепестки движутся, пока приложением пользуются. Экран не трогают — замирают: ради них телефон
-// рисует 60 кадров в секунду (треть ядра), а смотреть уже некому. Коснулись — летят дальше с того же места.
-const CALM_MS = 20e3;
-export function useAwake() {
-  const active = useAppActive();
-  const [on, setOn] = useState(true);
-  useEffect(() => {
-    if (!active) return undefined;
-    let t;
-    const wake = () => { setOn(true); clearTimeout(t); t = setTimeout(() => setOn(false), CALM_MS); };
-    wake();
-    const off = onTouch(wake);
-    return () => { off(); clearTimeout(t); };
-  }, [active]);
-  return active && on;
-}
+// Украшения движутся всё время, пока приложение на экране: замирать без касаний пробовали — некрасиво.
+export const useAwake = useAppActive;
 
 const PINK = '#FFB7D9';
 // общее у весны и 14 февраля: фон сверху и снизу, цвет выбранной вкладки
