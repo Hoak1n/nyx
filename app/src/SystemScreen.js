@@ -247,14 +247,9 @@ export default function SystemScreen({ conn, onAuthError }) {
 
         <View style={s.taskHead}>
           <Text style={s.section}>{T('Диспетчер задач')}</Text>
-          <View style={s.seg}>
-            {[[false, T('Программы')], [true, T('Всё')]].map(([v, label]) => (
-              <PressScale key={label} style={[s.segItem, all === v && s.segOn]} scaleTo={0.94} onPress={() => { setAll(v); setLimit(PAGE); }}
-                          accessibilityRole="radio" accessibilityState={{ selected: all === v }}>
-                <Text style={[s.segText, all === v && { color: '#fff' }]}>{label}</Text>
-              </PressScale>
-            ))}
-          </View>
+          <PressScale scaleTo={0.94} hitSlop={12} onPress={() => { setAll((v) => !v); setLimit(PAGE); }} accessibilityRole="button">
+            <Text style={s.more}>{all ? T('Только программы') : T('Показать всё')}</Text>
+          </PressScale>
         </View>
 
         <View style={s.table}>
@@ -294,7 +289,8 @@ const s = StyleSheet.create({
   statLabel: { fontFamily: F.medium, color: C.muted, fontSize: 13 },
   statValue: { fontFamily: F.black, color: C.text, fontSize: 26 },
   statSub: { fontFamily: F.medium, color: C.dim, fontSize: 12 },
-  taskHead: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 12 },   // не помещаются рядом — переключатель ниже
+  taskHead: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12 },
+  more: { fontFamily: F.bold, color: C.accent2, fontSize: 14 },
   section: { fontFamily: F.black, color: C.text, fontSize: 19 },
   seg: { flexDirection: 'row', gap: 3, padding: 3, borderRadius: 13, backgroundColor: C.seg },
   segItem: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 10 },
