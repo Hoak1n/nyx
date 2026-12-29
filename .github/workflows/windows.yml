@@ -1,0 +1,33 @@
+# Clean Windows: tests, build, install and uninstall, first start.
+name: Windows
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: cargo test --locked
+      - name: Install and uninstall
+        run: |
+          $env:NYX_SETUP_ROOT = "$env:RUNNER_TEMP\nyx-root"
+          mkdir $env:NYX_SETUP_ROOT | Out-Null
+          cargo test --locked installs_and_leaves -- --ignored
+      - name: Build
+        run: cargo build --locked --profile dist
+      - name: First start
+        run: |
+          $env:NYX_LOCAL = "1"; $env:NYX_PORT = "8799"
+          $p = Start-Process target\dist\nyxd.exe --console -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
+            Start-Sleep 1
+            try { $r = Invoke-RestMethod http://127.0.0.1:8799/api/ping -TimeoutSec 2; $ok = $true } catch {}
+          }
+          Get-Content "$env:APPDATA\Nyx\nyx.log" -ErrorAction SilentlyContinue
+          if (-not $ok -or $p.HasExited) { throw "Nyx did not start" }
+          $r | ConvertTo-Json
+          Stop-Process $p
