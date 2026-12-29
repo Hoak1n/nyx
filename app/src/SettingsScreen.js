@@ -12,6 +12,7 @@ import { loadPref, savePref } from './storage';
 import { C, F } from './theme';
 import { hasWidget } from './widget';
 import WidgetCats from './WidgetCats';
+import { UpdateRow } from './UpdateCard';
 
 const SAVER = [['off', T('Выкл')], ['on', T('Вкл')], ['auto', T('Авто')]];
 // имя языка — на нём самом: так его найдёт и тот, кто не читает на текущем
@@ -106,6 +107,10 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
         <Card title={T('Экономия батареи')}><Seg items={SAVER} value={mode} onChange={setMode} /></Card>
         <Card title={T('Язык приложения')}>
           <Seg items={LANGS} value={lang} onChange={changeLang} />
+        </Card>
+        <Card title={T('Обновления')}>
+          <UpdateRow />
+          <Toggle text={T('Проверять раз в день')} sub={T('Приложение спрашивает у GitHub, вышла ли новая версия')} value={p.appUpdate} onChange={(appUpdate) => setPref({ appUpdate })} />
         </Card>
       </ScrollView>
     </FadeIn>

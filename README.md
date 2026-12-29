@@ -120,7 +120,7 @@ The PC has to be on and awake. The phone and the PC find each other through serv
 
 Once a day Nyx on the PC checks for a new version. It installs quietly when the window is closed and the phone is not connected. Only files signed by the author are accepted. If a new version fails to start, the previous one comes back. You can turn this off in the settings.
 
-The phone app does not update itself yet: download the new `Nyx.apk` and install it over the old one. Your settings stay.
+The phone app also checks once a day and shows **Update** when a new version is out. It downloads the file and checks the author’s signature, then Android asks you to confirm. The first time, Android also asks you to allow installing from Nyx. Your settings stay.
 
 </details>
 

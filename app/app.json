@@ -17,10 +17,11 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "permissions": [
-        "CAMERA"
+        "CAMERA",
+        "REQUEST_INSTALL_PACKAGES"
       ],
       "package": "app.nyx.remote",
-      "versionCode": 1,
+      "versionCode": 10000,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

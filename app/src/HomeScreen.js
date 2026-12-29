@@ -20,6 +20,7 @@ import { CatTile, ChartTile, FavsTile, FAVS_MAX, GameTile, loadFavs, MusicTile, 
 import { CATS, randomFun, SnowCap, useCats } from './cats';
 import { Branch, BRANCH_H, HeartString, useSeason } from './seasons';
 import { openInGallery, saveScreenshot } from './shots';
+import { UpdateBanner } from './UpdateCard';
 import { C, F, tempColor } from './theme';
 import { fromPc, LOCALE, T } from './lang';
 
@@ -353,6 +354,8 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
           </Text>
         </View>
       </View>
+
+      <UpdateBanner />
 
       {(offAt && offAt > Date.now()) || status?.shutdown_when ? (
         <FadeIn style={s.timer}>

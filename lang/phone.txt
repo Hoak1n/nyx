@@ -464,3 +464,22 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Теперь тише ⇒ Quieter now
 Скорость как раньше ⇒ Speed is back
 Виджет и кнопка в шторке работают и без отпечатка: показывают только температуру и умеют только блокировать ⇒ The widget and the quick tile work without the fingerprint: they only show the temperature and can only lock the PC
+Обновления ⇒ Updates
+Проверять раз в день ⇒ Check once a day
+Приложение спрашивает у GitHub, вышла ли новая версия ⇒ The app asks GitHub if there is a new version
+Вышел Nyx {0} ⇒ Nyx {0} is out
+{0} МБ ⇒ {0} MB
+Позже ⇒ Later
+Обновить ⇒ Update
+Проверить ⇒ Check
+Проверяю ⇒ Checking
+Версия {0} ⇒ Version {0}
+Это последняя версия ⇒ This is the latest version
+Скачиваю {0}% ⇒ Downloading {0}%
+Открываю установку ⇒ Opening the installer
+Подпись обновления неверна, ставить не буду ⇒ The update’s signature is wrong, so it won’t be installed
+Не получилось проверить: нет связи с GitHub ⇒ Couldn’t check: no connection to GitHub
+Файл скачался с ошибкой. Попробуй ещё раз ⇒ The file is damaged. Try again
+Не скачалось. Проверь интернет и попробуй ещё раз ⇒ Download failed. Check the internet and try again
+Android не открыл установку. Попробуй ещё раз ⇒ Android didn’t open the installer. Try again
+GitHub не отдал список версий. Попробуй позже ⇒ GitHub didn’t return the version list. Try later

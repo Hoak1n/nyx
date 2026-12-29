@@ -11,6 +11,7 @@ const DEFAULTS = {
   sens: 2.2,                    // скорость тачпада
   askSleep: true, askLock: false,
   darkHold: false,              // погашенный экран ПК включает только телефон
+  appUpdate: true,              // раз в день смотреть, вышла ли новая версия приложения
   appLock: false,               // вход по отпечатку
   widgetCat: 'night',           // кот на виджете (widgetCats.json)
   theme: 'dark',                // 'dark' | 'light'; меняет setTheme (lang.js)

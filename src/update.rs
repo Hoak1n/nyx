@@ -24,7 +24,7 @@ use crate::setup::{self, EXE, OLD, version_key};
 use crate::{crypto, tray};
 
 /// «владелец/репозиторий» на GitHub. Пусто — Nyx ещё не выложен, обновлений нет и в сеть за ними не ходим.
-const REPO: &str = "";
+const REPO: &str = "Hoak1n/nyx";
 const PUB: &str = include_str!("../res/update.pub");
 const CONTEXT: &[u8] = b"nyx-update-1\n"; // подпись годится только для этого
 const DAY: u64 = 24 * 3600;

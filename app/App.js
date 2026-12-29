@@ -36,6 +36,7 @@ import { stopTransfers } from './src/jobs';
 import { api, onStatus } from './src/api';
 import { useRemote } from './src/remote';
 import { feedWidget, useWidget } from './src/widget';
+import { useUpdateCheck } from './src/updates';
 
 const TABS = [
   { key: 'home', label: T('Главная'), icon: 'home' },
@@ -69,6 +70,7 @@ export default function App() {
   const [alertsOn, setAlertsOn] = useAlertsPref();
   useHeatAlerts(conn, alertsOn);
   useSteamDone(conn);
+  useUpdateCheck();
   const plugins = usePlugins(conn, usePrefs().pluginNotes, tab === 'more');
 
   useEffect(() => { loadConnection().then(setConn, () => setConn(null)); }, []);
