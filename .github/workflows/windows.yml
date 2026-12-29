@@ -10,7 +10,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Tests
-        run: cargo test --locked
+        # Windows Server shows icons instead of thumbnails, so that one test is for a real Windows
+        run: cargo test --locked -- --skip thumbs
       - name: Install and uninstall
         run: |
           $env:NYX_SETUP_ROOT = "$env:RUNNER_TEMP\nyx-root"

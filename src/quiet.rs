@@ -70,6 +70,11 @@ unsafe extern "system" {
     fn PowerWriteFriendlyName(root: usize, scheme: *const Guid, group: *const Guid, what: *const Guid, name: *const u8, bytes: u32) -> u32;
     fn PowerSettingRegisterNotification(setting: *const Guid, flags: u32, to: *const Subscribe, handle: *mut isize) -> u32;
 }
+#[link(name = "wtsapi32")]
+unsafe extern "system" {
+    fn WTSQuerySessionInformationW(server: isize, session: u32, what: i32, out: *mut *mut i32, bytes: *mut u32) -> i32;
+    fn WTSFreeMemory(p: *mut core::ffi::c_void);
+}
 #[link(name = "user32")]
 unsafe extern "system" {
     fn OpenInputDesktop(flags: u32, inherit: i32, access: u32) -> isize;
@@ -91,9 +96,20 @@ pub fn on() -> bool {
     RUN.load(Ordering::SeqCst) != 0
 }
 
-/// Рабочий стол доступен — значит, ПК не заперт. На экране входа Windows не даёт его открыть.
+/// ПК не заперт? Спрашиваем у самого сеанса Windows: доступность рабочего стола у запертого ПК на миг мелькает
+/// (гаснет экран, меняется картинка блокировки), и дрёма от этого обрывалась.
 pub fn unlocked() -> bool {
     unsafe {
+        let (mut p, mut n) = (std::ptr::null_mut::<i32>(), 0);
+        if WTSQuerySessionInformationW(0, u32::MAX, 25, &mut p, &mut n) != 0 && !p.is_null() { // свой сеанс, WTSSessionInfoEx
+            // WTSINFOEXW: Level, выравнивание, SessionId, SessionState, SessionFlags (0 — заперт, 1 — нет)
+            let flag = (n >= 20 && *p == 1).then(|| *p.add(4));
+            WTSFreeMemory(p.cast());
+            if let Some(f @ (0 | 1)) = flag {
+                return f == 1;
+            }
+        }
+        // не ответила — по старинке: на экране входа Windows не даёт открыть рабочий стол
         let d = OpenInputDesktop(0, 0, 0x0100); // DESKTOP_SWITCHDESKTOP
         d != 0 && CloseDesktop(d) != 0
     }
@@ -450,6 +466,13 @@ mod tests {
         let gone = restore(&crate::config::data_dir()) && active() == Some(was) && !file().exists();
         unsafe { PowerSetActiveScheme(0, &was) };
         assert!(off && saver && crash && gone, "{off} {saver} {crash} {gone}");
+    }
+
+    /// NYX_LOCKED=1 или 0 — что должно быть сейчас
+    #[test]
+    #[ignore]
+    fn lock_state() {
+        assert_eq!(unlocked(), std::env::var("NYX_LOCKED").unwrap() == "0");
     }
 
     #[test]

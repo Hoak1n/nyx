@@ -1429,7 +1429,9 @@ mod tests {
         // папка данных Nyx закрыта через любой корень
         let data = realpath(&crate::config::data_dir()).unwrap();
         let root = Root { id: "x".into(), label: "x".into(), path: data.parent().unwrap().into(), drive: false };
-        assert_eq!(code(resolve_in(&root, &format!("{}/config.json", base_name(&data)))), 409);
+        let want = if data.join("config.json").exists() { 409 } else { 404 }; // на чистом ПК файла ещё нет
+        assert_eq!(code(resolve_in(&root, &format!("{}/config.json", base_name(&data)))), want);
+        assert_eq!(code(resolve_in(&root, &base_name(&data))), 409);
     }
 
     #[test]
