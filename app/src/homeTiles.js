@@ -18,7 +18,7 @@ export const BUTTONS = {
   lock: { icon: 'lock', name: T('Блок'), need: 'power' },
   sleep: { icon: 'moon', name: T('Сон'), need: 'power' },
   dark: { icon: 'screenOff', name: T('Погасить экран'), short: T('Экран'), need: 'power' },
-  quiet: { icon: 'quiet', name: T('Дрёма (эксперимент)'), short: T('Дрёма'), need: 'power' },
+  quiet: { icon: 'quiet', name: T('Отдых (эксперимент)'), short: T('Отдых'), need: 'power' },
   calm: { icon: 'fan', name: T('Тихо: меньше шума и скорости'), short: T('Тихо'), need: 'power' },
   shot: { icon: 'camera', name: T('Скриншот'), need: 'screen' },
   off: { icon: 'power', name: T('Выключить'), need: 'power' },

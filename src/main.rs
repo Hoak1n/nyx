@@ -87,7 +87,7 @@ fn power_quiet(_: &Ctx, _: &Value, b: &Value) -> R {
     } else {
         quiet::stop();
     }
-    Ok(json!({"ok": true, "message": if on { "Дрёма" } else { "Возвращаю" }}).into())
+    Ok(json!({"ok": true, "message": if on { "Отдых" } else { "Возвращаю" }}).into())
 }
 
 /// «Тихо»: {"on": true} — процессор не разгоняется, false — как было.
