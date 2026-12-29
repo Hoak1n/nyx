@@ -241,11 +241,11 @@ function ripple(x, y, right) {
 // ---------- жесты ----------
 let start = null, last = null, two = null, maxFingers = 0, moved = false, longTimer = null, dragging = false;
 // тачпад: после тапа левая кнопка остаётся зажатой ещё HOLD_MS. Коснулись снова за это время: повели — выделяем
-// тем же нажатием, отпустили — двойной клик. held — кнопка сейчас зажата тапом
-let held = false, heldT = 0, again = false;
+// тем же нажатием, отпустили — двойной клик. pressed — кнопка сейчас зажата тапом
+let pressed = false, heldT = 0, again = false;
 const DIST = 9, DIST2 = 14, TAP_MS = 300, TWO_MS = 450, LONG_MS = 450, HOLD_MS = 200;
 const middle = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
-function letGo() { clearTimeout(heldT); if (held) { held = false; send({ t: 'up', b: 'left' }); } }
+function letGo() { clearTimeout(heldT); if (pressed) { pressed = false; send({ t: 'up', b: 'left' }); } }
 
 pad.addEventListener('touchstart', (e) => {
   e.preventDefault();
@@ -256,7 +256,7 @@ pad.addEventListener('touchstart', (e) => {
     last = { x: t.clientX, y: t.clientY };
     moved = false; dragging = false; two = null;
     clearTimeout(heldT);
-    again = held && mode === 'pad';
+    again = pressed && mode === 'pad';
     if (!again) letGo();
     clearTimeout(longTimer);
     longTimer = setTimeout(() => {
@@ -267,7 +267,7 @@ pad.addEventListener('touchstart', (e) => {
         ripple(start.x, start.y, true); start.used = true;
       } else {                                        // тачпад: долгое = зажать для перетаскивания
         dragging = true;
-        if (again) held = again = false;              // кнопка уже зажата тапом
+        if (again) pressed = again = false;              // кнопка уже зажата тапом
         else send({ t: 'down', b: 'left' });
         ripple(start.x, start.y);
       }
@@ -297,7 +297,7 @@ pad.addEventListener('touchmove', (e) => {
   const dx = t.clientX - last.x, dy = t.clientY - last.y;
   if (!moved && Math.hypot(t.clientX - start.x, t.clientY - start.y) > DIST) {
     moved = true; clearTimeout(longTimer);
-    if (again) { held = again = false; dragging = true; paw(); }     // тап и сразу повели — кнопка уже зажата
+    if (again) { pressed = again = false; dragging = true; paw(); }     // тап и сразу повели — кнопка уже зажата
     else if (mode === 'touch' && !start.used) {       // касание: повели палец — тянем зажатой кнопкой
       send({ t: 'abs', ...toScreen(start.x, start.y) }); send({ t: 'down', b: 'left' }); dragging = true; paw();
     }
@@ -332,7 +332,7 @@ pad.addEventListener('touchend', (e) => {
     if (quick) { send({ t: 'click', b: 'left' }); ripple(start.x, start.y); }     // второй тап — двойной клик
   } else if (!moved && !start.used && quick) {
     if (mode === 'touch') { send({ t: 'abs', ...toScreen(start.x, start.y) }); send({ t: 'click', b: 'left' }); }
-    else { send({ t: 'down', b: 'left' }); held = true; heldT = setTimeout(letGo, HOLD_MS); }
+    else { send({ t: 'down', b: 'left' }); pressed = true; heldT = setTimeout(letGo, HOLD_MS); }
     ripple(start.x, start.y);
   }
   start = two = null; maxFingers = 0; dragging = again = false;

@@ -5,6 +5,7 @@ set -eo pipefail
 # сборка уступает процессор всему остальному (дети наследуют приоритет)
 powershell -NoProfile -c "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass='Idle'" || true
 cd "$(dirname "$0")/.."
+node scripts/check-page.js
 OUT=${1:-/e/Vibecoding/nyx/check}
 export JAVA_HOME='E:\Android\jdk17' ANDROID_HOME='E:\Android\sdk' GRADLE_USER_HOME='E:\Android\gradle' NODE_ENV=production CI=1
 K=/e/Vibecoding/nyx/keys
