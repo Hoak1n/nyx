@@ -448,6 +448,12 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
       <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Питание" id="sw-a-power"></button>
     </div>
     <div class="row">
+      <div><div class="rt">Разблокировка
+        <span class="q">?<span class="tip">Пароль Windows хранится только на телефоне и достаётся по отпечатку, на ПК он не записывается. Для экрана входа Nyx ставит маленький модуль, поэтому Windows спросит разрешение администратора. Обычный вход по PIN и паролю остаётся. Если с экраном входа что-то не так, в безопасном режиме Windows модуль не загружает.</span></span></div>
+        <div class="rs" id="unlock-t">Открывать запертый ПК с телефона по отпечатку</div></div>
+      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Разблокировка" id="sw-unlock"></button>
+    </div>
+    <div class="row">
       <div><div class="rt">Игры и программы</div><div class="rs">Запускать и закрывать</div></div>
       <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Игры и программы" id="sw-a-apps"></button>
     </div>
@@ -1516,6 +1522,11 @@ async function refresh(ready) {
   for (const k of ALLOW) setSwitch($('sw-a-' + k), !s.denied.includes(k));
   $('row-drives').classList.toggle('off', s.denied.includes('files')); $('sw-drives').disabled = s.denied.includes('files');
   setSwitch($('sw-accept'), s.auto_accept);
+  if (!unlockBusy) {
+    setSwitch($('sw-unlock'), s.unlock !== 'off');
+    set($('unlock-t'), s.unlock === 'old' ? T('Модуль экрана входа обновился: выключи и включи снова') : s.unlock === 'on' ? T('Включена. Пароль сохрани на телефоне: Ещё → Настройки → Защита')
+      : T('Открывать запертый ПК с телефона по отпечатку'));
+  }
   setSwitch($('sw-away'), s.remote !== 'off');
   set($('away-t'), s.remote === 'wait' ? T('Подключаюсь к интернету…') : s.remote === 'ready' ? T('Работает. Открой Nyx на телефоне один раз дома, и он запомнит дорогу') : T('После включения открой Nyx на телефоне один раз дома'));
   const box = fromPc(s.inbox); set($('inbox-p'), box); $('inbox-p').title = box; set($('inbox-f'), T('Файлы с телефона приходят в «{0}»', box));
@@ -1572,6 +1583,14 @@ $('upd-go').onclick = async () => {
 $('news-ok').onclick = async () => { newsRead = st.update?.news?.version || ''; newsOpen(false); try { await call('/api/local/update/seen', {}); refresh(); } catch (e) { toast(e.message, true); } };
 
 // ---------- настройки ----------
+let unlockBusy = false;      // Windows ждёт ответа администратора: опрос не должен вернуть переключатель назад
+$('sw-unlock').onclick = async () => {
+  if (unlockBusy) return;
+  const on = !$('sw-unlock').classList.contains('on'); unlockBusy = true; setSwitch($('sw-unlock'), on); set($('unlock-t'), T('Жду разрешения Windows…'));
+  try { await call('/api/local/unlock', { on }); toast(on ? T('Теперь сохрани пароль Windows на телефоне') : T('Разблокировка с телефона выключена')); }
+  catch (e) { toast(e.message, true); }
+  unlockBusy = false; refresh();
+};
 $('sw-auto').onclick = async () => {
   const on = !$('sw-auto').classList.contains('on'); setSwitch($('sw-auto'), on);
   try { await call('/api/local/settings', { autostart: on }); toast(on ? T('Nyx будет запускаться с Windows') : T('Автозапуск выключен')); }

@@ -32,7 +32,7 @@ def node():
 
 if __name__ == "__main__":
     libs, by_text = {}, {}
-    for name, ver, lic, d in [*crates("Cargo.toml", "x86_64-pc-windows-msvc"),
+    for name, ver, lic, d in [*crates("Cargo.toml", "x86_64-pc-windows-msvc"), *crates("unlock/Cargo.toml", "x86_64-pc-windows-msvc"),
                               *crates("app/modules/nyx-remote/rust/Cargo.toml", "aarch64-linux-android"), *node()]:
         libs[f"{name} {ver}"] = lic
         for t in texts(d):

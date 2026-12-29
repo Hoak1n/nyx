@@ -15,18 +15,20 @@ fn need(path: &str) -> Option<&'static str> {
             Some("clip") => KEYS[2],
             Some("power") => KEYS[3],
             Some("media") => KEYS[5],
+            Some("unlock") => crate::unlock::ALLOW,
             _ => return None,
         },
     })
 }
 
 pub fn ok(cfg: &Config, path: &str) -> bool {
-    need(path).is_none_or(|k| cfg.get_bool(k, true))
+    need(path).is_none_or(|k| cfg.get_bool(k, k != crate::unlock::ALLOW)) // разблокировку включают отдельно, сама она выключена
 }
 
 /// Для телефона: чего нельзя («screen», «files»…), чтобы не показывать мёртвые кнопки живыми.
 pub fn denied(cfg: &Config) -> Vec<&'static str> {
-    KEYS.iter().filter(|k| !cfg.get_bool(k, true)).map(|k| &k[6..]).collect()
+    KEYS.iter().filter(|k| !cfg.get_bool(k, true)).map(|k| &k[6..])
+        .chain((!cfg.get_bool(crate::unlock::ALLOW, false)).then_some("unlock")).collect()
 }
 
 #[cfg(test)]

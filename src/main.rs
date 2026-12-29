@@ -33,6 +33,7 @@ mod setup;
 mod steady;
 mod steam;
 mod tray;
+mod unlock;
 mod update;
 mod video;
 mod window;
@@ -55,6 +56,7 @@ fn status(c: &Ctx, d: &Value, _: &Value) -> R {
     r["quiet"] = json!(quiet::on()); // поля нет — старый Nyx, тихого режима не умеет
     r["calm"] = json!(quiet::calm()); // «Тихо»; поля нет — старый Nyx
     r["game"] = history::game_now(); // null — не играет; поля нет совсем — старый Nyx
+    r["locked"] = json!(!quiet::unlocked()); // заперт; поля нет — старый Nyx, открывать с телефона не умеет
     r["denied"] = json!(allow::denied(&c.cfg));
     r["remote"] = remote::info(c, d);
     r["shutdown_at"] = json!(power::off_at().map(|at| (at * 1000.0) as i64)); // null — не запланировано; поля нет совсем — старый Nyx
@@ -415,6 +417,9 @@ fn handlers() -> HashMap<&'static str, Handler> {
     h.insert("screen/session", screen_ws::session);
     h.insert("screen/renew", screen_ws::renew);
     h.insert("input", input_cmd);
+    h.insert("unlock/key", unlock::key);
+    h.insert("unlock/check", unlock::check);
+    h.insert("unlock/open", unlock::open);
     h.insert("remote/hello", remote::hello);
     h.insert("plugins/list", plugins::list);
     h.insert("plugins/status", plugins::status);
@@ -489,6 +494,9 @@ fn main() {
     if args.first().is_some_and(|a| a == "--update-watch") {
         log_to_file();
         return update::watch(&args);
+    }
+    if args.first().is_some_and(|a| a == "--unlock-module") {
+        std::process::exit(unlock::admin(&args)); // с правами администратора: только поставить или убрать модуль
     }
     lang::init();
     if let Some(remove) = setup::wanted(&args) {

@@ -4,6 +4,7 @@ import { C } from './theme';
 
 const PATHS = {
   lock: (c) => (<><Rect x="5" y="11" width="14" height="9" rx="2" stroke={c} /><Path d="M8 11V8a4 4 0 0 1 8 0v3" stroke={c} /></>),
+  unlock: (c) => (<><Rect x="5" y="11" width="14" height="9" rx="2" stroke={c} /><Path d="M8 11V8a4 4 0 0 1 7.5-2" stroke={c} /></>),
   moon: (c) => <Path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z" stroke={c} />,
   power: (c) => (<><Path d="M12 3v8" stroke={c} /><Path d="M6.5 7a8 8 0 1 0 11 0" stroke={c} /></>),
   camera: (c) => (<><Rect x="3" y="6" width="18" height="13" rx="2" stroke={c} /><Circle cx="12" cy="12.5" r="3.5" stroke={c} /><Path d="M8 6l1.5-2h5L16 6" stroke={c} /></>),

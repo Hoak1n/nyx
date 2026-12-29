@@ -254,3 +254,10 @@ Nyx будет спрашивать про каждую отправку ⇒ Nyx
 Работает. Открой Nyx на телефоне один раз дома, и он запомнит дорогу ⇒ On. Open Nyx on the phone once at home and it will remember the way
 Телефон найдёт ПК и не из дома ⇒ The phone will find the PC away from home too
 Телефон увидит ПК только дома ⇒ The phone will see the PC only at home
+Разблокировка ⇒ Unlocking
+Открывать запертый ПК с телефона по отпечатку ⇒ Unlock a locked PC from the phone with a fingerprint
+Пароль Windows хранится только на телефоне и достаётся по отпечатку, на ПК он не записывается. Для экрана входа Nyx ставит маленький модуль, поэтому Windows спросит разрешение администратора. Обычный вход по PIN и паролю остаётся. Если с экраном входа что-то не так, в безопасном режиме Windows модуль не загружает. ⇒ The Windows password is kept only on the phone behind your fingerprint and is never stored on the PC. Nyx installs a small module for the sign-in screen, so Windows will ask for administrator permission. Signing in with a PIN or password still works. If something goes wrong with the sign-in screen, Windows does not load the module in Safe Mode.
+Модуль экрана входа обновился: выключи и включи снова ⇒ The sign-in screen module has changed: turn this off and on again
+Включена. Пароль сохрани на телефоне: Ещё → Настройки → Защита ⇒ On. Save the password on the phone: More → Settings → Security
+Жду разрешения Windows… ⇒ Waiting for Windows permission…
+Теперь сохрани пароль Windows на телефоне ⇒ Now save the Windows password on the phone

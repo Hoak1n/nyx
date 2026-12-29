@@ -2,7 +2,7 @@
 // conn = { host, port, pcId, pcName, pcPk, deviceId, sk }:
 //   pcPk — открытый ключ ПК (из QR), sk — секретный ключ этого телефона, deviceId — номер телефона на ПК.
 import * as Device from 'expo-device';
-import { b64, fromUtf8, plainName, newKeyPair, open, seal, sharedKey, utf8 } from './crypto';
+import { b64, fromUtf8, plainName, newKeyPair, open, seal, sealOnce, sharedKey, utf8 } from './crypto';
 import { fromPc, T } from './lang';
 import { answered, baseUrl, bodyOf, DEFAULT_PORT, learn, lost, pcNow, setClock, where } from './remote';
 
@@ -140,6 +140,12 @@ async function connect(target, path, body) {
 
 export let pcFiles = {};
 let tell = null;
+// Пароль Windows шифруем ещё и одноразовым ключом ПК: записанный трафик потом не откроет никто
+async function withPassword(conn, path, pw, timeout) {
+  const { pk } = await call(conn, 'unlock/key');
+  if (typeof pk !== 'string') throw new ApiError(T('ПК ответил непонятно. Обнови Nyx на ПК.'), 'server');
+  return call(conn, path, sealOnce(pk, utf8(pw)), { timeout });
+}
 /** Каждую свежую сводку отдаём и сюда (виджет). */
 export const onStatus = (f) => { tell = f; };
 export const api = {
@@ -189,6 +195,8 @@ export const api = {
   fileOutThumb: (conn, id) => call(conn, 'files/out_thumb', { id }, { timeout: 15000 }),
   fileOutGet: (conn, id, offset) => call(conn, 'files/out_get', { id, offset }, { timeout: 30000 }),
   lock: (conn) => call(conn, 'power/lock'),
+  unlock: (conn, pw) => withPassword(conn, 'unlock/open', pw, 40000),
+  unlockCheck: (conn, pw) => withPassword(conn, 'unlock/check', pw, 15000),
   sleep: (conn) => call(conn, 'power/sleep'),
   pcScreen: (conn, on, hold) => call(conn, 'power/screen', { on, hold }),
   calm: (conn, on) => call(conn, 'power/calm', { on }),

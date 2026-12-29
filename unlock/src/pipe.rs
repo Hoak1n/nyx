@@ -21,7 +21,8 @@ use crate::{Shared, pack::Login};
 
 pub const NAME: PCWSTR = w!(r"\\.\pipe\nyx-unlock");
 const READ_MS: u32 = 3000;
-const LOGIN: Duration = Duration::from_secs(12);
+const LOGIN: Duration = Duration::from_secs(10); // экран входа забирает пароль
+const CHECK: Duration = Duration::from_secs(12); // и Windows его проверяет
 
 struct Event(HANDLE);
 // SAFETY: дескриптор события можно использовать из любого потока.
@@ -55,7 +56,7 @@ impl Drop for Server {
 }
 
 /// SID пользователя записывает установка (HKLM, менять может только администратор).
-fn allowed_sid() -> Option<String> {
+pub fn allowed_sid() -> Option<String> {
     let mut b = [0u16; 200];
     let mut n = size_of_val(&b) as u32;
     unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, w!(r"SOFTWARE\Nyx\Unlock"), w!("Sid"), RRF_RT_REG_SZ, None, Some(b.as_mut_ptr().cast()), Some(&mut n)) }.ok().ok()?;
@@ -128,6 +129,14 @@ fn serve(shared: &Shared, stop: &Event) {
                 if WriteFile(pipe.0, Some(&[answer]), None, Some(&mut ov)).is_ok() || windows::core::Error::from_thread().code() == ERROR_IO_PENDING.to_hresult() {
                     let _ = finish(&pipe, &mut ov, stop, 1000);
                 }
+                // DisconnectNamedPipe выбрасывает непрочитанное: ждём, пока Nyx заберёт ответ и закроет свой конец
+                let mut ov = OVERLAPPED { hEvent: ev.0, ..Default::default() };
+                let _ = ResetEvent(ev.0);
+                let mut rest = [0u8; 1];
+                match ReadFile(pipe.0, Some(&mut rest), None, Some(&mut ov)) {
+                    Err(e) if e.code() == ERROR_IO_PENDING.to_hresult() => _ = finish(&pipe, &mut ov, stop, 1000),
+                    _ => {}
+                }
             }
         } else if stopped(stop, 200) {
             return;
@@ -136,7 +145,7 @@ fn serve(shared: &Shared, stop: &Event) {
     }
 }
 
-/// Ответ Nyx: 1 — вошли, 2 — Windows не приняла пароль, 3 — экран входа не взял данные, 4 — не разобрали.
+/// Ответ Nyx: 1 — вошли, 2 — пароль неверный, 3 — экран входа его не взял, 4 — не разобрали, 5 — взял, но ответа нет, 6 — Windows отказала по другой причине.
 fn talk(p: &Pipe, ev: &Event, shared: &Shared, stop: &Event) -> u8 {
     let mut buf = Zeroizing::new([0u8; 4096]);
     let mut ov = OVERLAPPED { hEvent: ev.0, ..Default::default() };
@@ -151,24 +160,25 @@ fn talk(p: &Pipe, ev: &Event, shared: &Shared, stop: &Event) -> u8 {
     let Some(login) = buf.get(..n as usize).and_then(Login::parse) else { return 4 };
     shared.result.store(0, Ordering::SeqCst);
     *crate::lk(&shared.login) = Some(login);
-    let end = Instant::now() + LOGIN;
-    let mut answer = 3;
+    let asked = Instant::now();
     if shared.changed() {
-        while Instant::now() < end && !stopped(stop, 50) {
-            match shared.result.load(Ordering::SeqCst) {
-                0 => {}
-                r => {
-                    answer = r as u8;
-                    break;
-                }
+        while !stopped(stop, 50) && shared.result.load(Ordering::SeqCst) == 0 {
+            // взяли — Windows может проверять долго (домен, сеть); не взяли — столько не ждём
+            let taken = crate::lk(&shared.login).is_none();
+            if asked.elapsed() > if taken { LOGIN + CHECK } else { LOGIN } {
+                break;
             }
         }
     }
-    // экран входа закрылся, пока ждали, — чаще всего потому, что вошли
-    if answer == 3 && shared.result.load(Ordering::SeqCst) == 1 {
-        answer = 1;
-    }
     // не взяли вовремя — больше не действует: иначе ПК открылся бы сам когда-нибудь потом
-    *crate::lk(&shared.login) = None;
+    let taken = crate::lk(&shared.login).take().is_none();
+    let answer = match shared.result.load(Ordering::SeqCst) {
+        0 if taken => 5,
+        0 => 3,
+        r => r as u8,
+    };
+    if answer != 1 {
+        shared.changed(); // убрать свою плитку: пользы от неё больше нет
+    }
     answer
 }

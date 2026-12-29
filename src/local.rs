@@ -180,6 +180,13 @@ fn post(ctx: &Ctx, path: &str, b: &Value) -> Result<Value, ApiErr> {
             json!({"ok": true})
         }
         "settings" => settings(ctx, b)?,
+        "unlock" => {
+            let on = b["on"].as_bool().ok_or_else(bad)?;
+            crate::unlock::switch(cfg, on)?;
+            on_disk()?;
+            journal::add("ПК", if on { "Разблокировка с телефона включена" } else { "Разблокировка с телефона выключена" }, "power");
+            json!({"ok": true})
+        }
         p if p.starts_with("update/") => crate::update::command(ctx, &p[7..])?,
         _ => return Err(ApiErr::new(404, "Нет такой команды")),
     })
@@ -299,6 +306,7 @@ fn state(ctx: &Ctx, have: &str) -> Value {
         "auto_accept": cfg.get_bool("auto_accept", false),
         "remote": crate::remote::state(ctx),
         "denied": crate::allow::denied(cfg),
+        "unlock": crate::unlock::view(cfg),
         "inbox": crate::files::inbox_label(),
         "inbox_own": !cfg.get_str("inbox").is_empty(),
         "offers": OFFERS.pending(),

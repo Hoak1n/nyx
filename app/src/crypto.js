@@ -114,6 +114,12 @@ export function seal(key, bytes) {
   return { nonce, box: nacl.box.after(bytes, nonce, key) };
 }
 
+// для одного сообщения: ключ ПК — одноразовый, свой создаём тут же и нигде не храним
+export function sealOnce(pcPkB64, bytes) {
+  const kp = nacl.box.keyPair(), nonce = nacl.randomBytes(nacl.box.nonceLength);
+  return { k: b64(kp.publicKey), n: b64(nonce), c: b64(nacl.box(bytes, nonce, unb64(pcPkB64), kp.secretKey)) };
+}
+
 // ответ ПК: nonce(24) + шифротекст → открытые байты или null (не от нашего ПК / испорчен)
 export function open(key, data) {
   if (data.length < 24 + 16) return null;

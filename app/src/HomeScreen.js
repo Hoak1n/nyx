@@ -19,6 +19,7 @@ import useMedia from './media';
 import { CatTile, ChartTile, FavsTile, FAVS_MAX, GameTile, loadFavs, MusicTile, RecentTile, StorageTile } from './tiles';
 import { CATS, randomFun, SnowCap, useCats } from './cats';
 import { Branch, BRANCH_H, HeartString, useSeason } from './seasons';
+import { hasPassword, unlockPc } from './unlock';
 import { openInGallery, saveScreenshot } from './shots';
 import { UpdateBanner } from './UpdateCard';
 import { C, F, tempColor } from './theme';
@@ -36,7 +37,7 @@ const same = (a, b) => (a == null || b == null ? a === b : Math.round(a) === Mat
 const search = { id: null, last: 0, n: 0 };
 const sameStatus = (a, b) => a && b && same(a.cpu?.temp, b.cpu?.temp) && same(a.gpu?.temp, b.gpu?.temp)
   && same(a.cpu?.load, b.cpu?.load) && same(a.memory?.used_gb, b.memory?.used_gb) && a.game?.id === b.game?.id && a.game?.name === b.game?.name && a.game?.mins === b.game?.mins && String(a.denied) === String(b.denied) && a.shutdown_at === b.shutdown_at
-  && a.dark === b.dark && a.quiet === b.quiet && a.calm === b.calm
+  && a.locked === b.locked && a.dark === b.dark && a.quiet === b.quiet && a.calm === b.calm
   && JSON.stringify(a.shutdown_when) === JSON.stringify(b.shutdown_when);
 
 export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, onOpenScreen, onAuthError, onHostChange, shutdownAt, setShutdownAt, onRoom }) {
@@ -181,6 +182,19 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     if (await run(api.lock, T('Блокирую'))) showCat('fbi', T('ПК под охраной 🔒'));
   }
 
+  // ПК заперт, а пароль Windows сохранён на телефоне — кнопка «Блок» открывает
+  const canOpen = !!status?.locked && !denied('unlock') && hasPassword(conn);
+  const opening = useRef(false);
+  async function openPc() {
+    if (opening.current) return;
+    opening.current = true;
+    try {
+      const r = await unlockPc(conn, () => showToast(T('Открываю ПК…')));
+      if (r) { showToast(fromPc(r.message) || T('ПК открыт')); setStatus((p) => p && { ...p, locked: false }); }
+    } catch (e) { showToast(e.message); } finally { opening.current = false; }
+    refreshStatus();
+  }
+
   async function askSleep() {
     const k = !getPrefs().askSleep ? 'yes' : await ask({
       title: T('Усыпить ПК?'), text: T('Если на нём кто-то работает, всё остановится.'),
@@ -261,12 +275,14 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
       if (what === 'mute') showToast(r.muted ? T('Звук выключен') : T('Звук включён'));
     } catch (e) { showToast(e.message); }
   };
-  const act = { lock: askLock, sleep: askSleep, dark: toggleDark, quiet: toggleQuiet, calm: toggleCalm, shot: takeScreenshot, off: askShutdown, play: press('play'), mute: press('mute'),
+  const act = { lock: canOpen ? openPc : askLock, sleep: askSleep, dark: toggleDark, quiet: toggleQuiet, calm: toggleCalm, shot: takeScreenshot, off: askShutdown, play: press('play'), mute: press('mute'),
                 files: onOpenFiles, steam: () => run((c) => api.openApp(c, 'steam')) };
 
+  const needOf = (k) => (k === 'lock' && canOpen ? 'unlock' : BUTTONS[k].need);
   // эти кнопки показывают, что случится по нажатию
   const face = (k) => {
     if (k === 'play' && media.m) return media.m.playing ? ['pause', T('Пауза')] : ['play', T('Играть')];
+    if (k === 'lock' && canOpen) return ['unlock', T('Отпереть')];
     if (k === 'dark' && status?.dark) return ['monitor', T('Вкл. экран')];
     if (k === 'quiet' && status?.quiet) return ['quiet', T('Вернуть ПК')];
     if (k === 'calm' && status?.calm) return ['fan', T('Вернуть скорость')];
@@ -297,7 +313,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
       <View style={s.btns}>
         {buttons.map((k) => (
           <Btn key={k} icon={face(k)[0]} label={face(k)[1]} color={k === 'off' ? C.danger : (k === 'mute' && media.m?.muted) || (k === 'calm' && status?.calm) ? C.accent2 : undefined}
-               wide={100 / Math.min(buttons.length, perRow)} dim={denied(BUTTONS[k].need)} onPress={guard(BUTTONS[k].need, act[k])} />
+               wide={100 / Math.min(buttons.length, perRow)} dim={denied(needOf(k))} onPress={guard(needOf(k), act[k])} />
         ))}
       </View>
     ) : null),

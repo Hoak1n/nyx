@@ -28,7 +28,7 @@ pub fn lk<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct Shared {
     /// Пришло от телефона и ещё не отдано Windows.
     pub login: Mutex<Option<pack::Login>>,
-    /// Чем кончилась попытка: 0 — ждём, 1 — вошли, 2 — Windows не приняла.
+    /// Чем кончилась попытка: 0 — ждём, 1 — вошли, 2 — пароль неверный, 6 — Windows отказала по другой причине.
     pub result: AtomicU32,
     events: Mutex<Option<(Events, usize)>>,
 }
@@ -112,14 +112,22 @@ impl ICredentialProvider_Impl for Provider_Impl {
         if i != 0 {
             return Err(E_INVALIDARG.into());
         }
-        Ok(Credential { shared: self.shared.clone(), unlock: *lk(&self.scenario) == CPUS_UNLOCK_WORKSTATION }.into())
+        let c: ICredentialProviderCredential2 = Credential { shared: self.shared.clone(), unlock: *lk(&self.scenario) == CPUS_UNLOCK_WORKSTATION }.into();
+        c.cast()
     }
 }
 
-#[implement(ICredentialProviderCredential)]
+#[implement(ICredentialProviderCredential2)]
 struct Credential {
     shared: Arc<Shared>,
     unlock: bool,
+}
+
+impl ICredentialProviderCredential2_Impl for Credential_Impl {
+    /// Чья это учётная запись: без этого Windows положила бы её под «Другой пользователь».
+    fn GetUserSid(&self) -> Result<PWSTR> {
+        pack::co_string(&pipe::allowed_sid().ok_or(E_NOTIMPL)?)
+    }
 }
 
 impl ICredentialProviderCredential_Impl for Credential_Impl {
@@ -192,10 +200,11 @@ impl ICredentialProviderCredential_Impl for Credential_Impl {
         }
         // забираем: одна команда телефона — одна попытка входа
         let Some(login) = lk(&self.shared.login).take() else { return Ok(()) };
+        let package = pack::negotiate()?; // до пароля: при ошибке его копия осталась бы в памяти
         let (bytes, size) = login.serialize(self.unlock)?;
         unsafe {
             *out = CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION {
-                ulAuthenticationPackage: pack::negotiate()?, clsidCredentialProvider: CLSID, cbSerialization: size, rgbSerialization: bytes,
+                ulAuthenticationPackage: package, clsidCredentialProvider: CLSID, cbSerialization: size, rgbSerialization: bytes,
             };
             *response = CPGSR_RETURN_CREDENTIAL_FINISHED;
         }
@@ -203,7 +212,12 @@ impl ICredentialProviderCredential_Impl for Credential_Impl {
     }
 
     fn ReportResult(&self, status: NTSTATUS, _: NTSTATUS, text: *mut PWSTR, icon: *mut CREDENTIAL_PROVIDER_STATUS_ICON) -> Result<()> {
-        self.shared.result.store(if status.is_ok() { 1 } else { 2 }, Ordering::SeqCst);
+        let r = match status.0 as u32 {
+            _ if status.is_ok() => 1,
+            0xC000_006D | 0xC000_006A => 2, // STATUS_LOGON_FAILURE, STATUS_WRONG_PASSWORD
+            _ => 6,
+        };
+        self.shared.result.store(r, Ordering::SeqCst);
         unsafe {
             if !text.is_null() {
                 *text = PWSTR::null(); // что сказать человеку, решит сама Windows

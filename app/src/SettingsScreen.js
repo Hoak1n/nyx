@@ -13,6 +13,8 @@ import { C, F } from './theme';
 import { hasWidget } from './widget';
 import WidgetCats from './WidgetCats';
 import { UpdateRow } from './UpdateCard';
+import { hasPassword } from './unlock';
+import UnlockPage from './UnlockPage';
 
 const SAVER = [['off', T('Выкл')], ['on', T('Вкл')], ['auto', T('Авто')]];
 // имя языка — на нём самом: так его найдёт и тот, кто не читает на текущем
@@ -25,13 +27,14 @@ const SPEEDS = [1.1, 1.6, 2.2, 3, 4];
 
 let wasBack = false;
 
-export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlertsOn, plugins }) {
+export default function SettingsScreen({ conn, onBack, onEditHome, alertsOn, setAlertsOn, plugins }) {
   const p = usePrefs();
   const { mode, setMode } = useSaver();
   const [fps, setFps] = useState(0);
   // язык только что сменили — показываем то же место, где его переключали
   const page = useRef(null), back = useRef(cameBack === 'lang' && !wasBack);
   const [look, setLook] = useState(cameBack === 'look' && !wasBack);       // раздел «Визуал»
+  const [unlock, setUnlock] = useState(false);     // раздел «Разблокировка ПК»
   const toLang = () => { if (back.current) { back.current = false; wasBack = true; page.current?.scrollToEnd({ animated: false }); } };
   const [lockText, setLockText] = useState('');
   const [lang, pickLang] = useState(langPref);
@@ -56,6 +59,7 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { setLook(false); return true; });
     return () => sub.remove();
   }, [look]);
+  if (unlock) return <UnlockPage conn={conn} onBack={() => setUnlock(false)} />;
   if (look) return <Look p={p} onBack={() => setLook(false)} />;
   const speed = SPEEDS.reduce((best, v, i) => (Math.abs(v - p.sens) < Math.abs(SPEEDS[best] - p.sens) ? i : best), 0);
 
@@ -100,6 +104,7 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
           <Toggle text={T('Вход по отпечатку')} sub={lockText || T('При запуске и если Nyx был свёрнут больше минуты')} warn={!!lockText}
                   value={p.appLock} onChange={setLock} />
           {p.appLock && hasWidget ? <Text style={s.sub}>{T('Виджет и кнопка в шторке работают и без отпечатка: показывают только температуру и умеют только блокировать')}</Text> : null}
+          <Go text={T('Разблокировка ПК')} sub={hasPassword(conn) ? T('Включена') : T('Открывать запертый ПК по отпечатку')} onPress={() => setUnlock(true)} />
           <Toggle text={T('Спрашивать перед сном')} value={p.askSleep} onChange={(askSleep) => setPref({ askSleep })} />
           <Toggle text={T('Спрашивать перед блокировкой')} value={p.askLock} onChange={(askLock) => setPref({ askLock })} />
         </Card>
@@ -134,7 +139,7 @@ function Look({ p, onBack }) {
   );
 }
 
-const Head = ({ title, onBack }) => (
+export const Head = ({ title, onBack }) => (
   <View style={s.head}>
     <PressScale style={s.back} scaleTo={0.88} onPress={onBack} accessibilityRole="button" accessibilityLabel={T('Назад')}>
       <Icon name="back" color={C.text} />
@@ -142,7 +147,7 @@ const Head = ({ title, onBack }) => (
     <Text style={s.title}>{title}</Text>
   </View>
 );
-const Card = ({ title, children }) => <View style={s.card}><Text style={s.cardTitle}>{title}</Text>{children}</View>;
+export const Card = ({ title, children }) => <View style={s.card}><Text style={s.cardTitle}>{title}</Text>{children}</View>;
 const Go = ({ text, sub, onPress }) => (
   <PressScale style={s.row} scaleTo={0.98} onPress={onPress} accessibilityRole="button">
     <View style={{ flex: 1 }}><Text style={s.name}>{text}</Text><Text style={s.sub}>{sub}</Text></View>

@@ -12,6 +12,7 @@ const DEFAULTS = {
   askSleep: true, askLock: false,
   darkHold: false,              // погашенный экран ПК включает только телефон
   appUpdate: true,              // раз в день смотреть, вышла ли новая версия приложения
+  unlockPc: '',                 // для какого ПК (его ключ) сохранён пароль Windows; сам пароль — в unlock.js
   appLock: false,               // вход по отпечатку
   widgetCat: 'night',           // кот на виджете (widgetCats.json)
   theme: 'dark',                // 'dark' | 'light'; меняет setTheme (lang.js)

@@ -197,3 +197,25 @@ Nyx не запустился: {0} ⇒ Nyx did not start: {0}
 Профиль ноутбука: тихий ⇒ Laptop profile: quiet
 Профиль ноутбука: производительность ⇒ Laptop profile: performance
 Профиль ноутбука: по умолчанию ⇒ Laptop profile: default
+Модуль экрана входа не стоит. Включи разблокировку в окне Nyx на ПК заново ⇒ The sign-in screen module is missing. Turn unlocking on again in the Nyx window on the PC
+Не успели, попробуй ещё раз ⇒ Too slow, try again
+Пароль пустой или слишком длинный ⇒ The password is empty or too long
+Уже открываю ⇒ Already unlocking
+Слишком много неверных паролей. Разблокировка выключена, включить её можно в окне Nyx на ПК ⇒ Too many wrong passwords. Unlocking is off; turn it back on in the Nyx window on the PC
+Разблокировка с телефона выключена: слишком много неверных паролей ⇒ Unlocking from the phone turned off: too many wrong passwords
+Windows не приняла пароль. Нужен пароль от учётной записи, не PIN ⇒ Windows did not accept the password. Use the account password, not the PIN
+Windows на время закрыла вход из-за неверных паролей. Подожди и попробуй снова ⇒ Windows has temporarily blocked sign-in after wrong passwords. Wait and try again
+Windows не смогла проверить пароль ({0}) ⇒ Windows could not check the password ({0})
+Windows не назвала пользователя ⇒ Windows did not name the user
+Windows не дала разрешения ⇒ Windows did not give permission
+Windows уже ждёт ответа на прошлый вопрос ⇒ Windows is still waiting for an answer to the previous question
+Не получилось настроить экран входа ⇒ Could not set up the sign-in screen
+Экран входа не ответил. Разбуди ПК и попробуй ещё раз ⇒ The sign-in screen did not respond. Wake the PC and try again
+ПК уже открыт ⇒ The PC is already unlocked
+ПК открыт ⇒ PC unlocked
+ПК открыт с телефона ⇒ PC unlocked from the phone
+Разблокировка с телефона включена ⇒ Unlocking from the phone turned on
+Разблокировка с телефона выключена ⇒ Unlocking from the phone turned off
+Неверный пароль Windows с телефона ⇒ Wrong Windows password from the phone
+На экране входа остался модуль разблокировки: Windows не дала разрешения его убрать ⇒ The unlock module is still on the sign-in screen: Windows did not allow removing it
+Windows не пустила, хотя пароль мог быть верным. Войди на самом ПК и посмотри, что она пишет ⇒ Windows refused, although the password may be right. Sign in on the PC itself and see what it says

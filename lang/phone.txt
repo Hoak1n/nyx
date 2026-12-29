@@ -1,4 +1,27 @@
 Главная ⇒ Home
+Отпереть ⇒ Unlock
+Открываю ПК… ⇒ Unlocking the PC…
+ПК открыт ⇒ PC unlocked
+Разблокировка ПК ⇒ Unlock the PC
+Открывать запертый ПК по отпечатку ⇒ Unlock a locked PC with your fingerprint
+Включена ⇒ On
+Открыть ПК ⇒ Unlock the PC with your fingerprint
+Сохранить пароль Windows ⇒ Save the Windows password
+Нужен отпечаток: включи его в настройках телефона ⇒ A fingerprint is required: turn it on in the phone settings
+Отпечатки на телефоне поменялись. Сохрани пароль Windows заново: Ещё → Настройки ⇒ The fingerprints on this phone have changed. Save the Windows password again: More → Settings
+Когда ПК заперт, кнопка «Блок» на главной станет «Отпереть». Нажми её и приложи палец. ⇒ When the PC is locked, the Lock button on Home turns into Unlock. Tap it and use your fingerprint.
+Пароль хранится только на этом телефоне и достаётся по отпечатку. На ПК он уходит зашифрованным и не записывается. ⇒ The password is kept only on this phone and needs your fingerprint. It is sent to the PC encrypted and is never stored there.
+После включения ПК первый вход всё равно руками: Nyx ещё не запущен. ⇒ After the PC starts, the first sign-in is still by hand: Nyx is not running yet.
+Сначала включи разблокировку в окне Nyx на ПК: Настройки → Телефону можно ⇒ First turn on unlocking in the Nyx window on the PC: Settings → The phone can
+Пароль Windows, не PIN ⇒ Windows password, not the PIN
+Проверяю… ⇒ Checking…
+Проверить и сохранить ⇒ Check and save
+Забыть пароль ⇒ Forget the password
+Пароль сохранён ⇒ Password saved
+Введи пароль ⇒ Enter the password
+Не получилось сохранить пароль на телефоне ⇒ Could not save the password on the phone
+Не получилось прочитать отпечаток. Разблокируй телефон кодом и попробуй ещё раз ⇒ Could not read the fingerprint. Unlock the phone with its code and try again
+Windows не приняла пароль. Сохрани его заново: Ещё → Настройки → Разблокировка ПК ⇒ Windows did not accept the password. Save it again: More → Settings → Unlock the PC
 Программы ⇒ Apps
 Система ⇒ System
 Ещё ⇒ More
@@ -485,3 +508,5 @@ Android не открыл установку. Попробуй ещё раз ⇒
 GitHub не отдал список версий. Попробуй позже ⇒ GitHub didn’t return the version list. Try later
 Понятно ⇒ Got it
 Что нового в Nyx {0} ⇒ What’s new in Nyx {0}
+Скрыть ⇒ Hide
+Показать ⇒ Show

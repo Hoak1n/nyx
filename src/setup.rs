@@ -455,6 +455,9 @@ fn uninstall(data: bool) -> Res<Value> {
             warn.push(e);
         }
     }
+    if test_root().is_none() && crate::unlock::traces() && crate::unlock::elevate(false).is_err() {
+        warn.push("На экране входа остался модуль разблокировки: Windows не дала разрешения его убрать".into());
+    }
     if autostart::set_for(&exe, false).is_err() {
         warn.push("Не убралась запись автозапуска".into());
     }

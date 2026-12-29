@@ -29,6 +29,7 @@ import { usePlugins } from './src/plugins';
 import { useAlertsPref, useHeatAlerts } from './src/alerts';
 import { FadeIn, PressScale } from './src/motion';
 import { clearConnection, loadConnection, saveConnection } from './src/storage';
+import { forgetPassword } from './src/unlock';
 import { C, F, light } from './src/theme';
 import { cameBack, fromPc, T } from './src/lang';
 import { getPrefs, usePrefs } from './src/prefs';
@@ -125,6 +126,7 @@ export default function App() {
 
   async function forget() {
     await clearConnection();
+    await forgetPassword();             // пароль Windows без ПК не нужен
     stopTransfers();
     setScreenOpen(false);
     setTab('home');
@@ -159,7 +161,7 @@ export default function App() {
                                               shutdownAt={shutdownAt} setShutdownAt={setShutdownAt} onRoom={setRoom} />}
               {tab === 'apps' && <AppsScreen conn={conn} onAuthError={onAuthError} />}
               {tab === 'system' && <SystemScreen conn={conn} onAuthError={onAuthError} />}
-              {tab === 'more' && settingsOpen && <SettingsScreen onBack={() => setSettingsOpen(false)} onEditHome={openEdit} alertsOn={alertsOn} setAlertsOn={setAlertsOn} plugins={plugins.length > 0} />}
+              {tab === 'more' && settingsOpen && <SettingsScreen conn={conn} onBack={() => setSettingsOpen(false)} onEditHome={openEdit} alertsOn={alertsOn} setAlertsOn={setAlertsOn} plugins={plugins.length > 0} />}
               {tab === 'more' && filesOpen && <FilesScreen conn={conn} onBack={closeFiles} />}
               {tab === 'more' && pluginOpen && <PluginScreen conn={conn} plugin={pluginOpen} onBack={closePlugin} />}
               {tab === 'more' && !settingsOpen && !filesOpen && !pluginOpen && (

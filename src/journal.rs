@@ -176,6 +176,7 @@ fn describe(path: &str, body: &Value, r: &Value, dev: &Value) -> Option<(String,
         "status" if body["widget"] == true => None, // виджет спрашивает сам каждые полчаса — это не человек
         "status" => once(dev, "hello", 900.0, true).then(|| ("Телефон подключился к ПК".into(), "device")),
         "power/lock" => k("Блокировка ПК".into(), "power"),
+        "unlock/open" => (r["already"] != true).then(|| ("ПК открыт с телефона".into(), "power")),
         "power/sleep" => k("Спящий режим".into(), "power"),
         "power/quiet" => k(if body["on"] == true { "Отдых включён" } else { "Отдых выключен" }.into(), "power"),
         "power/calm" => k(if body["on"] == true { "Тихий режим включён" } else { "Тихий режим выключен" }.into(), "power"),
@@ -265,7 +266,7 @@ pub fn note(path: &str, body: &Value, result: &Value, dev: &Value) {
     }
 }
 
-/// Отказ, который стоит видеть: закрытая папка, неподтверждённая отправка.
+/// Отказ, который стоит видеть: закрытая папка, неподтверждённая отправка, неверный пароль Windows.
 pub fn note_denied(path: &str, body: &Value, detail: &str, dev: &Value) {
     if detail == "Нет доступа" && path.starts_with("files/") {
         let f = cut(&folder(body), 200);
@@ -274,6 +275,8 @@ pub fn note_denied(path: &str, body: &Value, detail: &str, dev: &Value) {
         }
     } else if path == "files/start" && detail.to_lowercase().contains("подтверд") && once(dev, "unoffered", 300.0, false) {
         add(dev_name(dev), "Попытка отправить файл без подтверждения на ПК — отклонена", "warn");
+    } else if path.starts_with("unlock/") && detail.contains("пароль. Нужен") {
+        add(dev_name(dev), "Неверный пароль Windows с телефона", "warn");
     }
 }
 
