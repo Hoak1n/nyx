@@ -10,7 +10,7 @@ import Icon from './icons';
 import { FadeIn, PressScale, Toast } from './motion';
 import { useAppIcon, useGameCover } from './pcImages';
 import { loadData, saveData } from './storage';
-import { C, F } from './theme';
+import { C, DARK, F } from './theme';
 import { fromPc, T } from './lang';
 
 const PAD = 20;
@@ -352,9 +352,9 @@ const s = StyleSheet.create({
   coverName: { fontFamily: F.bold, color: C.muted, fontSize: 11 },
   cellName: { fontFamily: F.bold, color: C.text, fontSize: 12, marginTop: 6 },
   upd: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 6, backgroundColor: 'rgba(10,7,19,0.82)', gap: 4 },
-  updText: { fontFamily: F.bold, color: C.text, fontSize: 10 },
-  updBar: { height: 4, borderRadius: 2, backgroundColor: C.line, overflow: 'hidden' },
-  updFill: { height: 4, borderRadius: 2, backgroundColor: C.accent2 },
+  updText: { fontFamily: F.bold, color: DARK.text, fontSize: 10 },
+  updBar: { height: 4, borderRadius: 2, backgroundColor: DARK.line, overflow: 'hidden' },
+  updFill: { height: 4, borderRadius: 2, backgroundColor: DARK.accent2 },
   openSteam: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: C.accent,
                borderRadius: 18, paddingVertical: 14 },
   openSteamText: { fontFamily: F.black, color: '#fff', fontSize: 16 },
@@ -377,7 +377,7 @@ const s = StyleSheet.create({
   pickDone: { color: C.ok, fontSize: 18, fontFamily: F.bold },
   empty: { fontFamily: F.medium, color: C.dim, fontSize: 14, textAlign: 'center', padding: 22 },
 
-  toast: { position: 'absolute', left: 20, right: 20, bottom: 16, backgroundColor: '#241B3B', borderRadius: 16,
+  toast: { position: 'absolute', left: 20, right: 20, bottom: 16, backgroundColor: C.toast, borderRadius: 16,
            paddingVertical: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line },
   toastText: { fontFamily: F.medium, color: C.text, fontSize: 14, textAlign: 'center' },
 });

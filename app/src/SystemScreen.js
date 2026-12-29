@@ -324,7 +324,7 @@ const s = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
   legendText: { fontFamily: F.bold, color: C.text, fontSize: 13 },
-  toast: { position: 'absolute', left: 20, right: 20, bottom: 16, backgroundColor: '#241B3B', borderRadius: 16,
+  toast: { position: 'absolute', left: 20, right: 20, bottom: 16, backgroundColor: C.toast, borderRadius: 16,
            paddingVertical: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line },
   toastText: { fontFamily: F.medium, color: C.text, fontSize: 14, textAlign: 'center' },
 });

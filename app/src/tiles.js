@@ -290,6 +290,6 @@ const s = StyleSheet.create({
   favPic: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   favCover: { width: 40, height: 56, borderRadius: 8, padding: 0 },
   favAdd: { borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: C.dim },
-  favName: { fontFamily: F.bold, color: '#D8C9FF', fontSize: 12, textAlign: 'center' },
+  favName: { fontFamily: F.bold, color: C.label, fontSize: 12, textAlign: 'center' },
   plus: { fontFamily: F.black, color: C.accent2, fontSize: 24, lineHeight: 28 },
 });

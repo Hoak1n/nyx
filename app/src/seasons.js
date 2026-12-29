@@ -1,11 +1,11 @@
 // Украшения по времени года. Зимой — снег (cats.js), весной — сакура, 14 февраля — сердечки: фон,
-// то, что летает вокруг, и котик, который выглядывает из-за нижней панели главной. В обычные дни — глаза в темноте (eyes.js). Выбор — в настройках: «Авто» меняет сам.
+// то, что летает вокруг, и котик, который выглядывает из-за нижней панели главной. В обычные дни — глаза в темноте (eyes.js). Меняются сами, по дате.
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import NyxCat from './NyxCat';
-import { usePrefs } from './prefs';
 import { useSaver } from './saver';
+import { light } from './theme';
 import useAppActive from './useAppActive';
 
 export function seasonOf(d) {
@@ -15,39 +15,24 @@ export function seasonOf(d) {
   if (m >= 3 && m <= 5) return 'spring';
   return 'eyes';
 }
-export function useSeason() {
-  const { season } = usePrefs();
-  return season === 'auto' ? seasonOf(new Date()) : season;
-}
+export const useSeason = () => seasonOf(new Date());
 
-// Анимации на «родном» потоке JS не нагружают, но экран из-за них рисуется каждый кадр.
-// Поэтому украшения движутся, пока телефоном пользуются, а без касаний замирают до следующего.
-const IDLE_MS = 40e3;
-const wakes = new Set();
+// Украшения движутся, пока приложение на экране; в экономии батареи замирают (still).
+export const useAwake = useAppActive;
+// где коснулись экрана: туда смотрят глаза, оттуда начинается снежок
 const touches = new Set();
 export const onTouch = (f) => { touches.add(f); return () => touches.delete(f); };
-export const touched = (e) => { wakes.forEach((f) => f()); touches.forEach((f) => f(e)); };
-export function useAwake() {
-  const active = useAppActive();
-  const [run, setRun] = useState(true);
-  useEffect(() => {
-    let timer = null;
-    const go = () => { setRun(true); clearTimeout(timer); timer = setTimeout(() => setRun(false), IDLE_MS); };
-    wakes.add(go);
-    go();
-    return () => { clearTimeout(timer); wakes.delete(go); };
-  }, []);
-  return run && active;
-}
+export const touched = (e) => touches.forEach((f) => f(e));
 
 const PINK = '#FFB7D9';
 // общее у весны и 14 февраля: фон сверху и снизу, цвет выбранной вкладки
-const LOOKS = { spring: ['#2B1633', '#0D0A18', PINK], love: ['#2A0F2C', '#0F0714', '#FF7DB2'] };
+const LOOKS = light ? { spring: ['#FFDFEE', '#F6F1FC', '#C2377F'], love: ['#FFD6E4', '#F8F0F8', '#D61F69'] }
+  : { spring: ['#2B1633', '#0D0A18', PINK], love: ['#2A0F2C', '#0F0714', '#FF7DB2'] };
 export const accentOf = (season) => LOOKS[season]?.[2];
 export const hasCat = (season) => season in LOOKS;
 const PETAL = 'M0 -10C7 -7 8 3 0 10C-8 3 -7 -7 0 -10z';
 const Leaf = memo(function Leaf({ size }) {
-  return <Svg width={size} height={size} viewBox="-11 -11 22 22"><Path d={PETAL} fill={PINK} /></Svg>;
+  return <Svg width={size} height={size} viewBox="-11 -11 22 22"><Path d={PETAL} fill={light ? '#F48DBD' : PINK} /></Svg>;
 });
 
 const HEART = 'M0 6C-5 -3 -14 1 -10 9C-8 13 -3 16 0 19C3 16 8 13 10 9C14 1 5 -3 0 6z', REDS = ['#FF5C9A', '#F9A8D4'];

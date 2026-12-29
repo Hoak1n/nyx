@@ -14,7 +14,7 @@ import useAppActive from './useAppActive';
 import { useSaver } from './saver';
 import Icon from './icons';
 import { FadeIn, PressScale } from './motion';
-import { C, F } from './theme';
+import { DARK as C, F } from './theme';
 import { getPrefs } from './prefs';
 import { LANG, T } from './lang';
 

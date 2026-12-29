@@ -4,6 +4,7 @@ import { reloadAppAsync } from 'expo';
 import * as SecureStore from 'expo-secure-store';
 import { DevSettings } from 'react-native';
 import EN from './en.json';
+import { setPref } from './prefs';
 
 const KEY = 'nyx_pref_lang';
 const system = () => {
@@ -11,13 +12,13 @@ const system = () => {
 };
 const saved = () => { try { const v = JSON.parse(SecureStore.getItem(KEY)); return v === 'ru' || v === 'en' ? v : 'auto'; } catch { return 'auto'; } };
 
-// язык только что сменили — после перезапуска снова открываем настройки, а не главную
+// язык или тему только что сменили — после перезапуска открываем то же место, а не главную: 'lang' | 'look' | false
 const BACK = 'nyx_lang_back';
 export const cameBack = (() => {
   try {
-    const at = Number(SecureStore.getItem(BACK));
+    const [at, where] = (SecureStore.getItem(BACK) || '').split(':');
     if (at) SecureStore.deleteItemAsync(BACK).catch(() => {});
-    return at > 0 && Math.abs(Date.now() - at) < 60e3;
+    return Number(at) > 0 && Math.abs(Date.now() - at) < 60e3 && (where || 'lang');
   } catch { return false; }
 })();
 
@@ -27,7 +28,14 @@ export const LOCALE = LANG === 'en' ? 'en-GB' : 'ru-RU';
 
 export async function setLang(pref) {
   await SecureStore.setItemAsync(KEY, JSON.stringify(pref));
-  try { SecureStore.setItem(BACK, String(Date.now())); } catch { /* откроется главная */ }
+  await restart('lang');
+}
+export async function setTheme(theme) {
+  await setPref({ theme });
+  await restart('look');
+}
+async function restart(where) {
+  try { SecureStore.setItem(BACK, `${Date.now()}:${where}`); } catch { /* откроется главная */ }
   if (__DEV__) DevSettings.reload();      // в Expo Go reloadAppAsync молча ничего не делает
   else await reloadAppAsync();
 }

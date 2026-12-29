@@ -59,7 +59,7 @@ Shutdown can wait for a timer or until you close the game.
 
 ### Without opening the app
 
-Put a widget on your phone’s home screen: PC temperature and a lock button. Hold an empty spot, choose Widgets and find Nyx. While you use the phone at home, the widget refreshes the temperature by itself about every five minutes. Need it now? Tap the temperature. There are nine cats to choose from: in the app, open More → Settings.
+Put a widget on your phone’s home screen: PC temperature and a lock button. Hold an empty spot, choose Widgets and find Nyx. While you use the phone at home, the widget refreshes the temperature by itself about every five minutes. Need it now? Tap the temperature. There are nine cats to choose from: in the app, open More → Settings → Look. The light theme is there too.
 
 ## Install
 

@@ -9,7 +9,7 @@ import Icon from './icons';
 import { useDialog } from './dialog';
 import { FadeIn, PressScale, Toast } from './motion';
 import { useFileThumb, useOutThumb } from './pcImages';
-import { C, F } from './theme';
+import { C, DARK, F } from './theme';
 import useFileSearch from './useFileSearch';
 import usePoll, { keep } from './usePoll';
 import { cancelUpload, listenUploads, sendFiles, startDownload, stopDownload, useDownload, useUploads } from './jobs';
@@ -592,7 +592,7 @@ const s = StyleSheet.create({
   bar: { height: 5, borderRadius: 3, backgroundColor: C.line, marginTop: 6, overflow: 'hidden' },
   barFill: { height: 5, borderRadius: 3, backgroundColor: C.accent2 },
   empty: { fontFamily: F.medium, color: C.dim, fontSize: 14, lineHeight: 20, padding: 6 },
-  toast: { position: 'absolute', left: 20, right: 20, bottom: 84, backgroundColor: '#241B3B', borderRadius: 16,
+  toast: { position: 'absolute', left: 20, right: 20, bottom: 84, backgroundColor: C.toast, borderRadius: 16,
            paddingVertical: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line },
   toastText: { fontFamily: F.medium, color: C.text, fontSize: 14, textAlign: 'center' },
   thumb: { width: 48, height: 48, borderRadius: 12, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center',
@@ -600,7 +600,7 @@ const s = StyleSheet.create({
   thumbImg: { width: 48, height: 48 },
   thumbIcon: { width: 38, height: 38, resizeMode: 'contain' },
   ext: { position: 'absolute', right: 2, bottom: 2, paddingHorizontal: 4, borderRadius: 5, backgroundColor: 'rgba(10,7,19,0.85)' },
-  extText: { fontFamily: F.black, color: C.text, fontSize: 8 },
+  extText: { fontFamily: F.black, color: DARK.text, fontSize: 8 },
   clip: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, paddingLeft: 16, borderRadius: 18,
           backgroundColor: C.card, borderWidth: 1, borderColor: C.line, marginBottom: 12 },
   clipTitle: { flex: 1, fontFamily: F.bold, color: C.text, fontSize: 15 },
@@ -615,7 +615,7 @@ const s = StyleSheet.create({
   tileBar: { position: 'absolute', left: 8, right: 8, bottom: 8 },
   tileBadge: { position: 'absolute', left: 6, bottom: 6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8,
                backgroundColor: 'rgba(10,7,19,0.85)' },
-  tileBadgeText: { fontFamily: F.bold, color: C.text, fontSize: 10 },
+  tileBadgeText: { fontFamily: F.bold, color: DARK.text, fontSize: 10 },
   tileCheck: { position: 'absolute', top: 6, right: 6 },
   tileDone: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' },
   viewBtn: { width: 34, height: 34, borderRadius: 12, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' },
@@ -625,7 +625,7 @@ const s = StyleSheet.create({
   badgeText: { color: '#fff', fontFamily: F.black, fontSize: 12 },
   addRow: { borderStyle: 'dashed', borderColor: C.accent2, justifyContent: 'center' },
   addPlus: { color: C.accent2, fontFamily: F.black, fontSize: 24, width: 46, textAlign: 'center' },
-  rowSel: { borderColor: C.accent, backgroundColor: '#24173F' },
+  rowSel: { borderColor: C.accent, backgroundColor: C.picked },
   check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: C.dim, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: C.accent, borderColor: C.accent },
   checkMark: { color: '#fff', fontFamily: F.black, fontSize: 14 },

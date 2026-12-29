@@ -166,7 +166,7 @@ const s = StyleSheet.create({
   name: { fontFamily: F.bold, color: C.text, fontSize: 15 },
   about: { fontFamily: F.medium, color: C.dim, fontSize: 13, marginTop: 1 },
   plus: { fontFamily: F.black, color: C.accent2, fontSize: 24, lineHeight: 28 },
-  remove: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#3A1B2C', alignItems: 'center', justifyContent: 'center' },
+  remove: { width: 28, height: 28, borderRadius: 14, backgroundColor: C.remove, alignItems: 'center', justifyContent: 'center' },
   removeText: { fontFamily: F.black, color: C.danger, fontSize: 18, lineHeight: 22 },
   grip: { width: 56, height: '100%', alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

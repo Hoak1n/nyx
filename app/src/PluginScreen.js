@@ -165,7 +165,7 @@ const s = StyleSheet.create({
   small: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 12, backgroundColor: C.card2 },
   smallText: { fontFamily: F.bold, color: C.text, fontSize: 12, textAlign: 'center' },
   dim: { fontFamily: F.medium, color: C.dim, fontSize: 13 },
-  toast: { position: 'absolute', left: 20, right: 20, bottom: 30, backgroundColor: '#241B3B', borderRadius: 16,
+  toast: { position: 'absolute', left: 20, right: 20, bottom: 30, backgroundColor: C.toast, borderRadius: 16,
            paddingVertical: 12, paddingHorizontal: 16 },
   toastText: { fontFamily: F.medium, color: C.text, fontSize: 14, textAlign: 'center' },
 });

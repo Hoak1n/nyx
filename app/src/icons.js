@@ -1,5 +1,6 @@
 // Иконки линиями (как в макете). Один компонент, имя иконки — пропсом.
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { C } from './theme';
 
 const PATHS = {
   lock: (c) => (<><Rect x="5" y="11" width="14" height="9" rx="2" stroke={c} /><Path d="M8 11V8a4 4 0 0 1 8 0v3" stroke={c} /></>),
@@ -41,7 +42,7 @@ const PATHS = {
   more: (c) => (<><Circle cx="5" cy="12" r="1" stroke={c} /><Circle cx="12" cy="12" r="1" stroke={c} /><Circle cx="19" cy="12" r="1" stroke={c} /></>),
 };
 
-export default function Icon({ name, color = '#fff', size = 22 }) {
+export default function Icon({ name, color = C.text, size = 22 }) {
   const draw = PATHS[name];
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={1.8}

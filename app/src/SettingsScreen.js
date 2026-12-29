@@ -1,10 +1,10 @@
 // «Ещё» → «Настройки». Всё меняется сразу, кнопки «Сохранить» нет.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { canLock, confirmOwner } from './AppLock';
 import { askPermission } from './alerts';
 import Icon from './icons';
-import { cameBack, langPref, setLang, T } from './lang';
+import { cameBack, langPref, setLang, setTheme, T } from './lang';
 import { FadeIn, PressScale } from './motion';
 import { setPref, usePrefs } from './prefs';
 import { useSaver } from './saver';
@@ -19,7 +19,7 @@ const LANGS = [['auto', T('Авто')], ['ru', 'Русский'], ['en', 'Englis
 const FPS = [[0, T('Авто')], [15, '15'], [30, '30'], [60, '60']];
 const QUALITY = [[0, T('Экономно')], [1, T('Обычно')], [2, T('Чётче')]];
 const TOUCH = [['pad', T('Тачпад')], ['touch', T('Касание')]];
-const SEASONS = [['auto', T('Авто')], ['winter', T('Зима')], ['love', '♥'], ['spring', T('Весна')], ['eyes', T('Глаза')], ['none', T('Выкл')]];
+const THEMES = [['dark', T('Тёмная')], ['light', T('Светлая')]];
 const SPEEDS = [1.1, 1.6, 2.2, 3, 4];
 
 let wasBack = false;
@@ -29,7 +29,8 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
   const { mode, setMode } = useSaver();
   const [fps, setFps] = useState(0);
   // язык только что сменили — показываем то же место, где его переключали
-  const page = useRef(null), back = useRef(cameBack && !wasBack);
+  const page = useRef(null), back = useRef(cameBack === 'lang' && !wasBack);
+  const [look, setLook] = useState(cameBack === 'look' && !wasBack);       // раздел «Визуал»
   const toLang = () => { if (back.current) { back.current = false; wasBack = true; page.current?.scrollToEnd({ animated: false }); } };
   const [lockText, setLockText] = useState('');
   const [hint, setHint] = useState('');        // Android не показал свой вопрос — подсказываем, как поставить руками
@@ -49,25 +50,26 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
   async function setPluginNotes(on) {
     if (!on || await askPermission().catch(() => false)) setPref({ pluginNotes: on });
   }
+  useEffect(() => {
+    if (!look) return undefined;
+    wasBack = true;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setLook(false); return true; });
+    return () => sub.remove();
+  }, [look]);
+  if (look) return <Look p={p} onBack={() => setLook(false)} />;
   const speed = SPEEDS.reduce((best, v, i) => (Math.abs(v - p.sens) < Math.abs(SPEEDS[best] - p.sens) ? i : best), 0);
 
   return (
     <FadeIn style={{ flex: 1 }}>
       <ScrollView ref={page} contentContainerStyle={s.page} showsVerticalScrollIndicator={false} onContentSizeChange={toLang}>
-        <View style={s.head}>
-          <PressScale style={s.back} scaleTo={0.88} onPress={onBack} accessibilityRole="button" accessibilityLabel={T('Назад')}>
-            <Icon name="back" color={C.text} />
-          </PressScale>
-          <Text style={s.title}>{T('Настройки')}</Text>
-        </View>
+        <Head title={T('Настройки')} onBack={onBack} />
 
         <Card title={T('Главный экран')}>
           <PressScale style={s.row} scaleTo={0.98} onPress={onEditHome} accessibilityRole="button">
             <View style={{ flex: 1 }}><Text style={s.name}>{T('Плитки и кнопки')}</Text><Text style={s.sub}>{T('Что стоит на главной и в каком порядке')}</Text></View>
             <Icon name="chevron" color={C.dim} size={20} />
           </PressScale>
-          <Label text={T('Украшения')} sub={T('Авто: меняются сами по времени года')} />
-          <Seg items={SEASONS} value={p.season} onChange={(season) => setPref({ season })} />
+          <Go text={T('Визуал')} sub={hasWidget ? T('Тема и кот на виджете') : T('Тема')} onPress={() => setLook(true)} />
           <Toggle text={T('«Ещё» всегда с начала')} sub={T('Иначе вкладка помнит, что на ней было открыто')} value={p.moreFresh} onChange={(moreFresh) => setPref({ moreFresh })} />
           <Toggle text={T('Вибрация при нажатии')} value={p.haptic} onChange={(haptic) => setPref({ haptic })} />
         </Card>
@@ -77,8 +79,6 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
             <Go text={T('Кнопка в шторке')} sub={hint || T('«Блок ПК» рядом с Wi-Fi и фонариком')}
                 onPress={() => setHint(addLockTile() ? '' : T('Открой шторку, нажми «Изменить» и перетащи кнопку «Блок ПК» наверх'))} />
             <Text style={s.sub}>{T('Виджет ставится как все: удерживай пустое место на главном экране телефона → «Виджеты» → Nyx. Температуру он обновляет сам, а если нажать на неё — сразу.')}</Text>
-            <Label text={T('Кот на виджете')} />
-            <WidgetCats value={p.widgetCat} onChange={(widgetCat) => setPref({ widgetCat })} />
             {p.appLock ? <Text style={s.sub}>{T('Они работают и без отпечатка: показывают только температуру и умеют только блокировать')}</Text> : null}
           </Card>
         ) : null}
@@ -119,6 +119,31 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
   );
 }
 
+// «Настройки» → «Визуал»
+function Look({ p, onBack }) {
+  const [theme, pick] = useState(p.theme);
+  const change = (k) => { if (k !== theme) { pick(k); setTheme(k).catch(() => pick(theme)); } };
+  return (
+    <FadeIn style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={s.page} showsVerticalScrollIndicator={false}>
+        <Head title={T('Визуал')} onBack={onBack} />
+        <Card title={T('Тема')}><Seg items={THEMES} value={theme} onChange={change} /></Card>
+        {hasWidget ? (
+          <Card title={T('Кот на виджете')}><WidgetCats value={p.widgetCat} onChange={(widgetCat) => setPref({ widgetCat })} /></Card>
+        ) : null}
+      </ScrollView>
+    </FadeIn>
+  );
+}
+
+const Head = ({ title, onBack }) => (
+  <View style={s.head}>
+    <PressScale style={s.back} scaleTo={0.88} onPress={onBack} accessibilityRole="button" accessibilityLabel={T('Назад')}>
+      <Icon name="back" color={C.text} />
+    </PressScale>
+    <Text style={s.title}>{title}</Text>
+  </View>
+);
 const Card = ({ title, children }) => <View style={s.card}><Text style={s.cardTitle}>{title}</Text>{children}</View>;
 const Go = ({ text, sub, onPress }) => (
   <PressScale style={s.row} scaleTo={0.98} onPress={onPress} accessibilityRole="button">
@@ -186,7 +211,7 @@ function Stepper({ text, value, canDown, canUp, onStep }) {
 }
 
 const s = StyleSheet.create({
-  track: { width: 42, height: 24, borderRadius: 12, padding: 4, backgroundColor: '#43356B' },
+  track: { width: 42, height: 24, borderRadius: 12, padding: 4, backgroundColor: C.track },
   trackOn: { borderRadius: 12, backgroundColor: C.accent },
   thumb: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff' },
   page: { padding: 20, paddingBottom: 28, gap: 16 },

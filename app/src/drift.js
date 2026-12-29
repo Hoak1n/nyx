@@ -4,22 +4,25 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 import { onTouch, useAwake } from './seasons';
+import { C } from './theme';
 
 const N = 44, EDGE = 9, ROUND = 34;          // столбиков снега; отступ от краёв панели; её скругление
-const TOP = 44, TICK = 2200;                 // место над панелью; как часто подсыпает
+const TOP = 44, TICK = 250;                  // место над панелью; как часто подсыпает
 const BALL = 32, SMALL = 6;                  // самый большой снежок (радиус) и слишком мелкий, чтобы лететь
 const cap = (i) => 20 + 5 * Math.sin(i * 0.42 + 1) + 3 * Math.sin(i * 1.1);
 // живёт, пока открыто приложение: при смене вкладки сугроб не пропадает
-let snow = Array.from({ length: N }, (_, i) => cap(i) * 0.3);
+let snow = Array.from({ length: N }, () => 0);
 
+// подсыпает по чуть-чуть, чтобы рос незаметно для глаза; true — если что-то изменилось
 function grow() {
-  const next = snow.slice();
+  const next = snow.slice(), was = snow;
   for (let k = 0; k < 3; k++) {
     const at = Math.random() * N;
-    for (let i = 0; i < N; i++) next[i] += 1.1 * Math.exp(-((i - at) ** 2) / 18);
+    for (let i = 0; i < N; i++) next[i] += 0.1 * Math.exp(-((i - at) ** 2) / 18);
   }
-  const was = snow;
-  settle(next, (i) => Math.max(cap(i), was[i] - 0.5));      // горка выше обычного оседает понемногу
+  // горка выше обычного оседает понемногу
+  snow = next.map((v, i) => Math.min(Math.max(cap(i), was[i] - 0.05), v * 0.99 + ((next[i - 1] ?? v) + (next[i + 1] ?? v)) * 0.005));
+  return snow.some((v, i) => Math.abs(v - was[i]) > 0.004);
 }
 // острые края осыпаются, лишнее не держится
 function settle(h, top) {
@@ -82,7 +85,7 @@ export default memo(function SnowDrift() {
 
   useEffect(() => {
     if (!run) return undefined;
-    const t = setInterval(() => { grow(); redraw((n) => n + 1); }, TICK);
+    const t = setInterval(() => { if (grow()) redraw((n) => n + 1); }, TICK);
     return () => clearInterval(t);
   }, [run]);
 
@@ -179,7 +182,7 @@ export default memo(function SnowDrift() {
         <Svg width={w} height={TOP + ROUND + 6} style={StyleSheet.absoluteFill}>
           <Defs>
             <LinearGradient id="drift" gradientUnits="userSpaceOnUse" x1="0" y1={TOP - 26} x2="0" y2={TOP + 8}>
-              <Stop offset="0" stopColor="#FFFFFF" /><Stop offset="1" stopColor="#B9ABF0" />
+              <Stop offset="0" stopColor={C.snowTop} /><Stop offset="1" stopColor={C.snowLow} />
             </LinearGradient>
           </Defs>
           <Path d={shape(w)} fill="url(#drift)" />

@@ -48,7 +48,7 @@ class WidgetModule : Module() {
       if (Build.VERSION.SDK_INT < 33) return@Function false
       val bar = context.getSystemService(StatusBarManager::class.java) ?: return@Function false
       bar.requestAddTileService(ComponentName(context, LockTile::class.java), context.getString(R.string.nyx_tile),
-        Icon.createWithResource(context, R.drawable.nyx_lock), context.mainExecutor) { }
+        Icon.createWithResource(context, R.drawable.nyx_tile), context.mainExecutor) { }
       true
     }
   }

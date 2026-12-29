@@ -29,7 +29,7 @@ import { usePlugins } from './src/plugins';
 import { useAlertsPref, useHeatAlerts } from './src/alerts';
 import { FadeIn, PressScale } from './src/motion';
 import { clearConnection, loadConnection, saveConnection } from './src/storage';
-import { C, F } from './src/theme';
+import { C, F, light } from './src/theme';
 import { cameBack, fromPc, T } from './src/lang';
 import { getPrefs, usePrefs } from './src/prefs';
 import { stopTransfers } from './src/jobs';
@@ -134,7 +134,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-     <StatusBar style="light" />
+     <StatusBar style={light && !screenOpen ? 'dark' : 'light'} />
      <AppLock>
      <SaverProvider>
      <DialogProvider>
@@ -192,8 +192,8 @@ export default function App() {
                 return (
                   <PressScale key={t.key} style={s.navItem} scaleTo={0.88} onPress={() => openTab(t.key)}
                               accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label}>
-                    <Icon name={t.icon} color={on ? accentOf(season) || C.accent2 : '#8A7FAA'} />
-                    <Text style={[s.navText, on && { color: '#fff' }]}>{t.label}</Text>
+                    <Icon name={t.icon} color={on ? accentOf(season) || C.accent2 : C.navIdle} />
+                    <Text style={[s.navText, on && { color: C.text }]}>{t.label}</Text>
                   </PressScale>
                 );
               })}
@@ -257,9 +257,9 @@ function Soon({ title, text, children }) {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   nav: { flexDirection: 'row', marginHorizontal: 16, marginBottom: 10, height: 68, borderRadius: 34,
-         backgroundColor: 'rgba(27,19,48,0.95)', borderWidth: 1, borderColor: C.line, alignItems: 'center' },
+         backgroundColor: C.nav, borderWidth: 1, borderColor: C.line, alignItems: 'center' },
   navItem: { flex: 1, alignItems: 'center', gap: 3 },
-  navText: { fontFamily: F.bold, fontSize: 11, color: '#8A7FAA' },
+  navText: { fontFamily: F.bold, fontSize: 11, color: C.navIdle },
   soonTitle: { fontFamily: F.black, fontSize: 26, color: C.text, marginVertical: 12 },
   soonText: { fontFamily: F.regular, fontSize: 15, color: C.muted, lineHeight: 22 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, padding: 16, borderRadius: 20,

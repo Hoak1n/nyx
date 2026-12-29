@@ -60,7 +60,7 @@ export function DialogProvider({ children }) {
                   <PressScale key={b.key} scaleTo={0.95} onPress={() => close(b.key)} accessibilityRole="button"
                               style={[s.btn, dlg.buttons.length <= 2 && { flex: 1 },
                                       b.danger ? s.btnDanger : b.primary ? s.btnPrimary : s.btnPlain]}>
-                    <Text style={[s.btnText, b.danger && { color: '#1a0b12' }]}>{b.text}</Text>
+                    <Text style={[s.btnText, (b.danger || b.primary) && { color: b.danger ? C.onDanger : '#fff' }]}>{b.text}</Text>
                   </PressScale>
                 ))}
               </View>
@@ -86,5 +86,5 @@ const s = StyleSheet.create({
   btnPlain: { backgroundColor: C.card2, borderWidth: 1, borderColor: C.line },
   btnPrimary: { backgroundColor: C.accent },
   btnDanger: { backgroundColor: C.danger },
-  btnText: { fontFamily: F.bold, color: '#fff', fontSize: 15 },
+  btnText: { fontFamily: F.bold, color: C.text, fontSize: 15 },
 });
