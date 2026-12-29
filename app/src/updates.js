@@ -9,7 +9,7 @@ import nacl from 'tweetnacl';
 import app from '../app.json';
 import { unb64, utf8 } from './crypto';
 import { getPrefs } from './prefs';
-import { loadPref, savePref } from './storage';
+import { loadData, loadPref, saveData, savePref } from './storage';
 import { T } from './lang';
 import useAppActive from './useAppActive';
 
@@ -110,6 +110,7 @@ export async function installUpdate() {
   }
   // приложение свернули — из фона Android установку не откроет; файл скачан, второе нажатие откроет сразу
   if (AppState.currentState !== 'active') { put({ phase: '' }); return; }
+  await saveData('whats-new', { version: m.version, notes: m.notes });      // покажем после установки
   put({ phase: 'install' });
   try {
     await startActivityAsync('android.intent.action.VIEW', { data: apk().contentUri, type: 'application/vnd.android.package-archive', flags: 1 /* право на чтение */ });
@@ -117,6 +118,14 @@ export async function installUpdate() {
   } catch {
     put({ phase: '', error: T('Android не открыл установку. Попробуй ещё раз') });
   }
+}
+
+// После обновления: что нового в этой версии. Отдаём один раз.
+export async function takeNews() {
+  const n = await loadData('whats-new', null);
+  if (!n || n.version !== VERSION || !Array.isArray(n.notes)) return null;
+  await saveData('whats-new', null);
+  return n;
 }
 
 export function hideUpdate() {

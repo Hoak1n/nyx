@@ -483,3 +483,5 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Не скачалось. Проверь интернет и попробуй ещё раз ⇒ Download failed. Check the internet and try again
 Android не открыл установку. Попробуй ещё раз ⇒ Android didn’t open the installer. Try again
 GitHub не отдал список версий. Попробуй позже ⇒ GitHub didn’t return the version list. Try later
+Понятно ⇒ Got it
+Что нового в Nyx {0} ⇒ What’s new in Nyx {0}

@@ -37,6 +37,7 @@ import { api, onStatus } from './src/api';
 import { useRemote } from './src/remote';
 import { feedWidget, useWidget } from './src/widget';
 import { useUpdateCheck } from './src/updates';
+import { WhatsNew } from './src/UpdateCard';
 
 const TABS = [
   { key: 'home', label: T('Главная'), icon: 'home' },
@@ -140,6 +141,7 @@ export default function App() {
      <AppLock>
      <SaverProvider>
      <DialogProvider>
+     <WhatsNew />
      <CatProvider shake={!screenOpen}>
       <Guard onForget={forget}>
       <SafeAreaView style={s.root} edges={['top', 'bottom']} onTouchStart={touched} {...snowHands}>

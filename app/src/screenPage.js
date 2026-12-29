@@ -23,7 +23,7 @@ const CSS = `
 const JS = String.raw`
 // Два режима:
 //   pad   — тачпад: палец двигает курсор, тап = клик, два пальца = прокрутка / тап двумя = правый клик,
-//           долгое нажатие и вести = перетаскивание;
+//           долгое нажатие и вести или тап и сразу ещё раз с движением = перетаскивание, выделение;
 //   touch — касание: курсор прыгает туда, куда ткнула; ведёшь палец = перетаскивание, долгое = правый клик.
 const scr = document.getElementById('scr'), cur = document.getElementById('cur'), pad = document.getElementById('pad'), msg = document.getElementById('msg');
 let mode = 'pad', sens = 2.2, ws = null, key = null, wsUrl = null, seq = 0, retry = null;
@@ -139,6 +139,7 @@ window.nyxSetFps = (v) => { fps = v; if (ws && ws.readyState === 1) send({ t: 'f
 // приложение свёрнуто — закрываем поток: ПК перестаёт снимать экран, телефон не тратит батарею
 let fails = 0, gotFrame = false, keyStr = null, lastIn = 0, heard = 0, isV2 = false;
 window.nyxStop = () => {
+  letGo();
   clearTimeout(retry); clearInterval(watch); watch = 0;
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
   dropDecoder();
@@ -238,8 +239,13 @@ function ripple(x, y, right) {
 }
 
 // ---------- жесты ----------
-let start = null, last = null, maxFingers = 0, moved = false, longTimer = null, dragging = false;
-const DIST = 9, TAP_MS = 220, LONG_MS = 450;
+let start = null, last = null, two = null, maxFingers = 0, moved = false, longTimer = null, dragging = false;
+// тачпад: после тапа левая кнопка остаётся зажатой ещё HOLD_MS. Коснулись снова за это время: повели — выделяем
+// тем же нажатием, отпустили — двойной клик. held — кнопка сейчас зажата тапом
+let held = false, heldT = 0, again = false;
+const DIST = 9, DIST2 = 14, TAP_MS = 300, TWO_MS = 450, LONG_MS = 450, HOLD_MS = 200;
+const middle = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+function letGo() { clearTimeout(heldT); if (held) { held = false; send({ t: 'up', b: 'left' }); } }
 
 pad.addEventListener('touchstart', (e) => {
   e.preventDefault();
@@ -248,7 +254,10 @@ pad.addEventListener('touchstart', (e) => {
   if (e.touches.length === 1) {
     start = { x: t.clientX, y: t.clientY, time: Date.now() };
     last = { x: t.clientX, y: t.clientY };
-    moved = false; dragging = false;
+    moved = false; dragging = false; two = null;
+    clearTimeout(heldT);
+    again = held && mode === 'pad';
+    if (!again) letGo();
     clearTimeout(longTimer);
     longTimer = setTimeout(() => {
       if (moved || maxFingers > 1) return;
@@ -257,12 +266,18 @@ pad.addEventListener('touchstart', (e) => {
         send({ t: 'abs', ...toScreen(start.x, start.y) }); send({ t: 'click', b: 'right' });
         ripple(start.x, start.y, true); start.used = true;
       } else {                                        // тачпад: долгое = зажать для перетаскивания
-        dragging = true; send({ t: 'down', b: 'left' }); ripple(start.x, start.y);
+        dragging = true;
+        if (again) held = again = false;              // кнопка уже зажата тапом
+        else send({ t: 'down', b: 'left' });
+        ripple(start.x, start.y);
       }
     }, LONG_MS);
   } else {
     clearTimeout(longTimer);
-    last = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 };
+    if (!dragging) { letGo(); again = false; }
+    const m = middle(e.touches);
+    last = m;
+    if (!two) two = { x: m.x, y: m.y, time: Date.now() };
   }
 }, { passive: false });
 
@@ -270,16 +285,20 @@ pad.addEventListener('touchmove', (e) => {
   e.preventDefault();
   if (!start) return;
   if (e.touches.length >= 2) {                        // два пальца — прокрутка
-    const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-    accS += (last.y - cy) / 28;   // палец вверх — страница вниз, как на телефоне
-    last.y = cy; moved = true; schedule();
+    const m = middle(e.touches);
+    // пальцы всегда чуть дрожат: пока сдвиг мал, это ещё не прокрутка, а нажатие двумя (правый клик)
+    if (!two.scroll) { if (Math.hypot(m.x - two.x, m.y - two.y) < DIST2) return; two.scroll = true; moved = true; last = m; return; }
+    accS += (last.y - m.y) / 28;   // палец вверх — страница вниз, как на телефоне
+    last = m; schedule();
     return;
   }
   const t = e.touches[0];
+  if (two && !dragging) return;                       // один из двух пальцев уже убрали — курсор не трогаем
   const dx = t.clientX - last.x, dy = t.clientY - last.y;
   if (!moved && Math.hypot(t.clientX - start.x, t.clientY - start.y) > DIST) {
     moved = true; clearTimeout(longTimer);
-    if (mode === 'touch' && !start.used) {            // касание: повели палец — тянем зажатой кнопкой
+    if (again) { held = again = false; dragging = true; paw(); }     // тап и сразу повели — кнопка уже зажата
+    else if (mode === 'touch' && !start.used) {       // касание: повели палец — тянем зажатой кнопкой
       send({ t: 'abs', ...toScreen(start.x, start.y) }); send({ t: 'down', b: 'left' }); dragging = true; paw();
     }
   }
@@ -295,24 +314,36 @@ pad.addEventListener('touchmove', (e) => {
 
 pad.addEventListener('touchend', (e) => {
   e.preventDefault();
-  if (e.touches.length > 0) return;                   // ждём, пока уберут все пальцы
+  if (e.touches.length > 0) {                         // ждём, пока уберут все пальцы
+    last = e.touches.length > 1 ? middle(e.touches) : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    return;
+  }
   clearTimeout(longTimer);
   if (!start) return;
-  const quick = Date.now() - start.time < TAP_MS + 80;
-  if (dragging) { send({ t: 'up', b: 'left' }); pawUp(); }
-  else if (!moved && !start.used && quick) {
-    if (maxFingers >= 2) { send({ t: 'click', b: 'right' }); ripple(start.x, start.y, true); }
-    else if (mode === 'touch') { send({ t: 'abs', ...toScreen(start.x, start.y) }); send({ t: 'click', b: 'left' }); ripple(start.x, start.y); }
-    else { send({ t: 'click', b: 'left' }); ripple(start.x, start.y); }
+  const now = Date.now(), quick = now - start.time < TAP_MS;
+  if (dragging) { flush(); send({ t: 'up', b: 'left' }); pawUp(); }
+  else if (two) {
+    if (!moved && !start.used && now - two.time < TWO_MS) {
+      if (mode === 'touch') send({ t: 'abs', ...toScreen(two.x, two.y) });      // касание: меню — там, где нажали
+      send({ t: 'click', b: 'right' }); ripple(two.x, two.y, true);
+    }
+  } else if (again) {
+    letGo();
+    if (quick) { send({ t: 'click', b: 'left' }); ripple(start.x, start.y); }     // второй тап — двойной клик
+  } else if (!moved && !start.used && quick) {
+    if (mode === 'touch') { send({ t: 'abs', ...toScreen(start.x, start.y) }); send({ t: 'click', b: 'left' }); }
+    else { send({ t: 'down', b: 'left' }); held = true; heldT = setTimeout(letGo, HOLD_MS); }
+    ripple(start.x, start.y);
   }
-  start = null; maxFingers = 0; dragging = false;
+  start = two = null; maxFingers = 0; dragging = again = false;
 }, { passive: false });
 
 // Android забрал касание себе (шторка, жест «Назад») — отпускаем кнопку, иначе она осталась бы зажатой на ПК
 pad.addEventListener('touchcancel', () => {
   clearTimeout(longTimer);
   if (dragging) { send({ t: 'up', b: 'left' }); pawUp(); }
-  start = null; maxFingers = 0; dragging = false; moved = false;
+  letGo();
+  start = two = null; maxFingers = 0; dragging = again = moved = false;
 });
 
 layout();

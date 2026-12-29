@@ -1,13 +1,26 @@
 // «Есть обновление»: полоска на главной и строки в настройках. Сама работа — в updates.js.
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useDialog } from './dialog';
 import { LANG, T } from './lang';
 import { FadeIn, PressScale } from './motion';
 import { C, F } from './theme';
-import { checkUpdate, hideUpdate, installUpdate, useUpdate, VERSION } from './updates';
+import { checkUpdate, hideUpdate, installUpdate, takeNews, useUpdate, VERSION } from './updates';
 
 const mb = (n) => Math.max(1, Math.round(n / 1048576));
 const note = (n) => { const [ru, en] = String(n).split(' ⇒ '); return LANG === 'en' ? en || ru : ru; };
 const busyText = (u) => (u.phase === 'load' ? T('Скачиваю {0}%', u.done) : T('Открываю установку'));
+
+// Первый запуск после обновления — «Что нового»
+export function WhatsNew() {
+  const ask = useDialog();
+  useEffect(() => {
+    takeNews().then((n) => {
+      if (n) ask({ title: T('Что нового в Nyx {0}', n.version), text: n.notes.slice(0, 12).map((x) => `• ${note(x)}`).join('\n'), buttons: [{ key: 'ok', text: T('Понятно'), primary: true }] });
+    }).catch(() => {});
+  }, [ask]);
+  return null;
+}
 
 export function UpdateBanner() {
   const u = useUpdate();
