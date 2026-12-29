@@ -19,6 +19,7 @@ const LANGS = [['auto', T('Авто')], ['ru', 'Русский'], ['en', 'Englis
 const FPS = [[0, T('Авто')], [15, '15'], [30, '30'], [60, '60']];
 const QUALITY = [[0, T('Экономно')], [1, T('Обычно')], [2, T('Чётче')]];
 const TOUCH = [['pad', T('Тачпад')], ['touch', T('Касание')]];
+const SEASONS = [['auto', T('Авто')], ['winter', T('Зима')], ['love', '♥'], ['spring', T('Весна')], ['none', T('Выкл')]];
 const SPEEDS = [1.1, 1.6, 2.2, 3, 4];
 
 let wasBack = false;
@@ -65,6 +66,8 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
             <View style={{ flex: 1 }}><Text style={s.name}>{T('Плитки и кнопки')}</Text><Text style={s.sub}>{T('Что стоит на главной и в каком порядке')}</Text></View>
             <Icon name="chevron" color={C.dim} size={20} />
           </PressScale>
+          <Label text={T('Украшения')} sub={T('Авто: меняются сами по времени года')} />
+          <Seg items={SEASONS} value={p.season} onChange={(season) => setPref({ season })} />
           <Toggle text={T('«Ещё» всегда с начала')} sub={T('Иначе вкладка помнит, что на ней было открыто')} value={p.moreFresh} onChange={(moreFresh) => setPref({ moreFresh })} />
           <Toggle text={T('Вибрация при нажатии')} value={p.haptic} onChange={(haptic) => setPref({ haptic })} />
         </Card>

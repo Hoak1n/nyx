@@ -13,7 +13,8 @@ import AppsScreen from './src/AppsScreen';
 import SystemScreen from './src/SystemScreen';
 import { DialogProvider } from './src/dialog';
 import Icon from './src/icons';
-import { CatProvider, touched, WinterSnow } from './src/cats';
+import { CatProvider, WinterSnow } from './src/cats';
+import { accentOf, Backdrop, hasCat, Paws, PeekCat, touched, useSeason } from './src/seasons';
 import { cleanOldPreviews } from './src/shots';
 import { SaverProvider, useSaver } from './src/saver';
 import AppLock from './src/AppLock';
@@ -50,6 +51,8 @@ export default function App() {
   const [conn, setConn] = useState(undefined); // undefined — ещё читаем из памяти, null — нет подключения
   const [tab, setTab] = useState(cameBack ? 'more' : 'home');
   const [settingsOpen, setSettingsOpen] = useState(cameBack);   // «Ещё» → «Настройки»
+  const season = useSeason();
+  const [room, setRoom] = useState(false);                  // на главной под плитками есть место для котика
   const [homeEdit, setHomeEdit] = useState(false);           // настройка главного экрана
   const [filesOpen, setFilesOpen] = useState(false);         // «Ещё» → «Файлы»
   const closeFiles = useCallback(() => setFilesOpen(false), []);
@@ -123,6 +126,7 @@ export default function App() {
     setConn(null);
   }
 
+  const peek = hasCat(season) && room && tab === 'home' && !homeEdit;
   // шрифт не загрузился — не висим на пустом экране, показываем системным
   if ((!fontsLoaded && !fontError) || conn === undefined) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
@@ -135,7 +139,7 @@ export default function App() {
      <CatProvider shake={!screenOpen}>
       <Guard onForget={forget}>
       <SafeAreaView style={s.root} edges={['top', 'bottom']} onTouchStart={touched}>
-        {!screenOpen && <Snow />}
+        {!screenOpen && <Season />}
         {!conn || conn.needsKey ? (
           <ConnectScreen initial={conn} onConnected={onConnected} />
         ) : screenOpen ? (
@@ -143,9 +147,10 @@ export default function App() {
         ) : (
           <>
             <View style={{ flex: 1 }}>
+              {peek && <PeekCat key={season} season={season} />}
               {tab === 'home' && homeEdit && <HomeEdit onBack={closeEdit} />}
               {tab === 'home' && !homeEdit && <HomeScreen conn={conn} onOpenSystem={openSystem} onOpenFiles={openFiles} onEdit={openEdit} onOpenScreen={() => setScreenOpen(true)} onAuthError={onAuthError} onHostChange={onHostChange}
-                                              shutdownAt={shutdownAt} setShutdownAt={setShutdownAt} />}
+                                              shutdownAt={shutdownAt} setShutdownAt={setShutdownAt} onRoom={setRoom} />}
               {tab === 'apps' && <AppsScreen conn={conn} onAuthError={onAuthError} />}
               {tab === 'system' && <SystemScreen conn={conn} onAuthError={onAuthError} />}
               {tab === 'more' && settingsOpen && <SettingsScreen onBack={() => setSettingsOpen(false)} onEditHome={openEdit} alertsOn={alertsOn} setAlertsOn={setAlertsOn} plugins={plugins.length > 0} />}
@@ -185,11 +190,12 @@ export default function App() {
                 return (
                   <PressScale key={t.key} style={s.navItem} scaleTo={0.88} onPress={() => openTab(t.key)}
                               accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label}>
-                    <Icon name={t.icon} color={on ? C.accent2 : '#8A7FAA'} />
+                    <Icon name={t.icon} color={on ? accentOf(season) || C.accent2 : '#8A7FAA'} />
                     <Text style={[s.navText, on && { color: '#fff' }]}>{t.label}</Text>
                   </PressScale>
                 );
               })}
+              {peek && <Paws />}
             </View>
           </>
         )}
@@ -222,9 +228,11 @@ class Guard extends Component {
 }
 
 // снег не идёт в режиме экономии и если в телефоне выключены анимации
-function Snow() {
+function Season() {
   const { still } = useSaver();
-  return still ? null : <WinterSnow />;
+  const season = useSeason();
+  if (hasCat(season)) return <Backdrop season={season} />;
+  return season === 'winter' && !still ? <WinterSnow /> : null;
 }
 
 function Soon({ title, text, children }) {

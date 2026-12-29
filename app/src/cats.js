@@ -9,6 +9,7 @@ import { Animated, Dimensions, Easing, Image, Keyboard, StyleSheet, Text, View }
 import { C, F } from './theme';
 import useAppActive from './useAppActive';
 import { useSaver } from './saver';
+import { useAwake, useSeason } from './seasons';
 import { T } from './lang';
 
 export const CATS = {
@@ -285,12 +286,7 @@ const s = StyleSheet.create({
   drop: { position: 'absolute', top: 0, width: 70, height: 70, borderRadius: 18 },
 });
 
-// ---------- зимняя тема: тихий снег на фоне (с 20 декабря по 10 января) ----------
-export function isWinter(d = new Date()) {
-  const m = d.getMonth() + 1, day = d.getDate();
-  return (m === 12 && day >= 20) || (m === 1 && day <= 10);
-}
-
+// ---------- зимняя тема: тихий снег на фоне (когда — решает seasons.js) ----------
 // Слои глубины: дальние — мелкие, тусклые и медленные; ближние — крупнее и быстрее.
 const LAYERS = [
   { n: 8, size: [1.5, 2.5], dur: [16000, 22000], op: [0.18, 0.32], drift: [6, 12] },
@@ -354,23 +350,9 @@ const Flake = memo(function Flake({ layer, star, width, height, run }) {
   );
 });
 
-// Анимации на «родном» потоке (useNativeDriver) JS не нагружают, но экран из-за них рисуется каждый кадр.
-// Поэтому снег идёт, пока телефоном пользуются, а без касаний замирает до следующего.
-const SNOW_IDLE_MS = 40e3;
-let wake = null;
-export const touched = () => wake?.();
-
 export const WinterSnow = memo(function WinterSnow() {
   const { width, height } = Dimensions.get('window');
-  const [run, setRun] = useState(true);
-  useEffect(() => {
-    let timer = null;
-    const go = () => { setRun(true); clearTimeout(timer); timer = setTimeout(() => setRun(false), SNOW_IDLE_MS); };
-    wake = go;
-    go();
-    return () => { clearTimeout(timer); if (wake === go) wake = null; };
-  }, []);
-  if (!isWinter()) return null;
+  const run = useAwake();
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {LAYERS.map((layer, li) => Array.from({ length: layer.n }, (_, i) => (
@@ -382,7 +364,8 @@ export const WinterSnow = memo(function WinterSnow() {
 
 // Снежная шапка поверх текста (имя ПК зимой): волнистый снежок по верху букв с капельками
 export function SnowCap({ width }) {
-  if (!isWinter() || !width) return null;
+  const season = useSeason();
+  if (season !== 'winter' || !width) return null;
   const W = width + 8;
   return (
     <Svg width={W} height={16} viewBox="0 0 100 16" preserveAspectRatio="none" style={[s.cap, { width: W }]} pointerEvents="none">

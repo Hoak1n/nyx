@@ -18,6 +18,7 @@ import { BUTTONS } from './homeTiles';
 import useMedia from './media';
 import { CatTile, ChartTile, FavsTile, FAVS_MAX, GameTile, loadFavs, MusicTile, RecentTile, StorageTile } from './tiles';
 import { CATS, randomFun, SnowCap, useCats } from './cats';
+import { Branch, BRANCH_H, CAT_ROOM, HeartString, useSeason } from './seasons';
 import { openInGallery, saveScreenshot } from './shots';
 import { C, F, tempColor } from './theme';
 import { fromPc, LOCALE, T } from './lang';
@@ -36,7 +37,7 @@ const sameStatus = (a, b) => a && b && same(a.cpu?.temp, b.cpu?.temp) && same(a.
   && same(a.cpu?.load, b.cpu?.load) && same(a.memory?.used_gb, b.memory?.used_gb) && a.game?.id === b.game?.id && a.game?.name === b.game?.name && a.game?.mins === b.game?.mins && String(a.denied) === String(b.denied) && a.shutdown_at === b.shutdown_at
   && JSON.stringify(a.shutdown_when) === JSON.stringify(b.shutdown_when);
 
-export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, onOpenScreen, onAuthError, onHostChange, shutdownAt, setShutdownAt }) {
+export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, onOpenScreen, onAuthError, onHostChange, shutdownAt, setShutdownAt, onRoom }) {
   const [status, setStatus] = useState(null);
   const [online, setOnline] = useState(null); // null — ещё не знаем
   const [toast, setToast] = useState('');
@@ -295,6 +296,13 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     files: () => <RecentTile conn={conn} off={denied('files')} onToast={showToast} onOpenFiles={onOpenFiles} />,
   };
 
+  // котик выглядывает снизу, только если под плитками пусто
+  const season = useSeason(), top = season === 'spring' ? BRANCH_H - 8 : season === 'love' ? 26 : 0;
+  const [pageH, setPageH] = useState(0);
+  const [endY, setEndY] = useState(0);
+  const room = !favs && endY > 0 && pageH - endY >= CAT_ROOM;
+  useEffect(() => { onRoom(room); return () => onRoom(false); }, [room, onRoom]);
+
   if (favs) {
     return (
       <View style={{ flex: 1 }}>
@@ -305,10 +313,12 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
   }
   return (
     <FadeIn style={{ flex: 1 }}>
-     <ScrollView contentContainerStyle={s.wrap} showsVerticalScrollIndicator={false}
+     <ScrollView contentContainerStyle={s.wrap} onLayout={(e) => setPageH(e.nativeEvent.layout.height)} showsVerticalScrollIndicator={false}
                  refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh}
                                                  tintColor={C.accent2} colors={[C.accent2]} progressBackgroundColor={C.card} />}>
-      <View style={s.head}>
+      {season === 'spring' && <Branch />}
+      {season === 'love' && <HeartString />}
+      <View style={[s.head, top > 0 && { marginTop: top }]}>
         <View style={s.titleWrap}>
           <Text ref={titleRef} style={s.title} numberOfLines={1} onPress={tapTitle} suppressHighlighting
                 onTextLayout={(e) => setTitleW(e.nativeEvent.lines[0]?.width || 0)}>{conn.pcName || T('Мой ПК')}</Text>
@@ -339,9 +349,11 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
 
       {tiles.map((k) => <Fragment key={k}>{draw[k]()}</Fragment>)}
 
+      <View onLayout={(e) => setEndY(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
       <PressScale style={s.edit} onPress={onEdit} accessibilityRole="button">
         <Text style={s.editText}>{tiles.length ? T('Настроить главный экран') : T('Добавить плитки')}</Text>
       </PressScale>
+      </View>
      </ScrollView>
       <Toast text={toast} style={s.toast} textStyle={s.toastText} TextComponent={Text} />
       {shot && (

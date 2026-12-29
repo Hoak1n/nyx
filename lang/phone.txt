@@ -438,3 +438,7 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Золотой ⇒ Gold
 Розовый ⇒ Pink
 Дымчатый ⇒ Smoky
+Украшения ⇒ Decorations
+Авто: меняются сами по времени года ⇒ Auto: they change with the time of year
+Зима ⇒ Winter
+Весна ⇒ Spring
