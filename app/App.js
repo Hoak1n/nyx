@@ -1,7 +1,10 @@
 // Шрифт Nunito — тот же, что в окне Nyx на ПК.
-import {
-  Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_900Black, useFonts,
-} from '@expo-google-fonts/nunito';
+// Каждое начертание отдельно: общий импорт кладёт в приложение все 16
+import { Nunito_400Regular } from '@expo-google-fonts/nunito/400Regular';
+import { Nunito_600SemiBold } from '@expo-google-fonts/nunito/600SemiBold';
+import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
+import { Nunito_900Black } from '@expo-google-fonts/nunito/900Black';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { Component, useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';

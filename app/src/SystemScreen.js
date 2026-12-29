@@ -8,6 +8,7 @@ import { useDialog } from './dialog';
 import Icon from './icons';
 import { FadeIn, PressScale, Toast } from './motion';
 import usePoll from './usePoll';
+import { useRoute } from './remote';
 import { useSaver } from './saver';
 import { C, F, tempColor } from './theme';
 import { fmtVal, GHZ, LineChart, SERIES, Sparkline } from './charts';
@@ -156,6 +157,7 @@ export default function SystemScreen({ conn, onAuthError }) {
   const [refreshing, setRefreshing] = useState(false);
   const toastTimer = useRef(null);
   const { on: saver } = useSaver();
+  const { away, metered } = useRoute();        // мобильный интернет — бережём трафик
   const ask = useDialog();
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
@@ -178,7 +180,7 @@ export default function SystemScreen({ conn, onAuthError }) {
     }
   }, [conn, onAuthError]);
 
-  const repoll = usePoll(load, saver ? SAVER_POLL_MS : POLL_MS, !graphs);      // под «Графиками» диспетчер не виден — не спрашиваем
+  const repoll = usePoll(load, saver || (away && metered) ? SAVER_POLL_MS : POLL_MS, !graphs);      // под «Графиками» диспетчер не виден — не спрашиваем
 
   const closeGraphs = useCallback(() => setGraphs(false), []);
   // мини-график на карточке: последние 10 минут (пока открыты «Графики», они грузят своё)

@@ -16,6 +16,7 @@ import { loadConnection, loadPref, savePref } from './storage';
 import usePoll from './usePoll';
 
 const TASK = 'nyx-steam-done';
+const REST_MS = 55 * 60e3;       // чуть меньше часа: Android будит не минута в минуту
 // в Expo Go фоновых задач нет, и сама загрузка этих модулей там может упасть — работает только проверка в открытом приложении
 const BackgroundTask = isRunningInExpoGo() ? null : require('expo-background-task');
 const TaskManager = isRunningInExpoGo() ? null : require('expo-task-manager');
@@ -53,8 +54,17 @@ TaskManager?.defineTask(TASK, async () => {
   try {
     const conn = await loadConnection();
     if (conn && !conn.needsKey && getPrefs().steamDone) {
-      await find(conn, true);          // приложение могли разбудить с нуля: где ПК, ещё неизвестно
-      try { await check(conn); } finally { if (!moving()) await rested(); }
+      // ПК выключен — искать его каждые 15 минут незачем: после двух неудач подряд пробуем раз в час
+      const miss = await loadPref('steam_miss', { n: 0, at: 0 });
+      const gone = Date.now() - miss.at;
+      if (miss.n >= 2 && gone >= 0 && gone < REST_MS) return BackgroundTask.BackgroundTaskResult.Success;
+      try {
+        await find(conn, true);          // приложение могли разбудить с нуля: где ПК, ещё неизвестно
+        await check(conn);
+        if (miss.n) await savePref('steam_miss', { n: 0, at: 0 });
+      } catch {
+        await savePref('steam_miss', { n: miss.n + 1, at: Date.now() });
+      } finally { if (!moving()) await rested(); }
     }
   } catch { /* ПК выключен или телефон не дома — в другой раз */ }
   return BackgroundTask.BackgroundTaskResult.Success;

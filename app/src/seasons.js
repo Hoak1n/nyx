@@ -17,12 +17,27 @@ export function seasonOf(d) {
 }
 export const useSeason = () => seasonOf(new Date());
 
-// Украшения движутся, пока приложение на экране; в экономии батареи замирают (still).
-export const useAwake = useAppActive;
 // где коснулись экрана: туда смотрят глаза, оттуда начинается снежок
 const touches = new Set();
 export const onTouch = (f) => { touches.add(f); return () => touches.delete(f); };
 export const touched = (e) => touches.forEach((f) => f(e));
+
+// Снег и лепестки движутся, пока приложением пользуются. Экран не трогают — замирают: ради них телефон
+// рисует 60 кадров в секунду (треть ядра), а смотреть уже некому. Коснулись — летят дальше с того же места.
+const CALM_MS = 20e3;
+export function useAwake() {
+  const active = useAppActive();
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    if (!active) return undefined;
+    let t;
+    const wake = () => { setOn(true); clearTimeout(t); t = setTimeout(() => setOn(false), CALM_MS); };
+    wake();
+    const off = onTouch(wake);
+    return () => { off(); clearTimeout(t); };
+  }, [active]);
+  return active && on;
+}
 
 const PINK = '#FFB7D9';
 // общее у весны и 14 февраля: фон сверху и снизу, цвет выбранной вкладки
@@ -134,7 +149,7 @@ const NOSE = CAT * 0.74;
 export const PeekCat = memo(function PeekCat({ season }) {
   const love = season === 'love';
   const { still } = useSaver();
-  const run = useAwake() && !still;
+  const run = useAppActive() && !still;
   const up = useRef(new Animated.Value(still ? 1 : 0)).current;
   const fall = useRef(new Animated.Value(still ? 1 : 0)).current;      // 0 — вверху, 1 — на носу, 2 — слетел
   const [pose, setPose] = useState('calm');

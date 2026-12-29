@@ -5,7 +5,8 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { onTouch, useAwake } from './seasons';
+import { onTouch } from './seasons';
+import useAppActive from './useAppActive';
 import { useSaver } from './saver';
 
 // места в долях свободного поля; первые шесть заняты сразу, на остальные переходят.
@@ -76,7 +77,7 @@ export default memo(function EyesBackdrop({ free }) {
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
   const { still } = useSaver();
-  const run = useAwake() && !still;
+  const run = useAppActive() && !still;
   const cats = useMemo(() => CATS.map(makeCat), []);
   const [, redraw] = useState(0);
 

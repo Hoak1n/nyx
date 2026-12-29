@@ -269,7 +269,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
   };
 
   // музыку спрашиваем, только если на главной есть плитка или кнопка для неё
-  const media = useMedia(conn, saver ? 15000 : 5000, !denied('media')
+  const media = useMedia(conn, saver || (away && metered) ? 15000 : 5000, !denied('media')
     && (tiles.includes('music') || (tiles.includes('buttons') && buttons.some((k) => k === 'play' || k === 'mute'))));
   const press = (what) => async () => {
     try {
