@@ -44,6 +44,13 @@ Windows не открыла папку ⇒ Windows did not open the folder
 Спящий режим ⇒ PC put to sleep
 Дрёма включена ⇒ Nap mode on
 Дрёма выключена ⇒ Nap mode off
+Nyx: тихо ⇒ Nyx: quiet
+План питания Windows не вернулся — выбери его в настройках питания ⇒ The Windows power plan didn’t come back — choose it in the power settings
+Тихий режим включён ⇒ Quiet mode on
+Тихий режим выключен ⇒ Quiet mode off
+Windows не дала сменить план питания ⇒ Windows didn’t allow changing the power plan
+Теперь тише ⇒ Quieter now
+Скорость как раньше ⇒ Speed is back
 Экран ПК включён ⇒ PC screen turned on
 Экран ПК погашен ⇒ PC screen turned off
 Выключение ПК ⇒ PC shutdown

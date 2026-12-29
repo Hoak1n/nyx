@@ -22,8 +22,8 @@ const DEFAULTS = {
   buttons: ['lock', 'sleep', 'shot', 'off'],
   perRow: 4,                    // быстрых кнопок в ряду
 };
-const TILE_IDS = ['screen', 'buttons', 'temps', 'cat', 'music', 'game', 'favs', 'chart', 'storage', 'files', 'fans'];
-const BUTTON_IDS = ['lock', 'sleep', 'shot', 'off', 'play', 'mute', 'files', 'steam', 'dark', 'quiet'];
+const TILE_IDS = ['screen', 'buttons', 'temps', 'cat', 'music', 'game', 'favs', 'chart', 'storage', 'files'];
+const BUTTON_IDS = ['lock', 'sleep', 'shot', 'off', 'play', 'mute', 'files', 'steam', 'dark', 'quiet', 'calm'];
 const OK = {
   tiles: Array.isArray, buttons: Array.isArray,
   theme: (v) => v === 'dark' || v === 'light',

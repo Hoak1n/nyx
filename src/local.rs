@@ -259,6 +259,7 @@ fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
         // телефону питание больше нельзя — и то, что он уже запланировал или планирует прямо сейчас, тоже
         crate::power::cancel_ours();
         crate::quiet::stop();
+        let _ = crate::quiet::set_calm(false);
     }
     if let Some(l) = lang {
         crate::lang::set(l);

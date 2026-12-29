@@ -11,8 +11,9 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoTaskMemFree};
+use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::Win32::System::Variant::VARIANT;
-use windows::core::{Error, Interface, Result};
+use windows::core::{Error, Interface, Result, w};
 
 const MAX_W: u32 = 1920; // больше телефону не нужно, а сети и батарее — лишняя работа
 const MAX_H: u32 = 1200;
@@ -35,6 +36,8 @@ pub struct Mf;
 impl Mf {
     pub fn start() -> Result<Mf> {
         unsafe {
+            // отложенная загрузка (build.rs) без библиотеки уронила бы поток — проверяем сами; тогда экран идёт картинками
+            LoadLibraryExW(w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32)?;
             CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
             MFStartup(MF_VERSION, MFSTARTUP_LITE)?;
         }

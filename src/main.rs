@@ -55,6 +55,7 @@ fn status(c: &Ctx, d: &Value, _: &Value) -> R {
     r["fans"] = if victus::TRUSTED { victus::info() } else { Value::Null }; // null — не HP Victus
     r["dark"] = json!(quiet::dark()); // экран погашен
     r["quiet"] = json!(quiet::on()); // поля нет — старый Nyx, тихого режима не умеет
+    r["calm"] = json!(quiet::calm()); // «Тихо»; поля нет — старый Nyx
     r["game"] = history::game_now(); // null — не играет; поля нет совсем — старый Nyx
     r["denied"] = json!(allow::denied(&c.cfg));
     r["remote"] = remote::info(c, d);
@@ -87,6 +88,13 @@ fn power_quiet(_: &Ctx, _: &Value, b: &Value) -> R {
         quiet::stop();
     }
     Ok(json!({"ok": true, "message": if on { "Дрёма" } else { "Возвращаю" }}).into())
+}
+
+/// «Тихо»: {"on": true} — процессор не разгоняется, false — как было.
+fn power_calm(_: &Ctx, _: &Value, b: &Value) -> R {
+    let on = b.get("on").and_then(|v| v.as_bool()).ok_or_else(|| ApiErr::new(400, "Неверный запрос"))?;
+    quiet::set_calm(on).map_err(|e| ApiErr::new(500, e))?;
+    Ok(json!({"ok": true, "message": if on { "Теперь тише" } else { "Скорость как раньше" }}).into())
 }
 
 /// Только экран: {"on": false} — погасить, true — зажечь; "hold": true — мышка и клавиатура его не включат. ПК работает дальше и не запирается.
@@ -375,6 +383,7 @@ fn handlers() -> HashMap<&'static str, Handler> {
     h.insert("power/lock", power_lock);
     h.insert("power/sleep", power_sleep);
     h.insert("power/quiet", power_quiet);
+    h.insert("power/calm", power_calm);
     h.insert("power/screen", power_screen);
     h.insert("power/fans", power_fans);
     h.insert("power/shutdown", power_shutdown);
@@ -536,7 +545,7 @@ fn main() {
         update::start(ctx);
         tray::run(has("--show"));
     }
-    quiet::stop();
+    quiet::exit();
     save_all();
     std::process::exit(0); // не ждём открытые соединения телефона
 }

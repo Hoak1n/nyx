@@ -1,8 +1,9 @@
 //! Погасить экран с телефона, а ПК пусть работает дальше.
 //! И дрёма (эксперимент): ПК заперт, экран погашен, план питания — экономный, но ПК на связи и возвращается с телефона.
 //! Настоящий сон так не умеет: во сне ноутбук не слышит Wi-Fi.
+//! И «Тихо»: ПК работает как обычно, но процессор не разгоняется — меньше тепла и шума.
 //! Прежний план питания записан в файл: если Nyx закроют или ПК выключится, он вернётся при следующем запуске.
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -11,6 +12,17 @@ use crate::config::lk;
 
 const TICK: Duration = Duration::from_secs(2);
 const LOW_BATTERY: u8 = 20; // меньше — отпускаем: дальше ПК уснёт сам по настройкам Windows
+const BALANCED: Guid = Guid(0x381b_4222, 0xf694, 0x41f0, [0x96, 0x85, 0xff, 0x5b, 0xb2, 0x60, 0xdf, 0x2e]);
+const CALM: Guid = Guid(0x4e79_7863, 0x616c, 0x4d00, [0x9b, 0x1e, 0x6e, 0x79, 0x78, 0x71, 0x75, 0x69]); // наш
+const CPU: Guid = Guid(0x5453_3251, 0x82be, 0x4824, [0x96, 0xc1, 0x47, 0xb6, 0x0b, 0x74, 0x0d, 0x00]);
+/// (настройка процессора, значение, без неё никак)
+const CALM_CPU: [(Guid, u32, bool); 4] = [
+    (Guid(0xbc50_38f7, 0x23e0, 0x4960, [0x96, 0xda, 0x33, 0xab, 0xaf, 0x59, 0x35, 0xec]), CALM_MAX, true), // наибольшая частота, %
+    (Guid(0x893d_ee8e, 0x2bef, 0x41e0, [0x89, 0xc6, 0xb5, 0x5d, 0x09, 0x29, 0x96, 0x4c]), 5, true),        // наименьшая, %
+    (Guid(0xbe33_7238, 0x0d82, 0x4146, [0xa9, 0x60, 0x4f, 0x37, 0x49, 0xd4, 0x70, 0xc7]), 0, false),       // разгон: выключен
+    (Guid(0x3668_7f9e, 0xe3a5, 0x4dbf, [0xb1, 0xdc, 0x15, 0xeb, 0x38, 0x1c, 0x68, 0x63]), 80, false),      // 0 — скорость, 100 — экономия
+];
+const CALM_MAX: u32 = 70;
 const SAVER: Guid = Guid(0xa184_1308, 0x3541, 0x4fab, [0xbc, 0x81, 0xf7, 0x15, 0x56, 0xf2, 0x0b, 0x4a]);
 
 #[repr(C)]
@@ -51,6 +63,11 @@ unsafe extern "system" {
 unsafe extern "system" {
     fn PowerGetActiveScheme(root: usize, out: *mut *mut Guid) -> u32;
     fn PowerSetActiveScheme(root: usize, scheme: *const Guid) -> u32;
+    fn PowerDuplicateScheme(root: usize, from: *const Guid, to: *mut *mut Guid) -> u32;
+    fn PowerDeleteScheme(root: usize, scheme: *const Guid) -> u32;
+    fn PowerWriteACValueIndex(root: usize, scheme: *const Guid, group: *const Guid, what: *const Guid, value: u32) -> u32;
+    fn PowerWriteDCValueIndex(root: usize, scheme: *const Guid, group: *const Guid, what: *const Guid, value: u32) -> u32;
+    fn PowerWriteFriendlyName(root: usize, scheme: *const Guid, group: *const Guid, what: *const Guid, name: *const u8, bytes: u32) -> u32;
     fn PowerSettingRegisterNotification(setting: *const Guid, flags: u32, to: *const Subscribe, handle: *mut isize) -> u32;
 }
 #[link(name = "user32")]
@@ -68,6 +85,7 @@ const DISPLAY: u32 = 2;
 static RUN: AtomicU64 = AtomicU64::new(0); // номер идущего режима, 0 — выключен
 static NEXT: AtomicU64 = AtomicU64::new(1);
 static PLAN: Mutex<()> = Mutex::new(()); // план питания меняет кто-то один
+static WANT_CALM: AtomicBool = AtomicBool::new(false); // «Тихо» просили включить
 
 pub fn on() -> bool {
     RUN.load(Ordering::SeqCst) != 0
@@ -93,7 +111,11 @@ unsafe extern "system" fn display_changed(_: usize, _: u32, s: *const Setting) -
 
 /// Один раз при запуске: следить за экраном и вернуть план питания, если прошлый раз оборвался.
 pub fn init() {
-    restore();
+    // «Тихо» переживает перезагрузку и обновление Nyx, даже если всё оборвалось посреди дрёмы
+    let now = active();
+    let nap = now == Some(SAVER) && saved(&file()).is_some_and(|s| s.nap && s.calm);
+    WANT_CALM.store(now == Some(CALM) || nap, Ordering::SeqCst);
+    sync();
     let to = Subscribe { call: display_changed, ctx: 0 };
     let mut h = 0;
     unsafe { PowerSettingRegisterNotification(&DISPLAY_STATE, 2, &to, &mut h) }; // DEVICE_NOTIFY_CALLBACK; до конца работы
@@ -194,27 +216,132 @@ fn parse(s: &str) -> Option<Guid> {
     Some(Guid(u32::from_be_bytes(b[..4].try_into().ok()?), u16::from_be_bytes([b[4], b[5]]), u16::from_be_bytes([b[6], b[7]]), b[8..].try_into().ok()?))
 }
 
-/// Экономный план. Не записали прежний — не меняем: иначе некуда было бы возвращаться.
-fn save_power() {
-    let _one = lk(&PLAN);
-    let (f, Some(was)) = (file(), active()) else { return };
-    if was != SAVER && !f.exists() && std::fs::write(&f, text(&was)).is_ok() && unsafe { PowerSetActiveScheme(0, &SAVER) } != 0 {
-        let _ = std::fs::remove_file(&f); // такого плана в этой Windows нет
+/// Наш план «Тихо»: копия того, что был, но процессор не разгоняется. Планы хозяина ПК не правим, только переключаемся.
+/// К вентиляторам и BIOS не обращаемся: меньше тепла — и они сами крутятся тише.
+fn make_calm(base: &Guid) -> bool {
+    unsafe {
+        PowerDeleteScheme(0, &CALM); // остался от прошлого раза; у включённого плана не выйдет — и копия ниже тоже
+        let mut id = CALM;
+        let mut to = &raw mut id;
+        if PowerDuplicateScheme(0, base, &mut to) != 0 {
+            return false;
+        }
+        let name: Vec<u16> = crate::lang::tr("Nyx: тихо", &[]).encode_utf16().chain([0]).collect();
+        PowerWriteFriendlyName(0, &CALM, std::ptr::null(), std::ptr::null(), name.as_ptr().cast(), name.len() as u32 * 2);
+        let ok = CALM_CPU.iter().all(|(what, v, must)| {
+            let ac = PowerWriteACValueIndex(0, &CALM, &CPU, what, *v);
+            let dc = PowerWriteDCValueIndex(0, &CALM, &CPU, what, *v);
+            !must || ac == 0 && dc == 0
+        });
+        if !ok {
+            PowerDeleteScheme(0, &CALM);
+        }
+        ok
     }
 }
 
-/// Вернуть прежний план.
-fn restore() {
+/// Запись в файле: прежний план и что поверх него включил Nyx. «<план> nap calm»; один план без слов — от прежних версий, те писали только в дрёме.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Saved {
+    base: Guid,
+    nap: bool,
+    calm: bool,
+}
+
+impl Saved {
+    fn read(s: &str) -> Option<Saved> {
+        let mut w = s.split_whitespace();
+        let base = parse(w.next()?).filter(|g| *g != CALM)?;
+        let rest: Vec<&str> = w.collect();
+        Some(Saved { base, nap: rest.is_empty() || rest.contains(&"nap"), calm: rest.contains(&"calm") })
+    }
+
+    fn line(&self) -> String {
+        format!("{}{}{}", text(&self.base), if self.nap { " nap" } else { "" }, if self.calm { " calm" } else { "" })
+    }
+}
+
+fn saved(f: &Path) -> Option<Saved> {
+    Saved::read(&std::fs::read_to_string(f).ok()?)
+}
+
+/// Привести план питания к тому, что включено: дрёма — экономный, «Тихо» — свой, иначе — прежний.
+/// Прежний записан в файл. Не записали — не меняем: иначе некуда было бы возвращаться.
+fn sync() -> bool {
+    sync_at(&file())
+}
+
+fn sync_at(f: &Path) -> bool {
     let _one = lk(&PLAN);
-    let f = file();
-    let Ok(s) = std::fs::read_to_string(&f) else { return };
-    // за это время план сменил хозяин ПК — его выбор важнее
-    let ok = match parse(&s) {
-        Some(g) if active() == Some(SAVER) => unsafe { PowerSetActiveScheme(0, &g) == 0 },
-        _ => true,
-    };
-    if ok {
-        let _ = std::fs::remove_file(&f);
+    let Some(now) = active() else { return false };
+    let old = saved(f);
+    // экономный план мог выбрать и сам хозяин ПК: наш он, только если его включила дрёма
+    let ours = now == CALM || now == SAVER && old.is_some_and(|o| o.nap);
+    let (nap, calm) = (on(), WANT_CALM.load(Ordering::SeqCst));
+    if !nap && !calm {
+        // за это время план сменил хозяин ПК — его выбор важнее
+        let ok = !ours || {
+            let back = old.map_or(BALANCED, |o| o.base);
+            // прежний план могли удалить — тогда обычный, он есть всегда
+            unsafe { PowerSetActiveScheme(0, &back) == 0 || PowerSetActiveScheme(0, &BALANCED) == 0 }
+        };
+        if ok {
+            let _ = std::fs::remove_file(f);
+            unsafe { PowerDeleteScheme(0, &CALM) };
+        }
+        return ok;
+    }
+    let want = if nap { SAVER } else { CALM };
+    let base = if ours { old.map_or(BALANCED, |o| o.base) } else { now };
+    let new = Saved { base, nap, calm };
+    if old != Some(new) && std::fs::write(f, new.line()).is_err() {
+        return false;
+    }
+    if now == want {
+        return true;
+    }
+    let ok = (want != CALM || make_calm(&base)) && unsafe { PowerSetActiveScheme(0, &want) } == 0;
+    if !ok {
+        // такого плана в этой Windows нет или менять его нельзя: всё как было
+        let _ = match old.filter(|_| ours) {
+            Some(o) => std::fs::write(f, o.line()),
+            None => std::fs::remove_file(f),
+        };
+    }
+    ok
+}
+
+/// Nyx удаляют (он уже закрыт): вернуть план, если прошлый раз оборвался. Папку настроек не создаём.
+pub fn restore(dir: &Path) -> bool {
+    sync_at(&dir.join("quiet-plan"))
+}
+
+/// «Тихо» включено? Во время дрёмы — включится ли после неё. План сменил хозяин ПК — уже нет.
+pub fn calm() -> bool {
+    if on() { WANT_CALM.load(Ordering::SeqCst) } else { active() == Some(CALM) }
+}
+
+pub fn set_calm(yes: bool) -> Result<(), String> {
+    let was = WANT_CALM.swap(yes, Ordering::SeqCst);
+    if sync() {
+        return Ok(());
+    }
+    WANT_CALM.store(was, Ordering::SeqCst);
+    Err("Windows не дала сменить план питания".into())
+}
+
+static KEEP: AtomicBool = AtomicBool::new(false);
+
+/// Nyx сейчас перезапустится (обновление): «Тихо» пусть останется, новый Nyx его подхватит.
+pub fn keep() {
+    KEEP.store(true, Ordering::SeqCst);
+}
+
+/// Nyx закрывается: без него «Тихо» было бы нечем выключить.
+pub fn exit() {
+    stop();
+    if !KEEP.load(Ordering::SeqCst) {
+        let _ = set_calm(false);
     }
 }
 
@@ -224,12 +351,13 @@ pub fn start() -> Result<(), String> {
         return Ok(());
     }
     crate::power::lock()?;
+    WANT_CALM.store(calm(), Ordering::SeqCst); // план мог смениться без нас
     let id = NEXT.fetch_add(1, Ordering::SeqCst);
     RUN.store(id, Ordering::SeqCst);
     std::thread::spawn(move || {
         // запрет сна действует, пока жив поток, который его попросил
         unsafe { SetThreadExecutionState(CONTINUOUS | SYSTEM) };
-        save_power();
+        sync();
         crate::victus::nap(true);
         let began = Instant::now();
         let mut locked = false;
@@ -249,7 +377,7 @@ pub fn start() -> Result<(), String> {
         }
         // отсюда, а не из stop(): вернёт и после тихого профиля, который ещё включался
         if !on() {
-            restore();
+            sync();
             crate::victus::nap(false);
         }
         unsafe { SetThreadExecutionState(CONTINUOUS) };
@@ -260,7 +388,7 @@ pub fn start() -> Result<(), String> {
 pub fn stop() -> bool {
     let was = RUN.swap(0, Ordering::SeqCst) != 0;
     if was {
-        restore();
+        sync();
         screen_on();
     }
     was
@@ -277,6 +405,62 @@ mod tests {
         for bad in ["", "zz", "a1841308", "a184130835414fabbc81f71556f20b4a00"] {
             assert_eq!(parse(bad), None, "{bad}");
         }
+    }
+
+    /// Меняет настоящий план питания и возвращает: cargo test quiet::tests::calm -- --ignored
+    /// NYX_HOLD=секунды — подержать «Тихо», чтобы замерить частоту и температуру.
+    #[test]
+    #[ignore]
+    fn calm_goes_and_comes_back() {
+        let was = active().unwrap();
+        assert!(was != CALM && was != SAVER);
+        set_calm(true).unwrap();
+        let ok = calm() && file().exists();
+        // дрёма поверх «Тихо» и обратно
+        RUN.store(1, Ordering::SeqCst);
+        let nap = sync() && active() == Some(SAVER) && calm();
+        RUN.store(0, Ordering::SeqCst);
+        let again = sync() && active() == Some(CALM);
+        if let Some(n) = std::env::var("NYX_HOLD").ok().and_then(|v| v.parse().ok()) {
+            std::thread::sleep(Duration::from_secs(n));
+        }
+        set_calm(false).unwrap();
+        assert_eq!(active(), Some(was));
+        assert!(!file().exists());
+        assert!(ok && nap && again, "{ok} {nap} {again}");
+        // план сменил хозяин ПК — «Тихо» выключено, а его выбор остаётся
+        set_calm(true).unwrap();
+        unsafe { PowerSetActiveScheme(0, &BALANCED) };
+        let off = !calm() && set_calm(false).is_ok() && active() == Some(BALANCED) && !file().exists();
+        // то же, но выбран экономный: он не от дрёмы, трогать нельзя
+        set_calm(true).unwrap();
+        unsafe { PowerSetActiveScheme(0, &SAVER) };
+        let saver = !calm() && set_calm(false).is_ok() && active() == Some(SAVER) && !file().exists();
+        // Nyx убили посреди дрёмы поверх «Тихо»: новый запуск возвращает «Тихо»
+        unsafe { PowerSetActiveScheme(0, &was) };
+        set_calm(true).unwrap();
+        RUN.store(1, Ordering::SeqCst);
+        sync();
+        RUN.store(0, Ordering::SeqCst);
+        WANT_CALM.store(false, Ordering::SeqCst);
+        init();
+        let crash = calm();
+        // Nyx удаляют: план возвращается и без него
+        WANT_CALM.store(false, Ordering::SeqCst);
+        let gone = restore(&crate::config::data_dir()) && active() == Some(was) && !file().exists();
+        unsafe { PowerSetActiveScheme(0, &was) };
+        assert!(off && saver && crash && gone, "{off} {saver} {crash} {gone}");
+    }
+
+    #[test]
+    fn saved_plan_reads_back() {
+        for (nap, calm) in [(true, false), (false, true), (true, true)] {
+            let s = Saved { base: BALANCED, nap, calm };
+            assert_eq!(Saved::read(&s.line()), Some(s));
+        }
+        assert_eq!(Saved::read(&text(&BALANCED)), Some(Saved { base: BALANCED, nap: true, calm: false })); // от старого Nyx
+        assert_eq!(Saved::read(&text(&CALM)), None); // свой план прежним быть не может
+        assert_eq!(Saved::read(""), None);
     }
 
     #[test]

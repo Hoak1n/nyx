@@ -4,7 +4,6 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { api } from './api';
 import { AppIcon, Cover } from './AppsScreen';
 import NyxCat from './NyxCat';
-import { Seg } from './SettingsScreen';
 import { MiniChart, SERIES } from './charts';
 import { useDialog } from './dialog';
 import { PcFile } from './FilesScreen';
@@ -143,35 +142,6 @@ export const GameTile = memo(function GameTile({ conn, status }) {
         </View>
       </View>
     </View>
-  );
-});
-
-// ---------- профиль ноутбука (HP Victus) ----------
-const PROFILES = [
-  ['quiet', T('Тихий'), T('Меньше мощность, нагрев и шум. Для браузера, видео и учёбы')],
-  ['normal', T('Обычный'), T('На каждый день, ноутбук решает сам')],
-  ['fast', T('Мощный'), T('Полная мощность для игр. Шумнее и горячее')],
-];
-export const FansTile = memo(function FansTile({ conn, status, off, onToast, onDone }) {
-  const [wait, setWait] = useState(null);
-  const f = status?.fans, on = wait || f?.mode;
-  const title = T('Профиль ноутбука');
-  if (off) return <Off title={title} />;
-  if (!status) return <Tile title={title}><Note text={T('ПК не отвечает')} /></Tile>;
-  if (f === undefined) return <Tile title={title}><Note text={T('Обнови Nyx на ПК, чтобы это заработало')} /></Tile>;
-  if (!f) return <Tile title={title}><Note text={T('На этом ПК профилей нет: они есть только у некоторых ноутбуков HP Victus')} /></Tile>;
-  if (!f.ready) return <Tile title={title}><Note text={T('Включи на ПК: окно Nyx → настройки → «Профили ноутбука с телефона»')} /></Tile>;
-  const pick = async (mode) => {
-    if (wait) return;
-    setWait(mode);
-    try { onToast(fromPc((await api.fans(conn, mode)).message)); await onDone(); } catch (e) { onToast(e.message); }
-    setWait(null);
-  };
-  return (
-    <Tile title={title}>
-      <Seg items={PROFILES} value={on} onChange={pick} />
-      <Text style={s.sub}>{PROFILES.find((p) => p[0] === on)?.[2] || T('Какой включён сейчас, Nyx узнает после первого выбора')}</Text>
-    </Tile>
   );
 });
 

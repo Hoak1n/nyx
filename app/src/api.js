@@ -191,7 +191,7 @@ export const api = {
   lock: (conn) => call(conn, 'power/lock'),
   sleep: (conn) => call(conn, 'power/sleep'),
   pcScreen: (conn, on, hold) => call(conn, 'power/screen', { on, hold }),
-  fans: (conn, mode) => call(conn, 'power/fans', { mode }, { timeout: 20000 }),
+  calm: (conn, on) => call(conn, 'power/calm', { on }),
   quiet: (conn, on) => call(conn, 'power/quiet', { on }),
   shutdown: (conn, delay_s = 0) => call(conn, 'power/shutdown', { delay_s }),
   cancelShutdown: (conn) => call(conn, 'power/cancel'),

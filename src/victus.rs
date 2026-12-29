@@ -81,6 +81,9 @@ pub fn info() -> Value {
         return Value::Null;
     }
     let last = LAST.load(Ordering::Relaxed);
+    if !TRUSTED && !ready() {
+        return Value::Null; // включить нельзя, убирать нечего — и строки в окне нет
+    }
     json!({"ready": ready(), "mode": MODES.get((last as usize).wrapping_sub(1)).map(|m| m.0)})
 }
 
@@ -98,6 +101,9 @@ pub fn init(ctx: std::sync::Arc<crate::server::Ctx>) {
 
 /// Дрёма: на время — тихий, потом — как было. Не выбирали — не трогаем: не знали бы, что возвращать.
 pub fn nap(on: bool) {
+    if !TRUSTED {
+        return;
+    }
     let last = LAST.load(Ordering::Relaxed) as usize;
     let Some(was) = MODES.get(last.wrapping_sub(1)) else { return };
     let _one = lk(&ONE);

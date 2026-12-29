@@ -229,6 +229,7 @@ fn install(ctx: &Ctx, dir: &Path, f: &Found, show: bool) -> Result<(), String> {
         return Err(format!("Не запустилось: {e}"));
     }
     let _ = std::fs::remove_file(file());
+    crate::quiet::keep();
     tray::quit();
     Ok(())
 }

@@ -40,7 +40,7 @@ const TEMP: &str = "Nyx-setup-";
 const SIZE: (f64, f64) = (560.0, 522.0);
 const HOST: &str = "http://nyx.localhost/";
 /// Что стирает «Удалить и настройки». Плагины (их пишет сам человек) и полученные файлы — никогда.
-const DATA: &[&str] = &["config.json", "history.json", "journal.json", "outbox.json", "nyx.log", "nyx.old.log",
+const DATA: &[&str] = &["config.json", "history.json", "journal.json", "outbox.json", "quiet-plan", "nyx.log", "nyx.old.log",
                        "config.json.tmp", "history.json.tmp", "journal.json.tmp", "outbox.json.tmp"];
 const BROKEN: &str = "config.json.broken-"; // отложенные копии настроек: в них тоже ключи и пароль
 
@@ -446,6 +446,10 @@ fn uninstall(data: bool) -> Res<Value> {
     stop(&dir.join(OLD))?;
     stop(&exe)?;
     let mut warn = vec![];
+    // «Тихо» могло остаться включённым, если Nyx был закрыт не сам; в проверке план этого ПК не трогаем
+    if test_root().is_none() && data_dir().is_some_and(|d| !crate::quiet::restore(&d)) {
+        warn.push("План питания Windows не вернулся — выбери его в настройках питания".into());
+    }
     for l in [start_link(), desktop_link()] {
         if let Err(e) = set_link(&l, &exe, false) {
             warn.push(e);
@@ -717,6 +721,23 @@ mod tests {
         }
         assert!(undo(&d).is_err() && d.join(EXE).exists()); // возвращать нечего — рабочий файл не трогаем
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Весь путь «понарошку»: NYX_SETUP_ROOT=<пустая папка> cargo test installs_and_leaves -- --ignored
+    #[test]
+    #[ignore]
+    fn installs_and_leaves_nothing() {
+        let root = test_root().expect("нужна NYX_SETUP_ROOT");
+        let r = install(&json!({"dir": default_dir().display().to_string(), "start": true, "desktop": true, "autostart": true})).unwrap();
+        assert_eq!(r["warn"], json!([]));
+        let (dir, v) = installed().unwrap();
+        assert!(dir.starts_with(&root) && v == VERSION);
+        assert!(start_link().unwrap().exists() && desktop_link().unwrap().exists());
+        std::fs::create_dir_all(data_dir().unwrap()).unwrap();
+        std::fs::write(data_dir().unwrap().join("config.json"), b"{}").unwrap();
+        assert_eq!(uninstall(true).unwrap(), json!({"warn": [], "left": null}));
+        assert!(installed().is_none() && !dir.exists() && !data_dir().unwrap().exists());
+        assert!(!start_link().unwrap().exists() && !desktop_link().unwrap().exists());
     }
 
     #[test]

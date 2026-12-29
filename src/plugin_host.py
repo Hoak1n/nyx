@@ -3,7 +3,7 @@
 Команды приходят строками JSON в stdin: {"n": номер, "op": "list|status|action|thumb", "a": [...]},
 ответы — строками JSON в stdout: {"n", "r"} | {"n", "e": текст, "c": код}. stdin закрылся — выходим.
 Что объявляет сам плагин (%APPDATA%\\Nyx\\plugins\\<имя>.py):
-    INFO = {"id": "vitalik", "title": "Виталик", "icon": "box"}
+    INFO = {"id": "printer", "title": "Принтер", "icon": "box"}
     def status() -> dict; def action(name, args) -> dict; def thumb(key) -> bytes | None
 """
 import base64
