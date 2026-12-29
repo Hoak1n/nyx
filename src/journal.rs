@@ -215,7 +215,7 @@ fn describe(path: &str, body: &Value, r: &Value, dev: &Value) -> Option<(String,
         "screen/session" => k("Открыт экран ПК — трансляция и управление".into(), "screen"),
         "screen/shot" => {
             let w = body["w"].as_f64().unwrap_or(640.0);
-            if w > 700.0 { // главной хватает 640
+            if w > 400.0 { // главной хватает 360
                 k("Скриншот экрана ПК сохранён на телефон".into(), "screen")
             } else {
                 // маленькая картинка экрана на главной Nyx — обновляется при каждом открытии приложения
