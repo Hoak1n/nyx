@@ -473,3 +473,4 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Ноутбук не принял этот профиль ⇒ The laptop didn’t accept this profile
 Сначала включи профили в окне Nyx на ПК ⇒ First turn the profiles on in the Nyx window on the PC
 На этом ноутбуке профилей нет ⇒ This laptop has no profiles
+Виджет и кнопка в шторке работают и без отпечатка: показывают только температуру и умеют только блокировать ⇒ The widget and the quick tile work without the fingerprint: they only show the temperature and can only lock the PC

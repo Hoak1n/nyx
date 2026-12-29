@@ -1,10 +1,6 @@
 package app.nyx.widget
 
-import android.app.StatusBarManager
-import android.content.ComponentName
 import android.content.Context
-import android.graphics.drawable.Icon
-import android.os.Build
 import android.os.SystemClock
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -41,15 +37,6 @@ class WidgetModule : Module() {
         Store.temps(context, cpu?.let { Math.round(it).toInt() }, gpu?.let { Math.round(it).toInt() }, name)
         NyxWidget.draw(context)
       }
-    }
-
-    /** false — до Android 13 кнопку в шторку добавляют только руками. */
-    Function("addTile") {
-      if (Build.VERSION.SDK_INT < 33) return@Function false
-      val bar = context.getSystemService(StatusBarManager::class.java) ?: return@Function false
-      bar.requestAddTileService(ComponentName(context, LockTile::class.java), context.getString(R.string.nyx_tile),
-        Icon.createWithResource(context, R.drawable.nyx_tile), context.mainExecutor) { }
-      true
     }
   }
 }

@@ -10,7 +10,7 @@ import { setPref, usePrefs } from './prefs';
 import { useSaver } from './saver';
 import { loadPref, savePref } from './storage';
 import { C, F } from './theme';
-import { addLockTile, hasWidget } from './widget';
+import { hasWidget } from './widget';
 import WidgetCats from './WidgetCats';
 
 const SAVER = [['off', T('Выкл')], ['on', T('Вкл')], ['auto', T('Авто')]];
@@ -33,7 +33,6 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
   const [look, setLook] = useState(cameBack === 'look' && !wasBack);       // раздел «Визуал»
   const toLang = () => { if (back.current) { back.current = false; wasBack = true; page.current?.scrollToEnd({ animated: false }); } };
   const [lockText, setLockText] = useState('');
-  const [hint, setHint] = useState('');        // Android не показал свой вопрос — подсказываем, как поставить руками
   const [lang, pickLang] = useState(langPref);
   const changeLang = (k) => { if (k !== lang) { pickLang(k); setLang(k).catch(() => pickLang(lang)); } };
   useEffect(() => { loadPref('fps', 0).then((v) => setFps(v === 15 || v === 30 || v === 60 ? v : 0)); }, []);
@@ -74,15 +73,6 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
           <Toggle text={T('Вибрация при нажатии')} value={p.haptic} onChange={(haptic) => setPref({ haptic })} />
         </Card>
 
-        {hasWidget ? (
-          <Card title={T('Без открытия Nyx')}>
-            <Go text={T('Кнопка в шторке')} sub={hint || T('«Блок ПК» рядом с Wi-Fi и фонариком')}
-                onPress={() => setHint(addLockTile() ? '' : T('Открой шторку, нажми «Изменить» и перетащи кнопку «Блок ПК» наверх'))} />
-            <Text style={s.sub}>{T('Виджет ставится как все: удерживай пустое место на главном экране телефона → «Виджеты» → Nyx. Температуру он обновляет сам, а если нажать на неё — сразу.')}</Text>
-            {p.appLock ? <Text style={s.sub}>{T('Они работают и без отпечатка: показывают только температуру и умеют только блокировать')}</Text> : null}
-          </Card>
-        ) : null}
-
         <Card title={T('Экран ПК')}>
           <Label text={T('Плавность, кадров в секунду')} />
           <Seg items={FPS} value={fps} onChange={(v) => { setFps(v); savePref('fps', v); }} />
@@ -108,6 +98,7 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
         <Card title={T('Защита')}>
           <Toggle text={T('Вход по отпечатку')} sub={lockText || T('При запуске и если Nyx был свёрнут больше минуты')} warn={!!lockText}
                   value={p.appLock} onChange={setLock} />
+          {p.appLock && hasWidget ? <Text style={s.sub}>{T('Виджет и кнопка в шторке работают и без отпечатка: показывают только температуру и умеют только блокировать')}</Text> : null}
           <Toggle text={T('Спрашивать перед сном')} value={p.askSleep} onChange={(askSleep) => setPref({ askSleep })} />
           <Toggle text={T('Спрашивать перед блокировкой')} value={p.askLock} onChange={(askLock) => setPref({ askLock })} />
         </Card>

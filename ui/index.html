@@ -1030,10 +1030,10 @@ if (Math.random() < 1 / 30) setTimeout(peek, 1500);
 // Копится сам, мышкой сметается и скатывается в снежок: бросишь — разобьётся о «стекло», отпустишь — упадёт горкой.
 // То же самое в телефоне (src/drift.js).
 const Drift = (() => {
-  const N = 90, TICK = 250, BIG = 30, SMALL = 6, cap = (i) => 15 + 4 * Math.sin(i * .31 + 1) + 2.5 * Math.sin(i * .83);
+  const N = 90, TICK = 300, BIG = 30, SMALL = 6, PH = [0, 0, 0].map(() => Math.random() * 6.28);
+  const cap = (i) => 12 + 6 * Math.sin(i * .13 + PH[0]) + 3.5 * Math.sin(i * .31 + PH[1]) + 1.5 * Math.sin(i * .83 + PH[2]);      // где ветер надул больше, а где меньше
   const lump = 'M0 -31C6 -32 10 -28 16 -27S25 -20 27 -14S32 -6 31 1S28 11 25 17S16 25 11 28S-2 32 -8 30S-20 26 -24 20S-32 8 -31 0S-28 -12 -23 -19S-8 -31 0 -31z';
   let snow = Array.from({ length: N }, () => 0), box = null, heap, ball, splat, timer = 0, awake = false, held = null, fly = null, gone = null;
-  const settle = (h, top) => { snow = h.map((v, i) => Math.min(top(i), v * .86 + ((h[i - 1] ?? v) + (h[i + 1] ?? v)) * .07)); };
   const step = () => innerWidth / (N - 1), radius = (m) => Math.min(BIG, Math.sqrt(m) * 1.1);
   function paint() {
     const k = step(), p = snow.map((h, i) => [i * k, 60 - h]);
@@ -1041,14 +1041,32 @@ const Drift = (() => {
   }
   function grow() {
     if (!root.classList.contains('live') || held) return;
-    const next = snow.slice(), was = snow;
-    for (let q = 0; q < 3; q++) { const at = Math.random() * N; for (let i = 0; i < N; i++) next[i] += .1 * Math.exp(-((i - at) ** 2) / 26); }
-    snow = next.map((v, i) => Math.min(Math.max(cap(i), was[i] - .05), v * .99 + ((next[i - 1] ?? v) + (next[i + 1] ?? v)) * .005));
-    if (next.some((_, i) => Math.abs(snow[i] - was[i]) > .004)) paint();        // горка выше обычного оседает понемногу
+    // незаметно для глаза: весь сугроб — минут за шесть; горка выше обычного оседает понемногу
+    const next = snow.slice(), was = snow, at = Math.random() * N, much = .13 * cap(Math.floor(at)) / 12;
+    for (let i = 0; i < N; i++) next[i] += much * Math.exp(-((i - at) ** 2) / 40);
+    snow = next.map((v, i) => Math.min(Math.max(cap(i), was[i] - .03), v));
+    if (next.some((_, i) => Math.abs(snow[i] - was[i]) > .004)) paint();
   }
+  // Крутой склон осыпается к соседям, пока не станет пологим: снег не пропадает, а стекает. Надутые ветром горки держатся.
+  const hold = Array.from({ length: N }, (_, i) => .45 + Math.abs(cap(i) - cap(i + 1)));
+  let falling = 0, back = false;
+  function slide() {
+    falling = 0;
+    if (!box) return;
+    let moving = false;
+    back = !back;
+    for (let q = 0; q < N - 1; q++) {
+      const i = back ? N - 2 - q : q, d = snow[i] - snow[i + 1], over = Math.abs(d) - hold[i];
+      if (over < .1) continue;
+      const m = Math.sign(d) * over * .22;
+      snow[i] -= m; snow[i + 1] += m; moving = true;
+    }
+    if (moving) { paint(); flow(); }
+  }
+  const flow = () => { falling ||= requestAnimationFrame(slide); };
   function pile(x, mass) {
     const c = x / step(), wide = Math.max(2, Math.sqrt(mass) / 5), bell = snow.map((_, i) => Math.exp(-((i - c) ** 2) / (2 * wide * wide))), sum = bell.reduce((a, b) => a + b, 0);
-    settle(snow.map((h, i) => h + bell[i] / sum * mass), () => 34); paint();
+    snow = snow.map((h, i) => Math.min(34, h + bell[i] / sum * mass)); paint(); flow();
   }
   // y — от верха полосы снега; окно выше неё, поэтому там y отрицательный
   const put = (b) => `translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px) scale(${(b.r / 32).toFixed(3)}) rotate(${b.turn.toFixed(2)}rad)`;
@@ -1059,7 +1077,7 @@ const Drift = (() => {
     if (y > -24 - r) {
       let got = 0;
       snow = snow.map((h, i) => { if (i * k < a || i * k > b) return h; got += h; return 0; });
-      if (got) { held.mass += got; paint(); }
+      if (got) { held.mass += got; paint(); flow(); }
     }
     held.turn += (x - held.x) / Math.max(10, r); held.x = x; held.r = radius(held.mass);
     held.y = Math.min(y, 24 - held.r * .9);
@@ -1086,9 +1104,9 @@ const Drift = (() => {
   }
   function make() {
     box = document.createElement('div'); box.className = 'drift';
-    box.innerHTML = `<svg class="heap"><defs><linearGradient id="d-g" gradientUnits="userSpaceOnUse" x1="0" y1="34" x2="0" y2="60"><stop stop-color="#fff"/><stop offset="1" stop-color="#B9ABF0"/></linearGradient></defs><path fill="url(#d-g)"/></svg>
-      <svg class="ball" style="transform:scale(0)"><path fill="#EDE9FF" d="${lump}"/><path fill="none" stroke="#CFC5F6" stroke-width="3" stroke-linecap="round" d="M-19 -8Q-14 -19 -2 -20M20 -9Q23 2 16 11M-14 17Q-4 23 6 19M-8 -3Q-3 -9 5 -7M-3 8Q4 9 7 3"/><path fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" d="M7 -20Q13 -18 16 -13M-22 3Q-21 9 -17 13"/></svg>
-      <svg class="splat"><path fill="#EDE9FF" d="M0 -30C8 -34 12 -46 19 -42S16 -26 23 -22S44 -26 45 -18S30 -8 30 0S46 10 42 18S24 16 19 22S20 44 11 45S2 30 -5 29S-22 42 -28 36S-20 20 -26 14S-46 10 -45 2S-28 -4 -27 -11S-38 -28 -31 -33S-14 -22 -9 -26S-6 -28 0 -30z"/><path fill="#fff" d="M-2 -17C10 -19 17 -9 16 1S4 17 -6 14S-18 2 -15 -7S-8 -16 -2 -17z"/><g fill="#EDE9FF"><circle cx="34" cy="-39" r="4"/><circle cx="53" cy="4" r="3"/><circle cx="30" cy="41" r="4.5"/><circle cx="-44" cy="26" r="3.5"/><circle cx="-51" cy="-18" r="3"/><circle cx="-10" cy="-49" r="3"/></g></svg>`;
+    box.innerHTML = `<svg class="heap"><defs><linearGradient id="d-g" gradientUnits="userSpaceOnUse" x1="0" y1="34" x2="0" y2="60"><stop stop-color="#F1EEFF"/><stop offset="1" stop-color="#CFC8F2"/></linearGradient></defs><path fill="url(#d-g)"/></svg>
+      <svg class="ball" style="transform:scale(0)"><path fill="#F1EEFF" d="${lump}"/><path fill="none" stroke="#CFC5F6" stroke-width="3" stroke-linecap="round" d="M-19 -8Q-14 -19 -2 -20M20 -9Q23 2 16 11M-14 17Q-4 23 6 19M-8 -3Q-3 -9 5 -7M-3 8Q4 9 7 3"/><path fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" d="M7 -20Q13 -18 16 -13M-22 3Q-21 9 -17 13"/></svg>
+      <svg class="splat"><path fill="#F1EEFF" d="M0 -30C8 -34 12 -46 19 -42S16 -26 23 -22S44 -26 45 -18S30 -8 30 0S46 10 42 18S24 16 19 22S20 44 11 45S2 30 -5 29S-22 42 -28 36S-20 20 -26 14S-46 10 -45 2S-28 -4 -27 -11S-38 -28 -31 -33S-14 -22 -9 -26S-6 -28 0 -30z"/><path fill="#fff" d="M-2 -17C10 -19 17 -9 16 1S4 17 -6 14S-18 2 -15 -7S-8 -16 -2 -17z"/><g fill="#F1EEFF"><circle cx="34" cy="-39" r="4"/><circle cx="53" cy="4" r="3"/><circle cx="30" cy="41" r="4.5"/><circle cx="-44" cy="26" r="3.5"/><circle cx="-51" cy="-18" r="3"/><circle cx="-10" cy="-49" r="3"/></g></svg>`;
     [heap, ball, splat] = box.children;
     box.onpointerdown = (e) => {
       if (e.button || held) return;

@@ -25,7 +25,7 @@ export const DARK = {
   track: '#43356B',         // выключенный переключатель
   alarm: '#2A1420', alarmLine: '#5A2A35',
   remove: '#3A1B2C',
-  snow: '#FFFFFF', snowTop: '#FFFFFF', snowLow: '#B9ABF0',
+  snow: '#F1EEFF', snowTop: '#F1EEFF', snowLow: '#CFC8F2',
 };
 const LIGHT = {
   bg: '#F3EEFB',
@@ -49,7 +49,7 @@ const LIGHT = {
   track: '#C3B3DE',
   alarm: '#FFE8EB', alarmLine: '#F3B9C1',
   remove: '#FBDDE3',
-  snow: '#8FA3DC', snowTop: '#E3E9FF', snowLow: '#93A6E4',
+  snow: '#A3B4EA', snowTop: '#C3D0F8', snowLow: '#A3B4EA',
 };
 export const light = getPrefs().theme === 'light';
 export const C = light ? LIGHT : DARK;

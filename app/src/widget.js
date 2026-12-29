@@ -34,4 +34,3 @@ export function feedWidget(conn, st) {
   Native?.feed(st?.cpu?.temp ?? null, st?.gpu?.temp ?? null, conn.pcName || 'Nyx').catch(() => {});
 }
 
-export const addLockTile = () => { try { return Native.addTile(); } catch { return false; } };

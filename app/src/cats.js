@@ -280,7 +280,7 @@ const s = StyleSheet.create({
   popupTop: { bottom: undefined, top: 200 },
   popupImg: { width: 220, height: 220, borderRadius: 18 },
   popupText: { fontFamily: F.bold, color: C.text, fontSize: 15, marginTop: 8, marginBottom: 2, textAlign: 'center' },
-  star: { position: 'absolute', top: 0, color: light ? C.snow : '#e9e4ff' },
+  star: { position: 'absolute', top: 0 },
   cap: { position: 'absolute', left: -4, top: 0, height: 16 },
   drift: { position: 'absolute', left: 0, right: 0, bottom: -24, height: 130 },
   drop: { position: 'absolute', top: 0, width: 70, height: 70, borderRadius: 18 },
@@ -294,6 +294,15 @@ const LAYERS = [
   { n: 3, size: [4.5, 6], dur: [7000, 9000], op: [0.45, 0.65], drift: [20, 34] },
 ];
 const rnd = ([a, b]) => a + Math.random() * (b - a);
+
+// своя, а не символ ❄: телефон рисует его голубым значком
+const Star = ({ size }) => (
+  <Svg width={size} height={size} viewBox="-12 -12 24 24">
+    {[0, 60, 120].map((r) => (
+      <Path key={r} transform={`rotate(${r})`} d="M0 -11V11M-3.5 -9L0 -5.5L3.5 -9M-3.5 9L0 5.5L3.5 9" stroke={C.snow} strokeWidth={1.7} strokeLinecap="round" fill="none" />
+    ))}
+  </Svg>
+);
 
 const Flake = memo(function Flake({ layer, star, width, height, run }) {
   const cfg = useMemo(() => ({
@@ -323,9 +332,7 @@ const Flake = memo(function Flake({ layer, star, width, height, run }) {
       { scale: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.85, 1.15, 0.85] }) },
     );
     return (
-      <Animated.Text style={[s.star, { left: cfg.x, fontSize: 10 + cfg.size * 1.6, opacity: cfg.opacity + 0.1, transform }]}>
-        ❄
-      </Animated.Text>
+      <Animated.View style={[s.star, { left: cfg.x, opacity: cfg.opacity + 0.1, transform }]}><Star size={10 + cfg.size * 1.6} /></Animated.View>
     );
   }
   // ближний слой — объёмный шарик с мягким сиянием вокруг, дальние — просто точки
@@ -337,7 +344,7 @@ const Flake = memo(function Flake({ layer, star, width, height, run }) {
         <View style={{ position: 'absolute', width: halo, height: halo, borderRadius: halo, backgroundColor: 'rgba(220,210,255,0.18)' }} />
         <View style={{ width: cfg.size, height: cfg.size, borderRadius: cfg.size, backgroundColor: C.snow }}>
           <View style={{ position: 'absolute', left: cfg.size * 0.2, top: cfg.size * 0.15, width: cfg.size * 0.35,
-                         height: cfg.size * 0.35, borderRadius: cfg.size, backgroundColor: '#ffffff' }} />
+                         height: cfg.size * 0.35, borderRadius: cfg.size, backgroundColor: '#fff' }} />
         </View>
       </Animated.View>
     );
@@ -371,7 +378,7 @@ export function SnowCap({ width }) {
     <Svg width={W} height={16} viewBox="0 0 100 16" preserveAspectRatio="none" style={[s.cap, { width: W }]} pointerEvents="none">
       <Path fill={light ? C.snowLow : '#5b3fa8'} opacity={0.8} transform="translate(0 1.5)"
             d="M0 11 Q3 5 9 7 Q14 1 22 5 Q27 2 33 6 Q40 0 49 5 Q55 2 61 6 Q68 1 77 5 Q83 2 89 6 Q96 4 100 9 L100 11 Q95 13 90 11 Q86 16 82 11 Q70 13 60 11 Q56 15 52 11 Q40 13 30 11 Q26 14 22 11 Q10 13 0 12 Z" />
-      <Path fill={light ? '#C3D0F8' : '#ece7ff'}
+      <Path fill={C.snowTop}
             d="M0 11 Q3 5 9 7 Q14 1 22 5 Q27 2 33 6 Q40 0 49 5 Q55 2 61 6 Q68 1 77 5 Q83 2 89 6 Q96 4 100 9 L100 11 Q95 13 90 11 Q86 16 82 11 Q70 13 60 11 Q56 15 52 11 Q40 13 30 11 Q26 14 22 11 Q10 13 0 12 Z" />
     </Svg>
   );

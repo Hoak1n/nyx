@@ -7,26 +7,38 @@ import { onTouch, useAwake } from './seasons';
 import { C } from './theme';
 
 const N = 44, EDGE = 9, ROUND = 34;          // столбиков снега; отступ от краёв панели; её скругление
-const TOP = 44, TICK = 250;                  // место над панелью; как часто подсыпает
+const TOP = 44, TICK = 300;                  // место над панелью; как часто подсыпает
 const BALL = 32, SMALL = 6;                  // самый большой снежок (радиус) и слишком мелкий, чтобы лететь
-const cap = (i) => 20 + 5 * Math.sin(i * 0.42 + 1) + 3 * Math.sin(i * 1.1);
+// где ветер надул больше, а где меньше — каждый раз по-своему
+const PH = [0, 0, 0].map(() => Math.random() * 6.28);
+const cap = (i) => 15 + 7 * Math.sin(i * 0.2 + PH[0]) + 4 * Math.sin(i * 0.43 + PH[1]) + 1.5 * Math.sin(i * 1.1 + PH[2]);
+// круче этого склон не держится (разница соседних столбиков); надутые ветром горки стоят
+const HOLD = Array.from({ length: N }, (_, i) => 0.7 + Math.abs(cap(i) - cap(i + 1)));
 // живёт, пока открыто приложение: при смене вкладки сугроб не пропадает
 let snow = Array.from({ length: N }, () => 0);
 
-// подсыпает по чуть-чуть, чтобы рос незаметно для глаза; true — если что-то изменилось
+// подсыпает так, чтобы рос незаметно для глаза (весь сугроб — минут за шесть); true — если что-то изменилось
 function grow() {
   const next = snow.slice(), was = snow;
-  for (let k = 0; k < 3; k++) {
-    const at = Math.random() * N;
-    for (let i = 0; i < N; i++) next[i] += 0.1 * Math.exp(-((i - at) ** 2) / 18);
-  }
+  const at = Math.random() * N, much = 0.09 * cap(Math.floor(at)) / 15;
+  for (let i = 0; i < N; i++) next[i] += much * Math.exp(-((i - at) ** 2) / 24);
   // горка выше обычного оседает понемногу
-  snow = next.map((v, i) => Math.min(Math.max(cap(i), was[i] - 0.05), v * 0.99 + ((next[i - 1] ?? v) + (next[i + 1] ?? v)) * 0.005));
+  snow = next.map((v, i) => Math.min(Math.max(cap(i), was[i] - 0.03), v));
   return snow.some((v, i) => Math.abs(v - was[i]) > 0.004);
 }
-// острые края осыпаются, лишнее не держится
-function settle(h, top) {
-  snow = h.map((v, i) => Math.min(top(i), v * 0.86 + ((h[i - 1] ?? v) + (h[i + 1] ?? v)) * 0.07));
+// Крутой склон осыпается к соседям, пока не станет пологим: снег не пропадает, а стекает. true — ещё сыплется
+let back = false;
+function slide() {
+  let moving = false;
+  back = !back;                              // то слева направо, то наоборот: иначе всё уползало бы в одну сторону
+  for (let k = 0; k < N - 1; k++) {
+    const i = back ? N - 2 - k : k, d = snow[i] - snow[i + 1], over = Math.abs(d) - HOLD[i];
+    if (over < 0.1) continue;
+    const q = Math.sign(d) * over * 0.22;
+    snow[i] -= q; snow[i + 1] += q;
+    moving = true;
+  }
+  return moving;
 }
 
 // Верх панели — «таблетка»: у краёв он уходит вниз, и снега на склоне держится меньше
@@ -57,16 +69,16 @@ export const snowHands = {
 
 const Ball = memo(() => (
   <Svg width={BALL * 2} height={BALL * 2} viewBox="-32 -32 64 64">
-    <Path fill="#EDE9FF" d="M0 -31C6 -32 10 -28 16 -27S25 -20 27 -14S32 -6 31 1S28 11 25 17S16 25 11 28S-2 32 -8 30S-20 26 -24 20S-32 8 -31 0S-28 -12 -23 -19S-8 -31 0 -31z" />
-    <Path fill="none" stroke="#CFC5F6" strokeWidth="3" strokeLinecap="round" d="M-19 -8Q-14 -19 -2 -20M20 -9Q23 2 16 11M-14 17Q-4 23 6 19M-8 -3Q-3 -9 5 -7M-3 8Q4 9 7 3" />
+    <Path fill="#F1EEFF" d="M0 -31C6 -32 10 -28 16 -27S25 -20 27 -14S32 -6 31 1S28 11 25 17S16 25 11 28S-2 32 -8 30S-20 26 -24 20S-32 8 -31 0S-28 -12 -23 -19S-8 -31 0 -31z" />
+    <Path fill="none" stroke="#CFC8F2" strokeWidth="3" strokeLinecap="round" d="M-19 -8Q-14 -19 -2 -20M20 -9Q23 2 16 11M-14 17Q-4 23 6 19M-8 -3Q-3 -9 5 -7M-3 8Q4 9 7 3" />
     <Path fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" d="M7 -20Q13 -18 16 -13M-22 3Q-21 9 -17 13" />
   </Svg>
 ));
 const Splat = memo(() => (
   <Svg width={120} height={120} viewBox="-60 -60 120 120">
-    <Path fill="#EDE9FF" d="M0 -30C8 -34 12 -46 19 -42S16 -26 23 -22S44 -26 45 -18S30 -8 30 0S46 10 42 18S24 16 19 22S20 44 11 45S2 30 -5 29S-22 42 -28 36S-20 20 -26 14S-46 10 -45 2S-28 -4 -27 -11S-38 -28 -31 -33S-14 -22 -9 -26S-6 -28 0 -30z" />
+    <Path fill="#F1EEFF" d="M0 -30C8 -34 12 -46 19 -42S16 -26 23 -22S44 -26 45 -18S30 -8 30 0S46 10 42 18S24 16 19 22S20 44 11 45S2 30 -5 29S-22 42 -28 36S-20 20 -26 14S-46 10 -45 2S-28 -4 -27 -11S-38 -28 -31 -33S-14 -22 -9 -26S-6 -28 0 -30z" />
     <Path fill="#fff" d="M-2 -17C10 -19 17 -9 16 1S4 17 -6 14S-18 2 -15 -7S-8 -16 -2 -17z" />
-    <G fill="#EDE9FF"><Circle cx="34" cy="-39" r="4" /><Circle cx="53" cy="4" r="3" /><Circle cx="30" cy="41" r="4.500" /><Circle cx="-44" cy="26" r="3.500" /><Circle cx="-51" cy="-18" r="3" /><Circle cx="-10" cy="-49" r="3" /></G>
+    <G fill="#F1EEFF"><Circle cx="34" cy="-39" r="4" /><Circle cx="53" cy="4" r="3" /><Circle cx="30" cy="41" r="4.500" /><Circle cx="-44" cy="26" r="3.500" /><Circle cx="-51" cy="-18" r="3" /><Circle cx="-10" cy="-49" r="3" /></G>
   </Svg>
 ));
 
@@ -94,6 +106,11 @@ export default memo(function SnowDrift() {
     const step = (w - EDGE * 2) / (N - 1), col = (x) => (x - EDGE) / step;
     let org = null, start = null, ball = null, on = true;
     const paint = () => on && redraw((n) => n + 1);
+    let falling = 0;
+    const flow = () => {
+      if (falling || !on) return;
+      falling = setInterval(() => { if (slide()) paint(); else { clearInterval(falling); falling = 0; } }, 33);
+    };
     const locate = (then) => box.current?.measure((_x, _y, _w, _h, px, py) => { org = { x: px, y: py + TOP }; then?.(); });
     locate();
     const at = (t) => ({ x: t.pageX - org.x, y: t.pageY - org.y });       // от левого верхнего угла панели
@@ -110,8 +127,8 @@ export default memo(function SnowDrift() {
     const pile = (x, mass) => {
       const c = Math.max(1, Math.min(N - 2, col(x))), wide = Math.max(2, Math.sqrt(mass) / 6);
       const bell = snow.map((_, i) => Math.exp(-((i - c) ** 2) / (2 * wide * wide))), sum = bell.reduce((s, v) => s + v, 0);
-      settle(snow.map((h, i) => h + (bell[i] / sum) * mass), () => TOP - 6);
-      paint();
+      snow = snow.map((h, i) => Math.min(TOP - 6, h + (bell[i] / sum) * mass));
+      paint(); flow();
     };
     const splat = (x, y, r) => {
       a.sx.setValue(x); a.sy.setValue(y); a.ss.setValue(r / 60); a.so.setValue(1); a.size.setValue(0);
@@ -144,7 +161,7 @@ export default memo(function SnowDrift() {
             got += h;
             return 0;
           });
-          if (got) { ball.mass += got; paint(); }
+          if (got) { ball.mass += got; paint(); flow(); }
         }
         const now = radius(ball.mass);
         ball.turn += (p.x - ball.x) / Math.max(10, now);
@@ -173,7 +190,7 @@ export default memo(function SnowDrift() {
       },
     };
     const mine = live;
-    return () => { on = false; off(); if (ball) pile(ball.x, ball.mass); if (live === mine) live = null; };
+    return () => { on = false; clearInterval(falling); off(); if (ball) pile(ball.x, ball.mass); if (live === mine) live = null; };
   }, [w, a, screenW]);
 
   return (
