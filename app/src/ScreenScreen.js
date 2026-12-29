@@ -16,7 +16,9 @@ import Icon from './icons';
 import { FadeIn, PressScale } from './motion';
 import { DARK as C, F } from './theme';
 import { getPrefs } from './prefs';
-import { LANG, T } from './lang';
+import usePoll from './usePoll';
+import { canUnlock, unlockPc } from './unlock';
+import { fromPc, LANG, T } from './lang';
 
 const RENEW_MS = 8 * 60 * 1000;   // билет живёт 10 мин — продлеваем заранее
 const RETRY_MS = 15 * 1000;       // продление не удалось — пробуем снова, пока билет ещё жив
@@ -137,6 +139,32 @@ export default function ScreenScreen({ conn, onClose, onAuthError }) {
     const url = `${wsOrigin(origin)}/api/screen/ws?t=${encodeURIComponent(session.ticket)}`;
     web.current?.injectJavaScript(`window.nyxStart(${JSON.stringify(url)}, ${JSON.stringify(session.key)}, ${fpsRef.current}, ${thrifty ? 0 : getPrefs().quality}); true;`);
   }, [pageReady, session, origin, active, thrifty]);
+
+  // Картинки нет из-за замка (или запроса администратора — его с телефона не закрыть). Что именно, знает status:
+  // спрашиваем его, только пока картинки нет
+  const [shut, setShut] = useState(false);
+  const [pc, setPc] = useState(null);
+  const [note, setNote] = useState('');              // чем кончилось отпирание
+  const [opening, setOpening] = useState(false);
+  usePoll(useCallback(async (alive) => {
+    const st = await api.status(conn);
+    if (alive()) setPc(st);
+  }, [conn]), 3000, shut && !error);
+  const canOpen = shut && !error && canUnlock(conn, pc);
+  async function openPc() {
+    if (opening) return;
+    setOpening(true);
+    setNote('');
+    try {
+      const r = await unlockPc(conn, () => setNote(T('Открываю ПК…')));
+      setNote(r ? fromPc(r.message) || T('ПК открыт') : '');
+      if (r) setPc((p) => p && { ...p, locked: false });
+    } catch (e) {
+      setNote(e.message);
+      if (e.kind === 'auth') onAuthError?.();
+    }
+    setOpening(false);
+  }
 
   // «Плавность»: 15, 30 или 60 кадров. Запоминаем выбор. По умолчанию 15, а если ПК сжимает видео
   // видеокартой — 30: движение уже плавное, а батареи уходит заметно меньше, чем на 60 (60 — кнопкой).
@@ -279,7 +307,8 @@ export default function ScreenScreen({ conn, onClose, onAuthError }) {
             onMessage={(e) => {
               try {
                 const m = JSON.parse(e.nativeEvent.data);
-                if (m.type === 'video') setVideo(m.ok);
+                if (m.type === 'video') { setVideo(m.ok); if (m.ok) { setShut(false); setPc(null); setNote(''); } }
+                else if (m.type === 'locked') setShut(true);
                 else if (m.type === 'ready') setPageReady(true);
                 else if (m.type === 'smooth') preferSmooth();
                 else if (m.type === 'expired') setAttempt((n) => n + 1);
@@ -296,6 +325,18 @@ export default function ScreenScreen({ conn, onClose, onAuthError }) {
                 </PressScale>
               </>
             ) : <ActivityIndicator color={C.accent2} />}
+          </View>
+        )}
+        {shut && !error && (canOpen || !!note) && (
+          <View style={s.unlock} pointerEvents="box-none">
+            {!!note && <Text style={s.note}>{note}</Text>}
+            {canOpen && (
+              <PressScale style={[s.unlockBtn, opening && { opacity: 0.6 }]} onPress={openPc} scaleTo={0.94} accessibilityRole="button"
+                          accessibilityState={{ disabled: opening, busy: opening }}>
+                <Icon name="unlock" color="#fff" size={20} />
+                <Text style={s.unlockText}>{T('Отпереть')}</Text>
+              </PressScale>
+            )}
           </View>
         )}
         {!error && (
@@ -358,6 +399,11 @@ export default function ScreenScreen({ conn, onClose, onAuthError }) {
 const s = StyleSheet.create({
   retry: { marginTop: 14, backgroundColor: C.accent, borderRadius: 16, paddingHorizontal: 20, paddingVertical: 10 },
   retryText: { fontFamily: F.bold, color: '#fff', fontSize: 14 },
+  // под надписью страницы «ПК заблокирован», которая стоит посередине
+  unlock: { position: 'absolute', left: 16, right: 16, top: '58%', alignItems: 'center', gap: 10 },
+  unlockBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.accent, borderRadius: 18, paddingHorizontal: 22, paddingVertical: 12 },
+  unlockText: { fontFamily: F.bold, color: '#fff', fontSize: 16 },
+  note: { fontFamily: F.medium, color: C.text, fontSize: 14, textAlign: 'center' },
   wrap: { flex: 1, backgroundColor: C.bg },
   screenFull: { marginHorizontal: 0, borderRadius: 0 },
   expand: { position: 'absolute', right: 10, top: 10, width: 38, height: 38, borderRadius: 19, alignItems: 'center',

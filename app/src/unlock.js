@@ -11,6 +11,8 @@ const opts = (text) => ({ requireAuthentication: true, keychainService: 'nyx-unl
 
 export const canKeep = () => { try { return SecureStore.canUseBiometricAuthentication(); } catch { return false; } };
 export const hasPassword = (conn) => !!conn?.pcPk && getPrefs().unlockPc === conn.pcPk;
+// ПК заперт, разрешает открыть себя, и пароль на телефоне есть
+export const canUnlock = (conn, status) => !!status?.locked && !status.denied?.includes('unlock') && hasPassword(conn);
 
 // сначала ПК проверяет пароль, потом сохраняем: неверный не должен тратить попытки на экране входа
 export async function savePassword(conn, pw) {

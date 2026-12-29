@@ -19,7 +19,7 @@ import useMedia from './media';
 import { CatTile, ChartTile, FavsTile, FAVS_MAX, GameTile, loadFavs, MusicTile, RecentTile, StorageTile } from './tiles';
 import { CATS, randomFun, SnowCap, useCats } from './cats';
 import { Branch, BRANCH_H, HeartString, useSeason } from './seasons';
-import { hasPassword, unlockPc } from './unlock';
+import { canUnlock, unlockPc } from './unlock';
 import { openInGallery, saveScreenshot } from './shots';
 import { UpdateBanner } from './UpdateCard';
 import { C, F, tempColor } from './theme';
@@ -179,11 +179,13 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
       const k = await ask({ title: T('Заблокировать ПК?'), buttons: [{ key: 'no', text: T('Не надо') }, { key: 'yes', text: T('Блок'), primary: true }] });
       if (k !== 'yes') return;
     }
-    if (await run(api.lock, T('Блокирую'))) showCat('fbi', T('ПК под охраной 🔒'));
+    if (!await run(api.lock, T('Блокирую'))) return;
+    showCat('fbi', T('ПК под охраной 🔒'));
+    setTimeout(refreshStatus, 1200);          // «Отпереть» появится сразу, не дожидаясь опроса
   }
 
   // ПК заперт, а пароль Windows сохранён на телефоне — кнопка «Блок» открывает
-  const canOpen = !!status?.locked && !denied('unlock') && hasPassword(conn);
+  const canOpen = canUnlock(conn, status);
   const opening = useRef(false);
   async function openPc() {
     if (opening.current) return;

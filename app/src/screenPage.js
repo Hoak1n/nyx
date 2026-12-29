@@ -35,6 +35,7 @@ window.nyxSetSens = (s) => { sens = s; };
 function unb64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
 function status(ok, text) {
   if (text) msg.textContent = text;
+  if (ok) shut = false;                      // снова закроют — снова скажем
   if (ok === shown) return;                  // кадров 60 в секунду — приложению сообщаем только перемены
   shown = ok;
   scr.classList.toggle('on', ok); msg.style.opacity = ok ? 0 : 1;
@@ -155,7 +156,7 @@ window.nyxStart = (url, keyB64, wantFps, wantQ) => {   // приложение �
 };
 
 function connect() {
-  dropDecoder(); isV2 = false; keyTry = 0; streaming = false;
+  dropDecoder(); isV2 = false; keyTry = 0; streaming = shut = false;
   ws = new WebSocket(wsUrl);
   ws.binaryType = 'arraybuffer';
   ws.onopen = () => send({ t: 'hello', fps, q: quality, v: 2, h264: canH264 && !noVideo });   // доказываем ПК, что знаем ключ сессии — тогда он шлёт кадры
@@ -176,7 +177,8 @@ function connect() {
     else if (kind === 'S') {
       const s = JSON.parse(new TextDecoder().decode(frame.subarray(9)));
       streaming = s.state === 'video';
-      if (s.state === 'locked') { dropDecoder(); status(false, '${T('ПК заблокирован или ждёт ответа администратора')}'); }
+      if (s.state !== 'locked') shut = false;
+      if (s.state === 'locked') { dropDecoder(); if (!shut) { shut = true; post({ type: 'locked' }); } status(false, '${T('ПК заблокирован или ждёт ответа администратора')}'); }
       else if (s.state === 'wait') { dropDecoder(); status(false, '${T('Экран ПК переключается…')}'); }
       else if (s.state === 'video') post({ type: 'smooth' });
     }
@@ -193,7 +195,7 @@ function connect() {
 
 // раз в секунду: ПК молчит дольше 7 с (новый Nyx подаёт голос каждые 2 с) — связь мёртвая, хотя обрыва не видно;
 // кадры идут, а декодер 3 с ничего не показал — начинаем с ключевого кадра
-let tick = 0, watch = 0, streaming = false;
+let tick = 0, watch = 0, streaming = false, shut = false;   // shut — про замок приложению уже сказали
 function look() {
   if (!ws || ws.readyState !== 1) return;
   if (isV2 && ++tick % 3 === 0) send({ t: 'hb' });     // «я тут»: на неподвижном экране подтверждать нечего
