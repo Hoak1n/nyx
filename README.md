@@ -85,6 +85,13 @@ Windows does this for programs without a paid publisher certificate, and Nyx has
 
 </details>
 
+## Good to know
+
+- Nyx 1.0 is the first release. It was tested mostly on one Windows 11 laptop and one Android phone, so surprises on other devices are possible.
+- There is no iPhone app.
+- The phone cannot wake a PC that is asleep or shut down, and it does not enter the Windows password for you. If you want to reach the PC later, use **Nap mode** instead of sleep.
+- Found a bug? [Open an issue](https://github.com/Hoak1n/nyx/issues) and tell us your Windows version, your phone model and what you did before it happened. Check screenshots for private things first: issues are public.
+
 ## Security
 
 - A phone connects only with the QR code or the code from the PC screen, or with a password if you set one. Without the QR code, Nyx asks you to compare the PC’s fingerprint, so the code never goes to someone else’s device.
@@ -112,6 +119,8 @@ The PC has to be on and awake. The phone and the PC find each other through serv
 <br>
 
 Once a day Nyx on the PC checks for a new version. It installs quietly when the window is closed and the phone is not connected. Only files signed by the author are accepted. If a new version fails to start, the previous one comes back. You can turn this off in the settings.
+
+The phone app does not update itself yet: download the new `Nyx.apk` and install it over the old one. Your settings stay.
 
 </details>
 
