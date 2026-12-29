@@ -10,7 +10,7 @@ import useAppActive from './useAppActive';
 
 export function seasonOf(d) {
   const m = d.getMonth() + 1, day = d.getDate();
-  if ((m === 12 && day >= 20) || (m === 1 && day <= 10)) return 'winter';
+  if ((m === 12 && day >= 20) || (m === 1 && day <= 15)) return 'winter';
   if (m === 2 && day >= 13 && day <= 15) return 'love';
   if (m >= 3 && m <= 5) return 'spring';
   return 'eyes';

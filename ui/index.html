@@ -257,7 +257,24 @@ main{position:relative;height:calc(100% - 76px)}
 .snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;will-change:transform}
 .snow i.near{background:radial-gradient(circle at 35% 30%,#fff 0 35%,rgba(225,215,255,.85) 55%,rgba(200,185,255,0) 72%);box-shadow:0 0 8px 2px rgba(210,195,255,.35)}
 .snow i.star{background:none;border-radius:0;color:#ece6ff;line-height:1;text-shadow:0 0 6px rgba(200,180,255,.7)}
-html:not(.live) .snow{display:none}
+html:not(.live) :is(.snow,.drift,.eyes){display:none}
+/* сугроб по нижнему краю окна: занимает поле под карточками, поэтому кнопкам не мешает */
+.drift{position:fixed;left:0;right:0;bottom:0;height:24px;z-index:11;cursor:grab;touch-action:none}
+.drift.held{cursor:grabbing}
+.drift>*{position:absolute;pointer-events:none;overflow:visible}
+.drift .heap{left:0;bottom:0;width:100%;height:60px}
+.drift .ball,.drift .splat{left:0;top:0;width:1px;height:1px;transform-origin:0 0}
+.drift .splat{opacity:0}
+/* глаза в темноте: сидят в пустом месте под списком устройств */
+.phones{position:relative}
+.eyes{position:absolute;left:0;right:0;pointer-events:none}
+.eyes svg{position:absolute;overflow:visible;transition:opacity .8s}
+.eyes .o{transition:transform .11s ease-in-out}.eyes .slow .o{transition-duration:.75s}
+.eyes .l{opacity:0;transition:opacity .08s}
+.eyes .half .o{transform:scaleY(.62)}
+.eyes .shut .o{transform:scaleY(0)}.eyes .shut .l{opacity:1}
+.eyes .shut.slow .l{transition-delay:.6s}
+.eyes .p{transition:transform .28s ease-out}
 /* файлы: ПК → телефон */
 #v-files{display:flex;flex-direction:column;gap:14px;padding:20px 24px}
 .dropzone{border:2px dashed var(--line2);border-radius:22px;padding:26px 20px;text-align:center;transition:border-color .2s,background .2s}
@@ -660,7 +677,7 @@ const Curl = (() => {
 // Поэтому часы здесь свои, 24 раза в секунду: они лишь переставляют готовые картинки, рисует видеокарта.
 // 30 с без мышки и клавиатуры (или 15 с в чужом окне) — Nyx засыпает, и не рисуется вообще ничего.
 const Night = (() => {
-  const AWAKE = 30000, slow = new Set(), fast = new Set();                     // свет и лампочки — через кадр
+  const hooks = [], AWAKE = 30000, slow = new Set(), fast = new Set();                     // свет и лампочки — через кадр
   let napT = 0, timer = 0, stirred = 0, n = 0, t = 0, last = 0;
   // бесконечное движение; начинается со случайного места
   function loop(el, frames, sec, at = Math.random(), set = slow) {
@@ -683,6 +700,7 @@ const Night = (() => {
       for (const set of [slow, fast]) for (const a of set) if (!a.effect.target.isConnected) { a.cancel(); set.delete(a); }
       last = performance.now(); timer = setInterval(tick, 1000 / 24);
     } else if (!want && timer) { clearInterval(timer); timer = 0; }
+    for (const f of hooks) f(want);
   }
   function nap() { if (!N.asleep) { N.asleep = true; root.classList.add('asleep'); Eye.sleep(); run(); } }
   function stir(ms) {
@@ -697,6 +715,7 @@ const Night = (() => {
   addEventListener('blur', () => { stirred = 0; if (!N.asleep) stir(15000); });
   const N = {
     asleep: true, run, stir, loop, AWAKE,
+    also(f) { hooks.push(f); f(!calm && !document.hidden && !N.asleep); },          // f(движемся ли сейчас)
     winter() {
       if (calm) return;
       const box = document.createElement('div'); box.className = 'snow';
@@ -724,7 +743,7 @@ const Night = (() => {
 
 // ---------- окно открывается и закрывается (анимация — Curl) ----------
 window.nyxOpen = () => {
-  Curl.stop(); root.classList.add('open');
+  Curl.stop(); root.classList.add('open'); season();
   Night.asleep = true; Night.stir(Night.AWAKE); refresh();
   if (calm) tell('opened'); else Curl.open(() => tell('opened'));
 };
@@ -1002,11 +1021,160 @@ function peek() {
 }
 if (Math.random() < 1 / 30) setTimeout(peek, 1500);
 
+// ---------- сугроб внизу окна ----------
+// Копится сам, мышкой сметается и скатывается в снежок: бросишь — разобьётся о «стекло», отпустишь — упадёт горкой.
+// То же самое в телефоне (src/drift.js).
+const Drift = (() => {
+  const N = 90, TICK = 250, BIG = 30, SMALL = 6, cap = (i) => 15 + 4 * Math.sin(i * .31 + 1) + 2.5 * Math.sin(i * .83);
+  const lump = 'M0 -31C6 -32 10 -28 16 -27S25 -20 27 -14S32 -6 31 1S28 11 25 17S16 25 11 28S-2 32 -8 30S-20 26 -24 20S-32 8 -31 0S-28 -12 -23 -19S-8 -31 0 -31z';
+  let snow = Array.from({ length: N }, () => 0), box = null, heap, ball, splat, timer = 0, awake = false, held = null, fly = null, gone = null;
+  const settle = (h, top) => { snow = h.map((v, i) => Math.min(top(i), v * .86 + ((h[i - 1] ?? v) + (h[i + 1] ?? v)) * .07)); };
+  const step = () => innerWidth / (N - 1), radius = (m) => Math.min(BIG, Math.sqrt(m) * 1.1);
+  function paint() {
+    const k = step(), p = snow.map((h, i) => [i * k, 60 - h]);
+    heap.firstChild.nextSibling.setAttribute('d', `M0 60V${p[0][1].toFixed(1)}` + p.slice(1).map(([x, y], i) => `Q${p[i][0].toFixed(1)} ${p[i][1].toFixed(1)} ${((p[i][0] + x) / 2).toFixed(1)} ${((p[i][1] + y) / 2).toFixed(1)}`).join('') + `L${innerWidth} ${p[N - 1][1].toFixed(1)}V60z`);
+  }
+  function grow() {
+    if (!root.classList.contains('live') || held) return;
+    const next = snow.slice(), was = snow;
+    for (let q = 0; q < 3; q++) { const at = Math.random() * N; for (let i = 0; i < N; i++) next[i] += .1 * Math.exp(-((i - at) ** 2) / 26); }
+    snow = next.map((v, i) => Math.min(Math.max(cap(i), was[i] - .05), v * .99 + ((next[i - 1] ?? v) + (next[i + 1] ?? v)) * .005));
+    if (next.some((_, i) => Math.abs(snow[i] - was[i]) > .004)) paint();        // горка выше обычного оседает понемногу
+  }
+  function pile(x, mass) {
+    const c = x / step(), wide = Math.max(2, Math.sqrt(mass) / 5), bell = snow.map((_, i) => Math.exp(-((i - c) ** 2) / (2 * wide * wide))), sum = bell.reduce((a, b) => a + b, 0);
+    settle(snow.map((h, i) => h + bell[i] / sum * mass), () => 34); paint();
+  }
+  // y — от верха полосы снега; окно выше неё, поэтому там y отрицательный
+  const put = (b) => `translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px) scale(${(b.r / 32).toFixed(3)}) rotate(${b.turn.toFixed(2)}rad)`;
+  const show = (b) => { ball.style.transform = put(b); };
+  const run = () => { const on = !!box && awake; if (on && !timer) timer = setInterval(grow, TICK); else if (!on && timer) { clearInterval(timer); timer = 0; } };
+  function sweep(e) {
+    const top = innerHeight - 24, x = e.clientX, y = e.clientY - top, k = step(), r = radius(held.mass), a = Math.min(held.x, x) - r * .7 - 6, b = Math.max(held.x, x) + r * .7 + 6;
+    if (y > -24 - r) {
+      let got = 0;
+      snow = snow.map((h, i) => { if (i * k < a || i * k > b) return h; got += h; return 0; });
+      if (got) { held.mass += got; paint(); }
+    }
+    held.turn += (x - held.x) / Math.max(10, r); held.x = x; held.r = radius(held.mass);
+    held.y = Math.min(y, 24 - held.r * .9);
+    held.path = [...held.path.filter((q) => e.timeStamp - q.t < 90), { x, y: e.clientY, t: e.timeStamp }];
+    show(held);
+  }
+  function drop(thrown) {
+    const b = held; held = null; box.classList.remove('held');
+    if (!b || !b.path.length) return;
+    const f = b.path[0], l = b.path.at(-1), dt = Math.max(16, l.t - f.t), vx = (l.x - f.x) / dt, vy = (l.y - f.y) / dt;
+    const go = (to, ms, easing, then) => { fly = ball.animate([{ transform: put(b) }, { transform: put(to) }], { duration: ms, easing }); show({ ...to, r: 0 }); fly.onfinish = () => { fly = null; then?.(); }; };
+    if (b.r < SMALL) { pile(b.x, b.mass); go({ ...b, r: 0 }, 140, 'linear'); return; }
+    if (thrown && vy < -.35) {
+      const x = Math.max(b.r, Math.min(innerWidth - b.r, b.x + vx * 320)), y = Math.max(70 - innerHeight + 24, b.y + vy * 320 - 40);
+      go({ x, y, r: b.r * .8, turn: b.turn + vx * 5 }, 340, 'cubic-bezier(.2,.5,.6,1)', () => {
+        const at = (d, s) => `translate(${x}px,${y + d}px) scale(${s})`, s = b.r / 26;
+        gone?.cancel();
+        gone = splat.animate([{ transform: at(0, s * .4), opacity: 1, easing: 'ease-out' }, { transform: at(0, s), opacity: 1, offset: .06 }, { transform: at(2, s), opacity: 1, offset: .35, easing: 'ease-in' }, { transform: at(24, s), opacity: 0 }], 2100);
+      });
+      return;
+    }
+    const x = Math.max(b.r, Math.min(innerWidth - b.r, b.x + (thrown ? vx * 140 : 0)));
+    go({ ...b, x, y: 24 - b.r * .5 }, 240, 'cubic-bezier(.5,0,.9,.6)', () => pile(x, b.mass));
+  }
+  function make() {
+    box = document.createElement('div'); box.className = 'drift';
+    box.innerHTML = `<svg class="heap"><defs><linearGradient id="d-g" gradientUnits="userSpaceOnUse" x1="0" y1="34" x2="0" y2="60"><stop stop-color="#fff"/><stop offset="1" stop-color="#B9ABF0"/></linearGradient></defs><path fill="url(#d-g)"/></svg>
+      <svg class="ball" style="transform:scale(0)"><path fill="#EDE9FF" d="${lump}"/><path fill="none" stroke="#CFC5F6" stroke-width="3" stroke-linecap="round" d="M-19 -8Q-14 -19 -2 -20M20 -9Q23 2 16 11M-14 17Q-4 23 6 19M-8 -3Q-3 -9 5 -7M-3 8Q4 9 7 3"/><path fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" d="M7 -20Q13 -18 16 -13M-22 3Q-21 9 -17 13"/></svg>
+      <svg class="splat"><path fill="#EDE9FF" d="M0 -30C8 -34 12 -46 19 -42S16 -26 23 -22S44 -26 45 -18S30 -8 30 0S46 10 42 18S24 16 19 22S20 44 11 45S2 30 -5 29S-22 42 -28 36S-20 20 -26 14S-46 10 -45 2S-28 -4 -27 -11S-38 -28 -31 -33S-14 -22 -9 -26S-6 -28 0 -30z"/><path fill="#fff" d="M-2 -17C10 -19 17 -9 16 1S4 17 -6 14S-18 2 -15 -7S-8 -16 -2 -17z"/><g fill="#EDE9FF"><circle cx="34" cy="-39" r="4"/><circle cx="53" cy="4" r="3"/><circle cx="30" cy="41" r="4.5"/><circle cx="-44" cy="26" r="3.5"/><circle cx="-51" cy="-18" r="3"/><circle cx="-10" cy="-49" r="3"/></g></svg>`;
+    [heap, ball, splat] = box.children;
+    box.onpointerdown = (e) => {
+      if (e.button || held) return;
+      box.setPointerCapture(e.pointerId); box.classList.add('held'); fly?.finish();
+      held = { x: e.clientX, y: 0, r: 0, mass: 0, turn: 0, path: [] }; sweep(e);
+    };
+    box.onpointermove = (e) => { if (held) sweep(e); };
+    box.onpointerup = () => held && drop(true);
+    box.onpointercancel = box.onlostpointercapture = () => held && drop(false);
+    document.body.append(box); paint(); run();
+  }
+  addEventListener('resize', () => box && paint());
+  Night.also((on) => { awake = on; run(); });
+  return { show(on) { if (on && !box) make(); else if (!on && box) { held = null; box.remove(); box = null; run(); } } };
+})();
+
+// ---------- глаза в темноте: обычные дни ----------
+// Коты сидят в пустом месте под списком устройств, следят за мышкой, моргают вразнобой, засыпают и просыпаются.
+// Между движениями не рисуется ничего; во сне окна замирают вместе со всем. То же самое в телефоне (src/eyes.js).
+const Eyes = (() => {
+  const SPOTS = [[.78, .24], [.2, .48], [.55, .8], [.3, .1], [.9, .68], [.09, .86], [.5, .34], [.95, .34], [.38, .62]];
+  const CATS = [[1.05, .6, -4], [.9, .42, 5, 1], [1, .5, 3], [.85, .42, -6, 1], [.9, .42, -5, 1], [.8, .42, 6]];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const both = (x) => `<g transform="translate(-17 0) scale(-1 1)">${x}</g><g transform="translate(17 0)">${x}</g>`;
+  let box = null, cats = [], timer = 0, awake = false, tall = 0, sawMouse = 0, moved = 0, backT = 0;
+  const place = (c) => { c.x = SPOTS[c.spot][0] * box.parentNode.clientWidth; c.y = 16 + SPOTS[c.spot][1] * (tall - 32); c.el.style.left = `${c.x - 30 * c.k}px`; c.el.style.top = `${c.y - 12 * c.k}px`; };
+  const look = (c, x, y) => { c.p.style.transform = x || y ? `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)` : ''; };
+  const pose = (c, how, slow) => { c.el.classList.toggle('slow', !!slow); c.el.classList.toggle('shut', how === 0); c.el.classList.toggle('half', how === .5); };
+  const count = () => tall < 90 ? 0 : Math.max(2, Math.min(CATS.length, Math.floor(tall / 34)));
+  function act() {
+    timer = setTimeout(act, rnd(1400, 3600));
+    if (!root.classList.contains('live') || !$('v-main').classList.contains('on')) return;
+    const list = cats.slice(0, count()), c = list[Math.floor(Math.random() * list.length)], r = Math.random(), up = list.filter((x) => x.up).length;
+    if (!c || c.busy) return;
+    const later = (ms, f) => { c.busy = true; setTimeout(() => { c.busy = false; f(); }, ms); };
+    if (r < .07 && list.length === CATS.length) {
+      c.el.style.opacity = 0;
+      later(1300, () => { const free = SPOTS.map((_, i) => i).filter((i) => !cats.some((q) => q.spot === i)); c.spot = free[Math.floor(Math.random() * free.length)]; if (box) place(c); c.el.style.opacity = c.dim; });
+    } else if (!c.up) {
+      if (up < 2 || r > .75 && up < 4) { c.up = true; pose(c, 1, true); }
+      else { pose(c, .5, true); setTimeout(() => look(c, -2.6, 0), 900); setTimeout(() => look(c, 2.6, 0), 1700); later(2700, () => { look(c, 0, 0); pose(c, 0, true); }); }
+    } else if (r > .88 && up > 2) { c.up = false; pose(c, 0, true); }
+    else if (r > .55 && Date.now() - sawMouse > 3000) { look(c, rnd(1.8, 3) * (Math.random() < .5 ? -1 : 1), rnd(-1, 1)); later(rnd(1100, 2000), () => look(c, 0, 0)); }
+    else { pose(c, 0); later(130, () => pose(c, 1)); }
+  }
+  // мышка: взгляд за ней не чаще 8 раз в секунду, остановилась — через 2,5 с снова смотрят прямо
+  addEventListener('pointermove', (e) => {
+    const now = Date.now();
+    if (!box || calm || now - moved < 120 || !$('v-main').classList.contains('on')) return;
+    moved = sawMouse = now;
+    const b = box.getBoundingClientRect();
+    for (const c of cats) { const dx = e.clientX - b.x - c.x, dy = e.clientY - b.y - c.y, d = Math.max(60, Math.hypot(dx, dy)); look(c, dx / d * 3, dy / d * 2); }
+    clearTimeout(backT); backT = setTimeout(() => cats.forEach((c) => look(c, 0, 0)), 2500);
+  }, { passive: true });
+  const run = () => { const on = !!box && awake; if (on && !timer) timer = setTimeout(act, 1200); else if (!on && timer) { clearTimeout(timer); timer = 0; } };
+  // свободное место — от последнего устройства до строки с адресом
+  function fit() {
+    if (!box) return;
+    const card = box.parentNode, top = card.getBoundingClientRect().top, last = $('list').lastElementChild;
+    const from = last ? Math.min($('list').getBoundingClientRect().bottom, last.getBoundingClientRect().bottom) - top + 4 : 60, to = card.querySelector('.addr').getBoundingClientRect().top - top - 4;
+    tall = Math.max(0, to - from); box.style.top = `${from}px`; box.style.height = `${tall}px`;
+    const n = count();
+    cats.forEach((c, i) => { c.el.style.display = i < n ? '' : 'none'; place(c); });
+  }
+  function make() {
+    box = document.createElement('div'); box.className = 'eyes'; box.setAttribute('aria-hidden', 'true');
+    cats = CATS.map(([k, dim, tilt, nap], spot) => {
+      box.insertAdjacentHTML('beforeend', `<svg width="${60 * k}" height="${24 * k}" viewBox="-30 -12 60 24" class="${nap ? 'shut' : ''}" style="opacity:${dim};transform:rotate(${tilt}deg)">
+        <g class="l" fill="none" stroke="#A77BE8" stroke-width="2.4" stroke-linecap="round">${both('<path d="M-10 1Q0 8 11 -3"/>')}</g>
+        <g class="o">${both('<path fill="#B983F0" d="M-11 4C-8 -7 4 -11 13 -8C12 4 2 11 -11 4z"/>')}<g class="p">${both('<ellipse cx="1" cy="-1" rx="2.6" ry="6" fill="#0B0212"/><circle cx="2.4" cy="-3.6" r="1.3" fill="#fff"/>')}</g></g></svg>`);
+      const el = box.lastElementChild;
+      return { el, p: el.querySelector('.p'), k, dim, spot, up: !nap, busy: false, x: 0, y: 0 };
+    });
+    document.querySelector('.phones').prepend(box); fit(); run();
+  }
+  Night.also((on) => { awake = on; run(); });
+  return { fit, show(on) { if (on && !box) make(); else if (!on && box) { box.remove(); box = null; cats = []; run(); } } };
+})();
+
+// Украшения по календарю: с 20 декабря по 15 января — Новый год, в остальные дни — глаза в темноте.
+// Проверяется при каждом открытии окна: в трее Nyx живёт неделями.
+function season() {
+  const d = new Date(), m = d.getMonth() + 1, day = d.getDate(), winter = m === 12 && day >= 20 || m === 1 && day <= 15;
+  Eyes.show(!winter);
+  if (calm || winter === document.body.classList.contains('winter')) return;
+  if (winter) newYear(d, m);
+  else { broken.length = 0; for (const x of document.querySelectorAll('.snow,.garland')) x.remove(); document.body.classList.remove('winter'); Night.run(); }
+  Drift.show(winter);
+}
 // Новый год: гирлянда по верху окна (вместе со снегом), а в 00:00 31→1 — салют
-function newYear() {
-  const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
-  if (!((m === 12 && day >= 20) || (m === 1 && day <= 10))) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+function newYear(d, m) {
   Night.winter(); garland();
   const midnight = new Date(d.getFullYear() + (m === 12 ? 1 : 0), 0, 1).getTime() - Date.now();
   if (midnight > 0 && midnight < 2 ** 31 - 1) setTimeout(fireworks, midnight);
@@ -1209,7 +1377,7 @@ function fireworks() {
   }, k * 450);
   toast(T('С Новым годом! 🎆'));
 }
-newYear();
+season();
 
 
 // ---------- данные ----------
@@ -1227,7 +1395,7 @@ function renderDevices(devs) {
   const sig = JSON.stringify(devs.map((d) => [d.id, d.name, ago(d.last_seen)[0]]));
   if (sig === devSig) return; devSig = sig;
   const list = $('list');
-  if (!devs.length) { list.innerHTML = '<div class="empty">' + T('Пока ни одного. Подключи телефон или планшет через QR слева.') + '</div>'; return; }
+  if (!devs.length) { list.innerHTML = '<div class="empty">' + T('Пока ни одного. Подключи телефон или планшет через QR слева.') + '</div>'; Eyes.fit(); return; }
   list.innerHTML = '';
   for (const d of devs) {
     const [text, live] = ago(d.last_seen);
@@ -1240,6 +1408,7 @@ function renderDevices(devs) {
     });
     list.appendChild(el);
   }
+  Eyes.fit();
 }
 
 // кнопка опасного действия: первый клик — «Точно?», второй (в течение 3 с) — выполнить
