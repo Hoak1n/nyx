@@ -189,6 +189,7 @@ Nyx не запустился: {0} ⇒ Nyx did not start: {0}
 Применилось, но не сохранилось на диск: после перезапуска вернётся как было. Попробуй ещё раз ⇒ Applied but not saved to disk: it will be undone after a restart. Try again
 На этом ноутбуке профилей нет ⇒ This laptop has no profiles
 Сначала включи профили в окне Nyx на ПК ⇒ First turn the profiles on in the Nyx window on the PC
+Профили пока выключены: проверяем вентиляторы ⇒ Profiles are off for now: checking the fans
 Ноутбук не принял этот профиль ⇒ The laptop didn’t accept this profile
 Windows не назвала пользователя ⇒ Windows didn’t name the user
 Windows не дала разрешения ⇒ Windows didn’t give permission

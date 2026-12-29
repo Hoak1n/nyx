@@ -52,7 +52,7 @@ type R = Result<Reply, ApiErr>;
 fn status(c: &Ctx, d: &Value, _: &Value) -> R {
     let mut r = sensors::snapshot(true);
     r["shutdown_when"] = power::watch_status();
-    r["fans"] = victus::info(); // null — не HP Victus
+    r["fans"] = if victus::TRUSTED { victus::info() } else { Value::Null }; // null — не HP Victus
     r["dark"] = json!(quiet::dark()); // экран погашен
     r["quiet"] = json!(quiet::on()); // поля нет — старый Nyx, тихого режима не умеет
     r["game"] = history::game_now(); // null — не играет; поля нет совсем — старый Nyx

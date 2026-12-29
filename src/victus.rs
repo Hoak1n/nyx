@@ -21,6 +21,10 @@ const MODES: [(&str, u8); 3] = [("quiet", 3), ("normal", 0), ("fast", 1)];
 const FOLDER: &str = r"\Nyx";
 const WAIT: Duration = Duration::from_secs(15);
 
+/// Выключено 29.12.2026: на 88EE после сна и смены профилей вентиляторы почти не крутились при 98°. Пока причина не найдена,
+/// Nyx сам ничего в BIOS не отправляет; убрать уже созданные задания можно.
+pub const TRUSTED: bool = false;
+
 static LAST: AtomicU8 = AtomicU8::new(0); // номер в MODES + 1; узнать режим у BIOS без администратора нельзя — помним сами (config: «fans»)
 static ONE: Mutex<()> = Mutex::new(());
 static READY: Mutex<Option<(bool, Instant)>> = Mutex::new(None); // телефон спрашивает каждые 3 с, а планировщик — раз в минуту
@@ -82,7 +86,7 @@ pub fn info() -> Value {
 
 /// При запуске: включить то, что выбрано в прошлый раз, — BIOS после перезагрузки мог его забыть, а Nyx мог закрыться посреди дрёмы.
 pub fn init(ctx: std::sync::Arc<crate::server::Ctx>) {
-    if supported() {
+    if TRUSTED && supported() {
         std::thread::spawn(move || {
             let mode = ctx.cfg.get_str("fans");
             if MODES.iter().any(|m| m.0 == mode) && ready() && let Err(e) = set(&ctx.cfg, &mode) {
@@ -105,6 +109,9 @@ pub fn set(cfg: &crate::config::Config, mode: &str) -> Result<(), String> {
     let i = MODES.iter().position(|m| m.0 == mode).ok_or("Неверный запрос")?;
     if !supported() {
         return Err("На этом ноутбуке профилей нет".into());
+    }
+    if !TRUSTED {
+        return Err("Профили пока выключены: проверяем вентиляторы".into());
     }
     let _one = lk(&ONE);
     let code = std::thread::spawn(move || run(MODES[i].0)).join().unwrap_or(None).ok_or("Сначала включи профили в окне Nyx на ПК")?;
@@ -168,6 +175,9 @@ pub fn enable(on: bool) -> Result<(), String> {
     use windows::core::{HSTRING, PCWSTR, w};
     if !supported() {
         return Err("На этом ноутбуке профилей нет".into());
+    }
+    if on && !TRUSTED {
+        return Err("Профили пока выключены: проверяем вентиляторы".into());
     }
     let _one = lk(&ONE);
     let ps = crate::procs::system32(r"WindowsPowerShell\v1.0\powershell.exe").to_string_lossy().into_owned();
