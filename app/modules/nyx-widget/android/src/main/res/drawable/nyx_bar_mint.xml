@@ -1,0 +1,4 @@
+<!-- сделано gen-skins.mjs -->
+<scale xmlns:android="http://schemas.android.com/apk/res/android" android:scaleWidth="100%" android:scaleGravity="left">
+  <shape><corners android:radius="4dp" /><gradient android:startColor="#0B8F9C" android:endColor="#2BC79F" /></shape>
+</scale>

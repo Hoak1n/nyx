@@ -46,7 +46,17 @@ object Store {
     null
   }
 
-  fun clear(c: Context) = prefs(c).edit().clear().putBoolean("told", prefs(c).getBoolean("told", false)).apply()
+  /** Отключились от ПК: стираем всё, кроме того, что подсказку уже показали и какого кота выбрали. */
+  fun clear(c: Context) = prefs(c).run { edit().clear().putBoolean("told", getBoolean("told", false)).putString("skin", getString("skin", null)).apply() }
+
+  fun skin(c: Context) = Skins.of(prefs(c).getString("skin", null))
+
+  /** false — этот кот уже стоит. */
+  fun setSkin(c: Context, id: String): Boolean {
+    if (skin(c).id == Skins.of(id).id) return false
+    prefs(c).edit().putString("skin", id).apply()
+    return true
+  }
 
   fun firstTime(c: Context): Boolean = !prefs(c).getBoolean("told", false).also { if (!it) prefs(c).edit().putBoolean("told", true).apply() }
 

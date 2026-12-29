@@ -428,3 +428,13 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Этот экран не открылся. Попробуй ещё раз, а если не поможет — отключись от ПК и подключись заново. ⇒ This screen couldn’t open. Try again, and if that doesn’t help, disconnect from the PC and connect again.
 в {0} ⇒ at {0}
 обн. {0} ⇒ upd. {0}
+Кот на виджете ⇒ Cat on the widget
+Ночь ⇒ Night
+Мята ⇒ Mint
+Рыжий ⇒ Ginger
+Белый ⇒ White
+Сиамский ⇒ Siamese
+Трёхцветный ⇒ Calico
+Золотой ⇒ Gold
+Розовый ⇒ Pink
+Дымчатый ⇒ Smoky

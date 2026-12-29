@@ -11,6 +11,7 @@ import { useSaver } from './saver';
 import { loadPref, savePref } from './storage';
 import { C, F } from './theme';
 import { addLockTile, hasWidget } from './widget';
+import WidgetCats from './WidgetCats';
 
 const SAVER = [['off', T('Выкл')], ['on', T('Вкл')], ['auto', T('Авто')]];
 // имя языка — на нём самом: так его найдёт и тот, кто не читает на текущем
@@ -73,6 +74,8 @@ export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlerts
             <Go text={T('Кнопка в шторке')} sub={hint || T('«Блок ПК» рядом с Wi-Fi и фонариком')}
                 onPress={() => setHint(addLockTile() ? '' : T('Открой шторку, нажми «Изменить» и перетащи кнопку «Блок ПК» наверх'))} />
             <Text style={s.sub}>{T('Виджет ставится как все: удерживай пустое место на главном экране телефона → «Виджеты» → Nyx. Температуру он обновляет сам, а если нажать на неё — сразу.')}</Text>
+            <Label text={T('Кот на виджете')} />
+            <WidgetCats value={p.widgetCat} onChange={(widgetCat) => setPref({ widgetCat })} />
             {p.appLock ? <Text style={s.sub}>{T('Они работают и без отпечатка: показывают только температуру и умеют только блокировать')}</Text> : null}
           </Card>
         ) : null}

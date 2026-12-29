@@ -17,7 +17,8 @@ const texts = () => ({
 
 /** Живёт в App: виджет всегда знает, к какому ПК идти. conn: undefined — ещё читаем, null — не подключены. */
 export function useWidget(conn) {
-  const ask = usePrefs().askLock;
+  const { askLock: ask, widgetCat } = usePrefs();
+  useEffect(() => { Native?.skin(widgetCat).catch(() => {}); }, [widgetCat]);
   useEffect(() => {
     if (!Native || conn === undefined) return;
     if (!conn || conn.needsKey) { Native.forget().catch(() => {}); return; }

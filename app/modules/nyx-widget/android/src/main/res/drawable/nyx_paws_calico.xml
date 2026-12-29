@@ -1,0 +1,11 @@
+<!-- сделано gen-skins.mjs -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="138dp" android:height="33dp" android:viewportWidth="138" android:viewportHeight="33">
+  <group android:translateX="0" android:translateY="1">
+    <path android:fillColor="#FFF6EE" android:strokeColor="#FFD3D8" android:strokeWidth="2.2" android:strokeLineJoin="round" android:pathData="M6 12C6 5 10 2 16 2S26 5 26 12C30 15 31 22 28 25.5C26 28.5 22.5 28.5 21 27C19.5 30.5 12.5 30.5 11 27C9.5 28.5 6 28.5 4 25.5C1 22 2 15 6 12z" />
+    <path android:strokeColor="#FFD3D8" android:strokeWidth="1.7" android:strokeLineCap="round" android:pathData="M11 27C10.4 25 10.6 23 11.4 21.3M21 27C21.6 25 21.4 23 20.6 21.3" />
+  </group>
+  <group android:translateX="106" android:translateY="1">
+    <path android:fillColor="#FFF6EE" android:strokeColor="#FFD3D8" android:strokeWidth="2.2" android:strokeLineJoin="round" android:pathData="M6 12C6 5 10 2 16 2S26 5 26 12C30 15 31 22 28 25.5C26 28.5 22.5 28.5 21 27C19.5 30.5 12.5 30.5 11 27C9.5 28.5 6 28.5 4 25.5C1 22 2 15 6 12z" />
+    <path android:strokeColor="#FFD3D8" android:strokeWidth="1.7" android:strokeLineCap="round" android:pathData="M11 27C10.4 25 10.6 23 11.4 21.3M21 27C21.6 25 21.4 23 20.6 21.3" />
+  </group>
+</vector>

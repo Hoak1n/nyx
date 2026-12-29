@@ -110,16 +110,17 @@ open class NyxWidget : AppWidgetProvider() {
       return m.getAppWidgetIds(ComponentName(c, NyxWidget::class.java)) + m.getAppWidgetIds(ComponentName(c, NyxWidgetBig::class.java))
     }
 
-    private fun color(t: Int?, hot: Int, crit: Int) = when {
-      t == null -> 0xFF6E6390
+    private fun color(t: Int?, hot: Int, crit: Int, s: Skin) = when {
+      t == null -> if (s.tint == 0) 0xFF6E6390 else 0x90000000 or (s.label.toLong() and 0xFFFFFF)
       t >= crit -> 0xFFFF8A7A
       t >= hot -> 0xFFF5C451
       else -> 0xFFF7F2FF
     }.toInt()
 
     /** Полоска: от 20 до 100°, цвет — по тем же порогам. */
-    private fun bar(v: RemoteViews, id: Int, t: Int?, hot: Int, crit: Int) {
-      v.setImageViewResource(id, if (t != null && t >= crit) R.drawable.nyx_bar_crit else if (t != null && t >= hot) R.drawable.nyx_bar_hot else R.drawable.nyx_bar)
+    private fun bar(v: RemoteViews, id: Int, t: Int?, hot: Int, crit: Int, s: Skin) {
+      v.setImageViewResource(id, if (t != null && t >= crit) R.drawable.nyx_bar_crit else if (t != null && t >= hot) R.drawable.nyx_bar_hot else s.bar)
+      v.setInt(id, "setBackgroundResource", s.track)
       v.setInt(id, "setImageLevel", if (t == null) 0 else ((t - 20) * 125).coerceIn(600, 10000))
     }
 
@@ -149,7 +150,7 @@ open class NyxWidget : AppWidgetProvider() {
     }
 
     /** narrow — «Обновлено» целиком не поместится. */
-    private fun build(c: Context, layout: Int, f: Store.Face, face: Bitmap, narrow: Boolean = false): RemoteViews {
+    private fun build(c: Context, layout: Int, f: Store.Face, s: Skin, face: Bitmap, narrow: Boolean = false): RemoteViews {
       val tap = { action: String ->
         PendingIntent.getBroadcast(c, 0, Intent(c, NyxWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
       }
@@ -160,10 +161,15 @@ open class NyxWidget : AppWidgetProvider() {
       val time = if (f.at == 0L) "" else DateFormat.format(if (DateFormat.is24HourFormat(c)) "HH:mm" else "h:mm", Date(f.at)).toString()
       v.setTextViewText(R.id.nyx_cpu, cpu)
       v.setTextViewText(R.id.nyx_gpu, gpu)
-      v.setTextColor(R.id.nyx_cpu, color(f.cpu, 88, 94))       // те же пороги, что в src/theme.js
-      v.setTextColor(R.id.nyx_gpu, color(f.gpu, 80, 86))
-      bar(v, R.id.nyx_cpu_bar, f.cpu, 88, 94)
-      bar(v, R.id.nyx_gpu_bar, f.gpu, 80, 86)
+      v.setTextColor(R.id.nyx_cpu, color(f.cpu, 88, 94, s))       // те же пороги, что в src/theme.js
+      v.setTextColor(R.id.nyx_gpu, color(f.gpu, 80, 86, s))
+      bar(v, R.id.nyx_cpu_bar, f.cpu, 88, 94, s)
+      bar(v, R.id.nyx_gpu_bar, f.gpu, 80, 86, s)
+      v.setInt(R.id.nyx_root, "setBackgroundResource", s.bg)
+      v.setInt(R.id.nyx_lock, "setBackgroundResource", s.btn)
+      v.setInt(R.id.nyx_stars, "setColorFilter", s.tint)
+      for (id in intArrayOf(R.id.nyx_cpu_name, R.id.nyx_gpu_name)) v.setTextColor(id, s.label)
+      v.setTextColor(R.id.nyx_time, s.time)
       v.setImageViewBitmap(R.id.nyx_face, face)
       val texts = Store.load(c)?.optJSONObject("texts")
       val say = { key: String, res: Int -> (texts?.optString(key)?.ifEmpty { null } ?: c.getString(res)).replace("{0}", time) }
@@ -177,6 +183,8 @@ open class NyxWidget : AppWidgetProvider() {
         v.setTextViewTextSize(R.id.nyx_gpu, TypedValue.COMPLEX_UNIT_DIP, if ((f.gpu ?: 0) > 99) 19f else 25f)
       }
       if (layout == R.layout.nyx_widget_big) {
+        v.setImageViewResource(R.id.nyx_paws, s.paws)
+        v.setInt(R.id.nyx_arrow, "setColorFilter", s.tint)
         v.setTextViewText(R.id.nyx_time, if (time.isEmpty()) "" else if (narrow) say("short", R.string.nyx_short).replace(" ", "\n") else say("fresh", R.string.nyx_fresh) + "\n" + say("at", R.string.nyx_at))
         // говорит сама кнопка: «Блокирую…», «Нажми ещё раз», «ПК не отвечает»
         val lock = Store.load(c)?.optJSONObject("texts")?.optString("lockShort")?.ifEmpty { null } ?: c.getString(R.string.nyx_lock_short)
@@ -187,6 +195,7 @@ open class NyxWidget : AppWidgetProvider() {
         v.setTextViewTextSize(R.id.nyx_gpu, TypedValue.COMPLEX_UNIT_DIP, if ((f.gpu ?: 0) > 99) 20f else 26f)
       } else {
         v.setTextViewText(R.id.nyx_line, words)
+        v.setTextColor(R.id.nyx_line, s.line)
         v.setViewVisibility(R.id.nyx_line, if (words.isEmpty()) View.GONE else View.VISIBLE)
       }
       // для тех, кому экран читает телефон: иначе прочтёт только «Обновить»
@@ -209,26 +218,27 @@ open class NyxWidget : AppWidgetProvider() {
       if (ids.isEmpty()) return
       val f = Store.face(c)
       val mood = mood(c, f)
-      val peek = Art.peek(c, mood)
-      val slim = build(c, R.layout.nyx_widget, f, Art.cat(c, mood))
-      val big = build(c, R.layout.nyx_widget_big, f, peek)
+      val s = Store.skin(c)
+      val peek = Art.peek(c, mood, s)
+      val slim = build(c, R.layout.nyx_widget, f, s, Art.cat(c, mood, s))
+      val big = build(c, R.layout.nyx_widget_big, f, s, peek)
       val m = AppWidgetManager.getInstance(c)
       if (Build.VERSION.SDK_INT >= 31) {
         // узкая клетка — кот и цифры мельче
-        val tight = build(c, R.layout.nyx_widget_big, f, peek, true).apply {
+        val tight = build(c, R.layout.nyx_widget_big, f, s, peek, true).apply {
           setViewLayoutWidth(R.id.nyx_center, 98f, TypedValue.COMPLEX_UNIT_DIP)
           setViewLayoutWidth(R.id.nyx_paws, 113f, TypedValue.COMPLEX_UNIT_DIP)       // на столько же, иначе лапы лягут на полоски
           for ((id, t) in listOf(R.id.nyx_cpu to f.cpu, R.id.nyx_gpu to f.gpu)) setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, if ((t ?: 0) > 99) 18f else 23f)
         }
         // места много — кот крупнее
-        val huge = build(c, R.layout.nyx_widget_big, f, peek).apply { setViewLayoutWidth(R.id.nyx_center, 158f, TypedValue.COMPLEX_UNIT_DIP) }
+        val huge = build(c, R.layout.nyx_widget_big, f, s, peek).apply { setViewLayoutWidth(R.id.nyx_center, 158f, TypedValue.COMPLEX_UNIT_DIP) }
         m.updateAppWidget(ids, RemoteViews(mapOf(SizeF(180f, 50f) to slim, SizeF(220f, TALL.toFloat()) to tight, SizeF(WIDE.toFloat(), TALL.toFloat()) to big, SizeF(320f, 215f) to huge)))
         return
       }
       for (id in ids) {
         // сам телефон выберет по повороту экрана: первый — лёжа, второй — стоя
         val o = m.getAppWidgetOptions(id)
-        val tall = if (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= WIDE) big else build(c, R.layout.nyx_widget_big, f, peek, true)
+        val tall = if (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= WIDE) big else build(c, R.layout.nyx_widget_big, f, s, peek, true)
         val pick = { key: String -> if (o.getInt(key) >= TALL) tall else slim }
         m.updateAppWidget(id, RemoteViews(pick(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), pick(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)))
       }

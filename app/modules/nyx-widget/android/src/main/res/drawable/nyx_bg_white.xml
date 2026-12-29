@@ -1,0 +1,7 @@
+<!-- сделано gen-skins.mjs -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item><shape><corners android:radius="26dp" /><gradient android:startColor="#1B2C55" android:centerColor="#111B38" android:endColor="#090E1F" android:angle="315" /></shape></item>
+  <item><shape><corners android:radius="26dp" /><gradient android:type="radial" android:centerX="0.12" android:centerY="0.55" android:gradientRadius="120dp" android:startColor="#6B4F7DF5" android:endColor="#004F7DF5" /></shape></item>
+  <item><shape><corners android:radius="26dp" /><gradient android:type="radial" android:centerX="0.95" android:centerY="0" android:gradientRadius="150dp" android:startColor="#40A5C8FF" android:endColor="#00A5C8FF" /></shape></item>
+  <item><shape><corners android:radius="26dp" /><stroke android:width="1dp" android:color="#35508C" /></shape></item>
+</layer-list>

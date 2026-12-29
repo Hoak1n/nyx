@@ -28,6 +28,11 @@ class WidgetModule : Module() {
       NyxWidget.draw(context)
     }
 
+    /** Какой кот на виджете. */
+    AsyncFunction("skin") { id: String ->
+      if (Store.setSkin(context, id)) NyxWidget.draw(context)
+    }
+
     /** Приложение и так спрашивает ПК — показываем свежее и на виджете, не чаще раза в минуту. */
     AsyncFunction("feed") { cpu: Double?, gpu: Double?, name: String ->
       val now = SystemClock.elapsedRealtime()

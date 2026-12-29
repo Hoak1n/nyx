@@ -2,16 +2,16 @@
      Низ верхней части совпадает с верхом кнопки: там кот и срезан -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/nyx_root"
   android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/nyx_widget_bg">
-  <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:layout_margin="5dp"
+  <ImageView android:id="@+id/nyx_stars" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_margin="5dp"
     android:src="@drawable/nyx_stars_big" android:scaleType="centerCrop" android:importantForAccessibility="no" />
   <!-- верх целиком — «Обновить», кроме кота: он открывает Nyx -->
   <LinearLayout android:id="@+id/nyx_refresh" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginStart="16dp" android:layout_marginTop="8dp"
     android:layout_marginEnd="16dp" android:layout_marginBottom="68dp" android:baselineAligned="false" android:orientation="horizontal">
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:paddingTop="4dp" android:paddingBottom="9dp">
       <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="start" android:orientation="vertical">
-        <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="10dp" android:layout_marginTop="1dp" android:src="@drawable/nyx_refresh" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/nyx_arrow" android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="10dp" android:layout_marginTop="1dp" android:src="@drawable/nyx_refresh" android:scaleType="fitCenter" android:importantForAccessibility="no" />
         <FrameLayout android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:text="CPU" android:textColor="#C3B4E6" android:textSize="12dp" android:textStyle="bold" android:letterSpacing="0.05" />
+        <TextView android:id="@+id/nyx_cpu_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:text="CPU" android:textColor="#C3B4E6" android:textSize="12dp" android:textStyle="bold" android:letterSpacing="0.05" />
         <TextView android:id="@+id/nyx_cpu" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:includeFontPadding="false" android:fontFamily="sans-serif-black"
           android:text="—" android:textColor="#F7F2FF" android:textSize="26dp" android:maxLines="1" />
         <ImageView android:id="@+id/nyx_cpu_bar" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:background="@drawable/nyx_track" android:scaleType="fitXY" android:src="@drawable/nyx_bar" android:importantForAccessibility="no" />
@@ -26,7 +26,7 @@
         <TextView android:id="@+id/nyx_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="end"
           android:includeFontPadding="false" android:textColor="#D9CCF5" android:textSize="10.5dp" android:lineSpacingExtra="1dp" android:maxLines="2" />
         <FrameLayout android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:text="GPU" android:textColor="#C3B4E6" android:textSize="12dp" android:textStyle="bold" android:letterSpacing="0.05" />
+        <TextView android:id="@+id/nyx_gpu_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:text="GPU" android:textColor="#C3B4E6" android:textSize="12dp" android:textStyle="bold" android:letterSpacing="0.05" />
         <TextView android:id="@+id/nyx_gpu" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:includeFontPadding="false" android:fontFamily="sans-serif-black"
           android:text="—" android:textColor="#F7F2FF" android:textSize="26dp" android:maxLines="1" />
         <ImageView android:id="@+id/nyx_gpu_bar" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:background="@drawable/nyx_track" android:scaleType="fitXY" android:src="@drawable/nyx_bar" android:importantForAccessibility="no" />

@@ -1,0 +1,11 @@
+[
+  {"id":"night","bg":["#241542","#150D29","#0B0716"],"rim":"#F6B8FF","fur":"#14051F","ear":["#7A05C9","#C026F5","#FF4DF5"],"eye":["#7A0BD6","#D935FB","#FF8CFA"]},
+  {"id":"mint","bg":["#0E3038","#0A1D26","#060F16"],"rim":"#B5FFF0","fur":"#04161A","ear":["#046B75","#10B5A6","#5CF2D0"],"eye":["#058C8C","#22D3BE","#A6FFE6"]},
+  {"id":"ginger","bg":["#3D1D12","#26120E","#120808"],"rim":"#FFDDB0","fur":"#E5812B","ear":["#A83E12","#F0906A","#FFC2A8"],"eye":["#3E8E1E","#9BD62F","#EDFF8A"],"light":true,"mark":"TABBY","ink":"#A94A10"},
+  {"id":"white","bg":["#1B2C55","#111B38","#090E1F"],"rim":"#8FB4FF","fur":"#F4F7FF","ear":["#F2A9C0","#F7BFD0","#FFD9E4"],"eye":["#1450C8","#3E94FF","#9CDCFF"],"light":true,"hair":"#8CA6D9"},
+  {"id":"siam","bg":["#33281F","#211A18","#110D0E"],"rim":"#FFF1DA","fur":"#EBD8BC","ear":["#35211B","#5A3A2E","#8E5F4C"],"eye":["#1D6FD1","#46B4F5","#B8ECFF"],"light":true,"mark":"SIAM","ink":"#4A2E26"},
+  {"id":"calico","bg":["#40202F","#28141F","#130A10"],"rim":"#FFD3D8","fur":"#FFF6EE","ear":["#E58A9E","#F5A9B8","#FFD0D8"],"eye":["#4B8A17","#9CCB2B","#F0F78A"],"light":true,"mark":"CALICO","ink":"#E8842C","ink2":"#2B1B20","hair":"#C9798A"},
+  {"id":"gold","bg":["#2B2416","#19150F","#0B0908"],"rim":"#FFD56B","fur":"#0D0A06","ear":["#7A5200","#C98E12","#FFD25E"],"eye":["#B87800","#FFC933","#FFF3B0"]},
+  {"id":"pink","bg":["#4A1D3F","#2E1229","#170915"],"rim":"#FFE3F1","fur":"#F59AC4","ear":["#D13C88","#EE6FAE","#FFB9DA"],"eye":["#8B1FA8","#D24BE8","#FFB3FA"],"light":true,"hair":"#FFF0F8"},
+  {"id":"smoke","bg":["#262C38","#181C25","#0C0E14"],"rim":"#E2E8F0","fur":"#5F6B7E","ear":["#A8748A","#D49AAF","#F2C6D3"],"eye":["#C47A05","#FFB82E","#FFEFA6"],"light":true,"mark":"TABBY","ink":"#434D5E"}
+]

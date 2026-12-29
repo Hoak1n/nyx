@@ -11,6 +11,7 @@ const DEFAULTS = {
   sens: 2.2,                    // скорость тачпада
   askSleep: true, askLock: false,
   appLock: false,               // вход по отпечатку
+  widgetCat: 'night',           // кот на виджете (widgetCats.json)
   haptic: false,                // вибрация при нажатии
   moreFresh: false,             // вкладка «Ещё» каждый раз открывается с начала
   steamDone: true,              // уведомление «Steam докачал»

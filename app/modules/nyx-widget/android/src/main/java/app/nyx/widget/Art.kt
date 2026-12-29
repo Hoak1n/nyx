@@ -1,6 +1,7 @@
 package app.nyx.widget
 
 import android.content.Context
+import android.graphics.BlurMaskFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -22,25 +23,25 @@ enum class Mood(val o: Float, val p: Float, val e: Float, val h: Float, val x: F
 
 /** Рисунки для виджета: анимаций и своих видов там нельзя, поэтому котик — картинкой. */
 object Art {
-  private const val LILAC = 0xFFF6B8FF.toInt()
+  private const val DARK = 0xFF1A0F14.toInt()
   private fun scale(c: Context) = c.resources.displayMetrics.density.coerceIn(1.5f, 3f)     // крупнее не нужно: картинки летят в чужой процесс
   private fun brush(f: Paint.() -> Unit) = Paint(Paint.ANTI_ALIAS_FLAG).apply(f)
   private fun mix(a: Float, b: Float, k: Float) = a + (b - a) * k
 
   /** Кот целиком. */
-  fun cat(c: Context, m: Mood): Bitmap {
+  fun cat(c: Context, m: Mood, s: Skin): Bitmap {
     val k = scale(c)
-    return paint(m, (84 * k).toInt(), (102 * k).toInt(), 98 * k / 1090f) { z -> translate((84 * k - 880 * z) / 2 - 185 * z, 2 * k - 80 * z) }
+    return paint(m, s, (84 * k).toInt(), (102 * k).toInt(), 98 * k / 1090f) { z -> translate((84 * k - 880 * z) / 2 - 185 * z, 2 * k - 80 * z) }
   }
 
   /** Кот выглядывает: до носа, ниже его закрывает кнопка. */
-  fun peek(c: Context, m: Mood): Bitmap {
+  fun peek(c: Context, m: Mood, s: Skin): Bitmap {
     val z = 150 * scale(c).coerceAtMost(2.3f) / 1020f
-    return paint(m, (1020 * z).toInt(), (875 * z).toInt(), z) { translate(-115 * z, -60 * z) }
+    return paint(m, s, (1020 * z).toInt(), (875 * z).toInt(), z) { translate(-115 * z, -60 * z) }
   }
 
   /** Числа — из src/catShape.js, меняем вместе. */
-  private fun paint(m: Mood, w: Int, h: Int, z: Float, place: Canvas.(Float) -> Unit): Bitmap {
+  private fun paint(m: Mood, s: Skin, w: Int, h: Int, z: Float, place: Canvas.(Float) -> Unit): Bitmap {
     val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val g = Canvas(b)
     g.place(z)
@@ -74,15 +75,23 @@ object Art {
     val flip = Matrix().apply { setScale(-1f, 1f); postTranslate(1250f, 0f) }
     val both = { p: Path, paint: Paint -> g.drawPath(p, paint); g.drawPath(Path(p).apply { transform(flip) }, paint) }
 
-    g.drawPath(head, brush { style = Paint.Style.STROKE; strokeWidth = 78f; strokeJoin = Paint.Join.ROUND; color = 0x30C026F5 })
-    g.drawPath(head, brush { color = 0xFF14051F.toInt() })
-    g.drawPath(head, brush { style = Paint.Style.STROKE; strokeWidth = 30f; strokeJoin = Paint.Join.ROUND; color = LILAC })
-    both(inner, brush { shader = LinearGradient(0f, 180f, 0f, 645f, intArrayOf(0xFF7A05C9.toInt(), 0xFFC026F5.toInt(), 0xFFFF4DF5.toInt()), floatArrayOf(.1f, .6f, 1f), Shader.TileMode.CLAMP) })
-    both(whiskers, brush { color = LILAC })
-    val iris = LinearGradient(0f, 735f, 0f, 885f, intArrayOf(0xFF7A0BD6.toInt(), 0xFFD935FB.toInt(), 0xFFFF8CFA.toInt()), null, Shader.TileMode.CLAMP)
+    g.drawPath(head, brush { style = Paint.Style.STROKE; strokeWidth = 78f; strokeJoin = Paint.Join.ROUND; color = s.glow })
+    g.drawPath(head, brush { color = s.fur })
+    if (s.mark != Mark.NONE) {
+      g.save()
+      g.clipPath(head)
+      marks(g, s, both)
+      g.restore()
+    }
+    g.drawPath(head, brush { style = Paint.Style.STROKE; strokeWidth = 30f; strokeJoin = Paint.Join.ROUND; color = s.rim })
+    both(inner, brush { shader = LinearGradient(0f, 180f, 0f, 645f, s.ear, floatArrayOf(.1f, .6f, 1f), Shader.TileMode.CLAMP) })
+    both(whiskers, brush { color = s.hair })
+    val iris = LinearGradient(0f, 735f, 0f, 885f, s.eye, null, Shader.TileMode.CLAMP)
+    // на светлой шерсти глазам нужен тёмный контур
+    if (s.light && m.o > 0) both(eye, brush { style = Paint.Style.STROKE; strokeWidth = 16f; strokeJoin = Paint.Join.ROUND; color = DARK })
     both(eye, brush { shader = iris })
     val lid = 22 * maxOf(0f, 1 - m.o * 1.6f)
-    if (lid > 0) both(eye, brush { style = Paint.Style.STROKE; strokeWidth = lid; strokeJoin = Paint.Join.ROUND; color = 0xFFFF8CFA.toInt() })
+    if (lid > 0) both(eye, brush { style = Paint.Style.STROKE; strokeWidth = lid; strokeJoin = Paint.Join.ROUND; color = if (s.light) DARK else s.eye[2] })
     if (m.o > .2f) {
       val rx = if (m.p < 1) 13 * m.p else 13 + (m.p - 1) * 48
       val ry = 57 - (m.p - 1) * 25
@@ -94,13 +103,38 @@ object Art {
       }
       g.restore()
     }
-    if (m == Mood.SLEEP) for ((x, y, s) in listOf(Triple(540f, 350f, 85f), Triple(650f, 150f, 125f))) {     // z z
-      g.drawPath(Path().apply { moveTo(x, y); lineTo(x + s, y); lineTo(x, y + s); lineTo(x + s, y + s) },
-        brush { style = Paint.Style.STROKE; strokeWidth = 32f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = 0xFFA99CC9.toInt() })
+    if (m == Mood.SLEEP) for ((x, y, d) in listOf(Triple(540f, 350f, 85f), Triple(650f, 150f, 125f))) {     // z z
+      g.drawPath(Path().apply { moveTo(x, y); lineTo(x + d, y); lineTo(x, y + d); lineTo(x + d, y + d) },
+        brush { style = Paint.Style.STROKE; strokeWidth = 32f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = s.zzz })
     }
     if (m == Mood.WOW) g.drawPath(Path().apply {                                    // капля пота
       moveTo(1010f, 560f); cubicTo(1080f, 660f, 1075f, 740f, 1010f, 740f); cubicTo(945f, 740f, 940f, 660f, 1010f, 560f); close()
     }, brush { color = 0xFF7FD4FF.toInt() })
     return b
+  }
+
+  /** Окрас; рисуется обрезанным по голове. */
+  private fun marks(g: Canvas, s: Skin, both: (Path, Paint) -> Unit) {
+    val ink = brush { color = s.ink }
+    when (s.mark) {
+      Mark.TABBY -> {
+        g.drawPath(Path().apply { moveTo(607f, 505f); lineTo(643f, 505f); lineTo(632f, 660f); lineTo(618f, 660f); close() }, ink)
+        both(Path().apply {
+          moveTo(548f, 512f); lineTo(580f, 507f); lineTo(598f, 625f); lineTo(586f, 630f); close()
+          moveTo(225f, 700f); quadTo(300f, 690f, 345f, 715f); quadTo(290f, 712f, 232f, 740f); close()
+          moveTo(240f, 790f); quadTo(290f, 770f, 330f, 790f); quadTo(290f, 792f, 262f, 822f); close()
+        }, ink)
+      }
+      Mark.SIAM -> {
+        ink.maskFilter = BlurMaskFilter(40f, BlurMaskFilter.Blur.NORMAL)
+        g.drawOval(RectF(400f, 730f, 850f, 1240f), ink)
+        both(Path().apply { moveTo(80f, 40f); lineTo(300f, 40f); lineTo(546f, 516f); quadTo(420f, 560f, 280f, 670f); lineTo(80f, 690f); close() }, ink)
+      }
+      Mark.CALICO -> {
+        g.drawPath(Path().apply { moveTo(80f, 40f); lineTo(230f, 40f); lineTo(560f, 500f); quadTo(600f, 640f, 520f, 720f); quadTo(400f, 800f, 80f, 740f); close() }, ink)
+        g.drawPath(Path().apply { moveTo(1170f, 40f); lineTo(1020f, 40f); lineTo(690f, 500f); quadTo(640f, 600f, 700f, 700f); quadTo(860f, 780f, 1170f, 720f); close() }, brush { color = s.ink2 })
+      }
+      Mark.NONE -> {}
+    }
   }
 }
