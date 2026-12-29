@@ -181,7 +181,13 @@ fn post(ctx: &Ctx, path: &str, b: &Value) -> Result<Value, ApiErr> {
         }
         "settings" => settings(ctx, b)?,
         "fans" => {
-            crate::victus::enable(b["on"].as_bool().ok_or_else(bad)?).map_err(|e| ApiErr::new(409, e))?;
+            let on = b["on"].as_bool().ok_or_else(bad)?;
+            crate::victus::enable(on).map_err(|e| ApiErr::new(409, e))?;
+            if on {
+                // чтобы телефон сразу показывал, какой включён
+                let was = cfg.get_str("fans");
+                crate::victus::set(cfg, if was.is_empty() { "normal" } else { &was }).map_err(|e| ApiErr::new(409, e))?;
+            }
             json!({"ok": true})
         }
         p if p.starts_with("update/") => crate::update::command(ctx, &p[7..])?,

@@ -198,8 +198,8 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     setTimeout(refreshStatus, 3000);          // экран гаснет не сразу
   };
   const toggleDark = switchPc('dark', (c, off) => api.pcScreen(c, !off, off && getPrefs().darkHold), (off) => (off ? T('Гашу экран') : T('Включаю экран')));
-  const toggleQuiet = switchPc('quiet', api.quiet, (on) => (on ? T('Тихий режим') : T('Возвращаю')), async () => await ask({
-    title: T('Включить тихий режим?'),
+  const toggleQuiet = switchPc('quiet', api.quiet, (on) => (on ? T('Дрёма') : T('Возвращаю')), async () => await ask({
+    title: T('Включить дрёму?'),
     text: T('ПК запрётся, погасит экран и будет экономить, но останется на связи. Батарею тратит быстрее, чем сон. Это эксперимент.'),
     buttons: [{ key: 'no', text: T('Не надо') }, { key: 'yes', text: T('Включить'), primary: true }],
   }) === 'yes');

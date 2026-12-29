@@ -86,7 +86,7 @@ fn power_quiet(_: &Ctx, _: &Value, b: &Value) -> R {
     } else {
         quiet::stop();
     }
-    Ok(json!({"ok": true, "message": if on { "Тихий режим" } else { "Возвращаю" }}).into())
+    Ok(json!({"ok": true, "message": if on { "Дрёма" } else { "Возвращаю" }}).into())
 }
 
 /// Только экран: {"on": false} — погасить, true — зажечь; "hold": true — мышка и клавиатура его не включат. ПК работает дальше и не запирается.
@@ -97,8 +97,8 @@ fn power_screen(_: &Ctx, _: &Value, b: &Value) -> R {
 }
 
 /// Профиль HP Victus: {"mode": "quiet" | "normal" | "fast"}.
-fn power_fans(_: &Ctx, _: &Value, b: &Value) -> R {
-    victus::set(b["mode"].as_str().unwrap_or("")).map_err(|e| ApiErr::new(409, e))?;
+fn power_fans(c: &Ctx, _: &Value, b: &Value) -> R {
+    victus::set(&c.cfg, b["mode"].as_str().unwrap_or("")).map_err(|e| ApiErr::new(409, e))?;
     Ok(json!({"ok": true, "message": "Профиль включён"}).into())
 }
 
@@ -521,6 +521,7 @@ fn main() {
             std::process::exit(1);
         }
     };
+    victus::init(ctx.clone());
     let away = ctx.clone();
     let serve = async move {
         remote::start(away);

@@ -1,5 +1,5 @@
 //! Погасить экран с телефона, а ПК пусть работает дальше.
-//! И тихий режим (эксперимент): ПК заперт, экран погашен, план питания — экономный, но ПК на связи и возвращается с телефона.
+//! И дрёма (эксперимент): ПК заперт, экран погашен, план питания — экономный, но ПК на связи и возвращается с телефона.
 //! Настоящий сон так не умеет: во сне ноутбук не слышит Wi-Fi.
 //! Прежний план питания записан в файл: если Nyx закроют или ПК выключится, он вернётся при следующем запуске.
 use std::path::PathBuf;
@@ -230,6 +230,7 @@ pub fn start() -> Result<(), String> {
         // запрет сна действует, пока жив поток, который его попросил
         unsafe { SetThreadExecutionState(CONTINUOUS | SYSTEM) };
         save_power();
+        crate::victus::nap(true);
         let began = Instant::now();
         let mut locked = false;
         std::thread::sleep(TICK);
@@ -246,8 +247,10 @@ pub fn start() -> Result<(), String> {
             }
             std::thread::sleep(TICK);
         }
+        // отсюда, а не из stop(): вернёт и после тихого профиля, который ещё включался
         if !on() {
             restore();
+            crate::victus::nap(false);
         }
         unsafe { SetThreadExecutionState(CONTINUOUS) };
     });

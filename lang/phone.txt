@@ -445,13 +445,13 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Светлая ⇒ Light
 Погасить экран ⇒ Turn the screen off
 Экран ⇒ Screen
-Тихий режим (эксперимент) ⇒ Quiet mode (experimental)
-Тихий режим ⇒ Quiet mode
+Дрёма (эксперимент) ⇒ Nap mode (experimental)
+Дрёма ⇒ Nap mode
 Сначала обнови Nyx на ПК ⇒ Update Nyx on the PC first
 Гашу экран ⇒ Turning the screen off
 Включаю экран ⇒ Turning the screen on
 Возвращаю ⇒ Bringing the PC back
-Включить тихий режим? ⇒ Turn on quiet mode?
+Включить дрёму? ⇒ Turn on nap mode?
 ПК запрётся, погасит экран и будет экономить, но останется на связи. Батарею тратит быстрее, чем сон. Это эксперимент. ⇒ The PC locks, turns its screen off and saves power, but stays reachable. It uses more battery than sleep. This is an experiment.
 Включить ⇒ Turn on
 Вкл. экран ⇒ Screen on

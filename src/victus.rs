@@ -21,7 +21,7 @@ const MODES: [(&str, u8); 3] = [("quiet", 3), ("normal", 0), ("fast", 1)];
 const FOLDER: &str = r"\Nyx";
 const WAIT: Duration = Duration::from_secs(15);
 
-static LAST: AtomicU8 = AtomicU8::new(0); // номер в MODES + 1; узнать режим у BIOS без администратора нельзя — помним сами
+static LAST: AtomicU8 = AtomicU8::new(0); // номер в MODES + 1; узнать режим у BIOS без администратора нельзя — помним сами (config: «fans»)
 static ONE: Mutex<()> = Mutex::new(());
 static READY: Mutex<Option<(bool, Instant)>> = Mutex::new(None); // телефон спрашивает каждые 3 с, а планировщик — раз в минуту
 
@@ -80,7 +80,28 @@ pub fn info() -> Value {
     json!({"ready": ready(), "mode": MODES.get((last as usize).wrapping_sub(1)).map(|m| m.0)})
 }
 
-pub fn set(mode: &str) -> Result<(), String> {
+/// При запуске: включить то, что выбрано в прошлый раз, — BIOS после перезагрузки мог его забыть, а Nyx мог закрыться посреди дрёмы.
+pub fn init(ctx: std::sync::Arc<crate::server::Ctx>) {
+    if supported() {
+        std::thread::spawn(move || {
+            let mode = ctx.cfg.get_str("fans");
+            if MODES.iter().any(|m| m.0 == mode) && ready() && let Err(e) = set(&ctx.cfg, &mode) {
+                eprintln!("Nyx: профиль не включился: {e}");
+            }
+        });
+    }
+}
+
+/// Дрёма: на время — тихий, потом — как было. Не выбирали — не трогаем: не знали бы, что возвращать.
+pub fn nap(on: bool) {
+    let last = LAST.load(Ordering::Relaxed) as usize;
+    let Some(was) = MODES.get(last.wrapping_sub(1)) else { return };
+    let _one = lk(&ONE);
+    let mode = if on { "quiet" } else { was.0 };
+    let _ = std::thread::spawn(move || run(mode)).join();
+}
+
+pub fn set(cfg: &crate::config::Config, mode: &str) -> Result<(), String> {
     let i = MODES.iter().position(|m| m.0 == mode).ok_or("Неверный запрос")?;
     if !supported() {
         return Err("На этом ноутбуке профилей нет".into());
@@ -92,6 +113,11 @@ pub fn set(mode: &str) -> Result<(), String> {
         return Err("Ноутбук не принял этот профиль".into());
     }
     LAST.store(i as u8 + 1, Ordering::Relaxed);
+    if cfg.get_str("fans") != MODES[i].0 {
+        let mut v = lk(&cfg.v);
+        v.insert("fans".into(), json!(MODES[i].0));
+        crate::config::save(v);
+    }
     Ok(())
 }
 

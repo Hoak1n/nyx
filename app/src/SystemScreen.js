@@ -12,6 +12,7 @@ import { useSaver } from './saver';
 import { C, F, tempColor } from './theme';
 import { fmtVal, GHZ, LineChart, SERIES, Sparkline } from './charts';
 import { fromPc, LANG, plural, T } from './lang';
+import { FansTile } from './tiles';
 
 const POLL_MS = 3000;
 const SAVER_POLL_MS = 8000;
@@ -244,6 +245,8 @@ export default function SystemScreen({ conn, onAuthError }) {
             <Text style={s.statSub}>{T('температура ›')}</Text>
           </PressScale>
         </View>
+
+        {st?.fans ? <View style={{ marginTop: 10 }}><FansTile conn={conn} status={st} off={!!st.denied?.includes('power')} onToast={showToast} onDone={load} /></View> : null}
 
         <View style={s.taskHead}>
           <Text style={s.section}>{T('Диспетчер задач')}</Text>
