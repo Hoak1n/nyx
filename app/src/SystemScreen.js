@@ -294,7 +294,7 @@ const s = StyleSheet.create({
   statLabel: { fontFamily: F.medium, color: C.muted, fontSize: 13 },
   statValue: { fontFamily: F.black, color: C.text, fontSize: 26 },
   statSub: { fontFamily: F.medium, color: C.dim, fontSize: 12 },
-  taskHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 10 },
+  taskHead: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 12 },   // не помещаются рядом — переключатель ниже
   section: { fontFamily: F.black, color: C.text, fontSize: 19 },
   seg: { flexDirection: 'row', gap: 3, padding: 3, borderRadius: 13, backgroundColor: C.seg },
   segItem: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 10 },
