@@ -45,9 +45,10 @@ export async function unlockPc(conn, onSend) {
   }
   onSend();
   try { return await api.unlock(conn, v.pw); } catch (e) {
-    if (e.status !== 422) throw e;
+    if (e.status !== 422 && e.status !== 423) throw e;
     // пароль Windows сменили: старый больше не шлём, иначе он истратит все попытки
     await forgetPassword();
+    if (e.status === 423) throw e;           // ПК ещё и выключил разблокировку — сам об этом скажет
     throw new Error(T('Windows не приняла пароль. Сохрани его заново: Ещё → Настройки → Разблокировка ПК'));
   }
 }

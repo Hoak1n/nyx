@@ -392,7 +392,11 @@ fn wrong(cfg: &Config, n: u64) -> ApiErr {
     if let Some((bad, max)) = seen {
         eprintln!("Nyx: неверный пароль Windows: у Nyx подряд {n}, у Windows {bad} из {max}");
     }
-    if n >= MAX_BAD || seen.is_some_and(too_close) { over(cfg) } else { ApiErr::new(422, "Windows не приняла пароль. Нужен пароль от учётной записи, не PIN") }
+    if n >= MAX_BAD || seen.is_some_and(too_close) {
+        ApiErr(423, over(cfg).1) // пароль точно неверный: по этому коду телефон его забудет
+    } else {
+        ApiErr::new(422, "Windows не приняла пароль. Нужен пароль от учётной записи, не PIN")
+    }
 }
 
 /// Проверить пароль, когда его сохраняют на телефоне: экран входа для этого не нужен.
@@ -483,6 +487,7 @@ pub fn open(c: &Ctx, d: &Value, b: &Value) -> R {
             refund(&c.cfg, n);
             return Err(ApiErr::new(409, "Windows не пустила, хотя пароль мог быть верным. Войди на самом ПК и посмотри, что она пишет"));
         }
+        Some(Said::Module(1)) => good(&c.cfg), // Windows приняла, просто открывается долго
         // пароль ушёл, а чем кончилось — неизвестно: попытка остаётся потраченной
         _ if n >= MAX_BAD => return Err(over(&c.cfg)),
         _ => {}
@@ -617,7 +622,7 @@ mod tests {
         assert_eq!(wrong(&cfg, spend(&cfg).ok().unwrap()).0, 422);
         assert!(cfg.get_bool(ALLOW, false));
         good(&cfg);
-        for code in [422, 422, 403] {
+        for code in [422, 422, 423] {
             assert_eq!(wrong(&cfg, spend(&cfg).ok().unwrap()).0, code);
         }
         assert!(!cfg.get_bool(ALLOW, true) && spend(&cfg).is_err());
