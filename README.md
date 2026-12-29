@@ -53,6 +53,8 @@ Lock it, put it to sleep or shut it down without getting up.
 
 Shutdown can wait for a timer or until you close the game.
 
+Came back? Unlock the PC with your fingerprint. It is off until you turn it on in the Nyx window: that needs administrator rights once and your Windows password, not a PIN. The password stays on the phone.
+
 **Quiet** keeps the processor from boosting, so the PC runs cooler and makes less noise. **Nap mode** (experimental) locks the PC and turns its screen off, but it stays reachable. Press again and everything goes back to how it was.
 
 <br clear="both">
