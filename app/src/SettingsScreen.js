@@ -19,7 +19,7 @@ const LANGS = [['auto', T('Авто')], ['ru', 'Русский'], ['en', 'Englis
 const FPS = [[0, T('Авто')], [15, '15'], [30, '30'], [60, '60']];
 const QUALITY = [[0, T('Экономно')], [1, T('Обычно')], [2, T('Чётче')]];
 const TOUCH = [['pad', T('Тачпад')], ['touch', T('Касание')]];
-const SEASONS = [['auto', T('Авто')], ['winter', T('Зима')], ['love', '♥'], ['spring', T('Весна')], ['none', T('Выкл')]];
+const SEASONS = [['auto', T('Авто')], ['winter', T('Зима')], ['love', '♥'], ['spring', T('Весна')], ['eyes', T('Глаза')], ['none', T('Выкл')]];
 const SPEEDS = [1.1, 1.6, 2.2, 3, 4];
 
 let wasBack = false;

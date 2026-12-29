@@ -442,3 +442,4 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Авто: меняются сами по времени года ⇒ Auto: they change with the time of year
 Зима ⇒ Winter
 Весна ⇒ Spring
+Глаза ⇒ Eyes

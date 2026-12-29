@@ -12,7 +12,7 @@ const DEFAULTS = {
   askSleep: true, askLock: false,
   appLock: false,               // вход по отпечатку
   widgetCat: 'night',           // кот на виджете (widgetCats.json)
-  season: 'auto',               // украшения: 'auto' — по времени года, 'winter', 'love', 'spring', 'none'
+  season: 'auto',               // украшения: 'auto' — по времени года, 'winter', 'love', 'spring', 'eyes', 'none'
   haptic: false,                // вибрация при нажатии
   moreFresh: false,             // вкладка «Ещё» каждый раз открывается с начала
   steamDone: true,              // уведомление «Steam докачал»
@@ -25,7 +25,7 @@ const TILE_IDS = ['screen', 'buttons', 'temps', 'cat', 'music', 'game', 'favs', 
 const BUTTON_IDS = ['lock', 'sleep', 'shot', 'off', 'play', 'mute', 'files', 'steam'];
 const OK = {
   tiles: Array.isArray, buttons: Array.isArray,
-  season: (v) => ['auto', 'winter', 'love', 'spring', 'none'].includes(v),
+  season: (v) => ['auto', 'winter', 'love', 'spring', 'eyes', 'none'].includes(v),
   perRow: (v) => v === 3 || v === 4,
   heatCpu: (v) => v >= 60 && v <= 105, heatGpu: (v) => v >= 60 && v <= 105, quality: (v) => [0, 1, 2].includes(v),
   touch: (v) => v === 'pad' || v === 'touch', sens: (v) => v >= 0.8 && v <= 5,

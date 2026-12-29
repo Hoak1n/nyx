@@ -14,7 +14,8 @@ import SystemScreen from './src/SystemScreen';
 import { DialogProvider } from './src/dialog';
 import Icon from './src/icons';
 import { CatProvider, WinterSnow } from './src/cats';
-import { accentOf, Backdrop, hasCat, Paws, PeekCat, touched, useSeason } from './src/seasons';
+import EyesBackdrop from './src/eyes';
+import { accentOf, Backdrop, CAT_ROOM, hasCat, Paws, PeekCat, touched, useSeason } from './src/seasons';
 import { cleanOldPreviews } from './src/shots';
 import { SaverProvider, useSaver } from './src/saver';
 import AppLock from './src/AppLock';
@@ -52,7 +53,7 @@ export default function App() {
   const [tab, setTab] = useState(cameBack ? 'more' : 'home');
   const [settingsOpen, setSettingsOpen] = useState(cameBack);   // «Ещё» → «Настройки»
   const season = useSeason();
-  const [room, setRoom] = useState(false);                  // на главной под плитками есть место для котика
+  const [room, setRoom] = useState(0);                      // сколько пустого места под плитками главной
   const [homeEdit, setHomeEdit] = useState(false);           // настройка главного экрана
   const [filesOpen, setFilesOpen] = useState(false);         // «Ещё» → «Файлы»
   const closeFiles = useCallback(() => setFilesOpen(false), []);
@@ -126,7 +127,7 @@ export default function App() {
     setConn(null);
   }
 
-  const peek = hasCat(season) && room && tab === 'home' && !homeEdit;
+  const peek = hasCat(season) && room >= CAT_ROOM && tab === 'home' && !homeEdit;
   // шрифт не загрузился — не висим на пустом экране, показываем системным
   if ((!fontsLoaded && !fontError) || conn === undefined) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
@@ -139,7 +140,7 @@ export default function App() {
      <CatProvider shake={!screenOpen}>
       <Guard onForget={forget}>
       <SafeAreaView style={s.root} edges={['top', 'bottom']} onTouchStart={touched}>
-        {!screenOpen && <Season />}
+        {!screenOpen && <Season free={tab === 'home' && !homeEdit ? room : 0} />}
         {!conn || conn.needsKey ? (
           <ConnectScreen initial={conn} onConnected={onConnected} />
         ) : screenOpen ? (
@@ -228,10 +229,11 @@ class Guard extends Component {
 }
 
 // снег не идёт в режиме экономии и если в телефоне выключены анимации
-function Season() {
+function Season({ free }) {
   const { still } = useSaver();
   const season = useSeason();
   if (hasCat(season)) return <Backdrop season={season} />;
+  if (season === 'eyes') return <EyesBackdrop free={free} />;
   return season === 'winter' && !still ? <WinterSnow /> : null;
 }
 

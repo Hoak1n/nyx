@@ -1,5 +1,5 @@
 // Украшения по времени года. Зимой — снег (cats.js), весной — сакура, 14 февраля — сердечки: фон,
-// то, что летает вокруг, и котик, который выглядывает из-за нижней панели главной. Выбор — в настройках: «Авто» меняет сам.
+// то, что летает вокруг, и котик, который выглядывает из-за нижней панели главной. В обычные дни — глаза в темноте (eyes.js). Выбор — в настройках: «Авто» меняет сам.
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -13,7 +13,7 @@ export function seasonOf(d) {
   if ((m === 12 && day >= 20) || (m === 1 && day <= 10)) return 'winter';
   if (m === 2 && day >= 13 && day <= 15) return 'love';
   if (m >= 3 && m <= 5) return 'spring';
-  return 'none';
+  return 'eyes';
 }
 export function useSeason() {
   const { season } = usePrefs();
@@ -24,7 +24,9 @@ export function useSeason() {
 // Поэтому украшения движутся, пока телефоном пользуются, а без касаний замирают до следующего.
 const IDLE_MS = 40e3;
 const wakes = new Set();
-export const touched = () => wakes.forEach((f) => f());
+const touches = new Set();
+export const onTouch = (f) => { touches.add(f); return () => touches.delete(f); };
+export const touched = (e) => { wakes.forEach((f) => f()); touches.forEach((f) => f(e)); };
 export function useAwake() {
   const active = useAppActive();
   const [run, setRun] = useState(true);

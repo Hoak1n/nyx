@@ -18,7 +18,7 @@ import { BUTTONS } from './homeTiles';
 import useMedia from './media';
 import { CatTile, ChartTile, FavsTile, FAVS_MAX, GameTile, loadFavs, MusicTile, RecentTile, StorageTile } from './tiles';
 import { CATS, randomFun, SnowCap, useCats } from './cats';
-import { Branch, BRANCH_H, CAT_ROOM, HeartString, useSeason } from './seasons';
+import { Branch, BRANCH_H, HeartString, useSeason } from './seasons';
 import { openInGallery, saveScreenshot } from './shots';
 import { C, F, tempColor } from './theme';
 import { fromPc, LOCALE, T } from './lang';
@@ -296,12 +296,12 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     files: () => <RecentTile conn={conn} off={denied('files')} onToast={showToast} onOpenFiles={onOpenFiles} />,
   };
 
-  // котик выглядывает снизу, только если под плитками пусто
+  // сколько пустого места под плитками: там сидит котик или глаза
   const season = useSeason(), top = season === 'spring' ? BRANCH_H - 8 : season === 'love' ? 26 : 0;
   const [pageH, setPageH] = useState(0);
   const [endY, setEndY] = useState(0);
-  const room = !favs && endY > 0 && pageH - endY >= CAT_ROOM;
-  useEffect(() => { onRoom(room); return () => onRoom(false); }, [room, onRoom]);
+  const room = !favs && endY > 0 ? Math.max(0, Math.round(pageH - endY)) : 0;
+  useEffect(() => { onRoom(room); return () => onRoom(0); }, [room, onRoom]);
 
   if (favs) {
     return (
