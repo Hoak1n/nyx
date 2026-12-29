@@ -180,16 +180,6 @@ fn post(ctx: &Ctx, path: &str, b: &Value) -> Result<Value, ApiErr> {
             json!({"ok": true})
         }
         "settings" => settings(ctx, b)?,
-        "fans" => {
-            let on = b["on"].as_bool().ok_or_else(bad)?;
-            crate::victus::enable(on).map_err(|e| ApiErr::new(409, e))?;
-            if on {
-                // чтобы телефон сразу показывал, какой включён
-                let was = cfg.get_str("fans");
-                crate::victus::set(cfg, if was.is_empty() { "normal" } else { &was }).map_err(|e| ApiErr::new(409, e))?;
-            }
-            json!({"ok": true})
-        }
         p if p.starts_with("update/") => crate::update::command(ctx, &p[7..])?,
         _ => return Err(ApiErr::new(404, "Нет такой команды")),
     })
@@ -299,7 +289,6 @@ fn state(ctx: &Ctx, have: &str) -> Value {
         "has_password": ctx.auth.has_password(cfg),
         "fingerprint": crate::crypto::fingerprint(&ctx.keys.pk),
         "autostart": auto.0,
-        "fans": crate::victus::info(),
         "notify_new_device": cfg.get_bool("notify_new_device", true),
         "minimize_to_tray": cfg.get_bool("minimize_to_tray", false),
         "close_quits": cfg.get_bool("close_quits", false),

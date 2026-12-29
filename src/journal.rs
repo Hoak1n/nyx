@@ -179,11 +179,6 @@ fn describe(path: &str, body: &Value, r: &Value, dev: &Value) -> Option<(String,
         "power/sleep" => k("Спящий режим".into(), "power"),
         "power/quiet" => k(if body["on"] == true { "Отдых включён" } else { "Отдых выключен" }.into(), "power"),
         "power/calm" => k(if body["on"] == true { "Тихий режим включён" } else { "Тихий режим выключен" }.into(), "power"),
-        "power/fans" => k(match body["mode"].as_str() {
-            Some("quiet") => "Профиль ноутбука: тихий",
-            Some("fast") => "Профиль ноутбука: производительность",
-            _ => "Профиль ноутбука: по умолчанию",
-        }.into(), "power"),
         "power/screen" => k(if body["on"] == true { "Экран ПК включён" } else { "Экран ПК погашен" }.into(), "power"),
         "power/shutdown" => {
             let d = r["delay_s"].as_f64().unwrap_or(0.0);

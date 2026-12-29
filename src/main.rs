@@ -34,7 +34,6 @@ mod steady;
 mod steam;
 mod tray;
 mod update;
-mod victus;
 mod video;
 mod window;
 
@@ -52,7 +51,6 @@ type R = Result<Reply, ApiErr>;
 fn status(c: &Ctx, d: &Value, _: &Value) -> R {
     let mut r = sensors::snapshot(true);
     r["shutdown_when"] = power::watch_status();
-    r["fans"] = if victus::TRUSTED { victus::info() } else { Value::Null }; // null — не HP Victus
     r["dark"] = json!(quiet::dark()); // экран погашен
     r["quiet"] = json!(quiet::on()); // поля нет — старый Nyx, тихого режима не умеет
     r["calm"] = json!(quiet::calm()); // «Тихо»; поля нет — старый Nyx
@@ -102,12 +100,6 @@ fn power_screen(_: &Ctx, _: &Value, b: &Value) -> R {
     let on = b.get("on").and_then(|v| v.as_bool()).ok_or_else(|| ApiErr::new(400, "Неверный запрос"))?;
     if on { quiet::screen_on() } else { quiet::screen_off(b["hold"] == true) }
     Ok(json!({"ok": true, "message": if on { "Включаю экран" } else { "Гашу экран" }}).into())
-}
-
-/// Профиль HP Victus: {"mode": "quiet" | "normal" | "fast"}.
-fn power_fans(c: &Ctx, _: &Value, b: &Value) -> R {
-    victus::set(&c.cfg, b["mode"].as_str().unwrap_or("")).map_err(|e| ApiErr::new(409, e))?;
-    Ok(json!({"ok": true, "message": "Профиль включён"}).into())
 }
 
 /// Питание могли запретить, пока план ставился, — тогда он не должен остаться.
@@ -385,7 +377,6 @@ fn handlers() -> HashMap<&'static str, Handler> {
     h.insert("power/quiet", power_quiet);
     h.insert("power/calm", power_calm);
     h.insert("power/screen", power_screen);
-    h.insert("power/fans", power_fans);
     h.insert("power/shutdown", power_shutdown);
     h.insert("power/when", power_when);
     h.insert("power/cancel", power_cancel);
@@ -530,7 +521,6 @@ fn main() {
             std::process::exit(1);
         }
     };
-    victus::init(ctx.clone());
     let away = ctx.clone();
     let serve = async move {
         remote::start(away);

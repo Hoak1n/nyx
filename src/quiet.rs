@@ -374,7 +374,6 @@ pub fn start() -> Result<(), String> {
         // запрет сна действует, пока жив поток, который его попросил
         unsafe { SetThreadExecutionState(CONTINUOUS | SYSTEM) };
         sync();
-        crate::victus::nap(true);
         let began = Instant::now();
         let mut locked = false;
         std::thread::sleep(TICK);
@@ -391,10 +390,9 @@ pub fn start() -> Result<(), String> {
             }
             std::thread::sleep(TICK);
         }
-        // отсюда, а не из stop(): вернёт и после тихого профиля, который ещё включался
+        // и отсюда, не только из stop(): он мог пройти раньше, чем этот поток сменил план
         if !on() {
             sync();
-            crate::victus::nap(false);
         }
         unsafe { SetThreadExecutionState(CONTINUOUS) };
     });
