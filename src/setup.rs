@@ -120,6 +120,11 @@ fn own_dir(picked: &str) -> Res<PathBuf> {
     if inside(data_dir().map(PathBuf::into_os_string), "") {
         return Err("Здесь Nyx хранит настройки — выбери другую папку".into());
     }
+    let saved = std::fs::read(crate::config::config_path()).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+    crate::files::set_inbox(saved.as_ref().and_then(|v| v["inbox"].as_str()).unwrap_or(""));
+    if crate::files::meets_inbox(&dir) {
+        return Err("Сюда Nyx складывает файлы с телефона — выбери другую папку".into());
+    }
     if dir.exists() && !dir.is_dir() {
         return Err("Здесь уже лежит файл с именем Nyx — выбери другую папку".into());
     }
@@ -336,6 +341,27 @@ fn register(dir: &Path) -> io::Result<()> {
     k.set_value("EstimatedSize", &(std::fs::metadata(&exe)?.len().div_ceil(1024) as u32))
 }
 
+/// Папка вне профиля (D:\Nyx) по умолчанию открыта на запись всем пользователям ПК: подменённый там Nyx.exe запускался бы
+/// вместе с Windows. Оставляем доступ себе, системе и администраторам. На флешках без прав доступа это не действует.
+fn only_mine(dir: &Path) {
+    use std::os::windows::process::CommandExt;
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    let home = PathBuf::from(env("USERPROFILE"));
+    // в папке уже лежит что-то кроме Nyx — права на чужие файлы не меняем
+    let ours = std::fs::read_dir(dir).is_ok_and(|l| l.flatten().all(|f| f.file_name().to_string_lossy().to_lowercase().starts_with("nyx")
+        && f.file_type().is_ok_and(|t| t.is_file())));
+    if !ours || env("USERNAME").is_empty() || (home.is_absolute() && dir.starts_with(&home)) {
+        return;
+    }
+    let me = format!("{}\\{}:(OI)(CI)F", env("USERDOMAIN"), env("USERNAME"));
+    let ok = Command::new(crate::procs::system32("icacls.exe")).arg(dir)
+        .args(["/inheritance:r", "/grant:r", &me, "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "/Q"])
+        .creation_flags(0x0800_0000).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+    if !ok.is_ok_and(|s| s.success()) {
+        eprintln!("Nyx: не получилось закрыть папку программы от других пользователей");
+    }
+}
+
 fn install(b: &Value) -> Res<Value> {
     let _com = Com::new();
     let (dir, _) = check(b["dir"].as_str().unwrap_or(""))?;
@@ -349,7 +375,7 @@ fn install(b: &Value) -> Res<Value> {
         ran |= stop(&d.join(EXE))?;
     }
     let fresh_dir = !dir.exists();
-    let put = std::fs::create_dir_all(&dir).and_then(|_| place(&bytes, &dir, false)).and_then(|_| register(&dir));
+    let put = std::fs::create_dir_all(&dir).map(|_| only_mine(&dir)).and_then(|_| place(&bytes, &dir, false)).and_then(|_| register(&dir));
     if let Err(e) = put {
         if fresh_dir {
             let _ = std::fs::remove_dir(&dir); // только если пустая

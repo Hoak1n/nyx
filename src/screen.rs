@@ -18,6 +18,8 @@ use crate::video;
 pub const MAX_VIEWERS: usize = 4;
 const QUEUE: usize = 128;
 const STALL_MS: u64 = 2000; // телефон столько не подтверждает кадры — остальных зрителей им не держим
+const LOST_MS: u64 = 5000; // и столько — подтверждение уже не придёт: начинаем с ключевого, иначе ждали бы друг друга вечно
+const KEY_AGAIN: Duration = Duration::from_secs(1); // ключевой кадр просили, а его всё нет — просим снова
 const LAG_MS: u64 = 200; // задержка выросла на столько сверх обычной для этой сети — сеть не успевает
 const MIN_BITRATE: u32 = 1_000_000;
 
@@ -119,8 +121,14 @@ impl Viewer {
         self.synced.store(false, Relaxed);
     }
 
-    fn stalled(&self) -> bool {
-        lk(&self.flight).age(ms()) > STALL_MS
+    /// Телефон перестал подтверждать кадры: сначала не ждём его, а потом начинаем для него заново.
+    fn check_stall(&self, now: u64) {
+        let age = lk(&self.flight).age(now);
+        if age > LOST_MS {
+            self.resync();
+        } else if age > STALL_MS {
+            self.synced.store(false, Relaxed);
+        }
     }
 
     /// Готов начать с ключевого кадра: старое подтверждено и в очереди есть место.
@@ -455,7 +463,7 @@ fn video_loop(hub: &Hub) {
     let (mut due, mut last_enc) = (Instant::now(), Instant::now());
     let mut desk_at: Option<Instant> = None;
     let mut stuck: Option<Instant> = None; // с какого момента кодировщик не берёт кадры
-    let mut key_asked = false; // ключевой уже в пути — не просить на каждом шаге
+    let mut key_asked: Option<Instant> = None; // ключевой уже в пути — не просить на каждом шаге
     let mut greeted: Vec<Arc<Viewer>> = vec![]; // кому уже сказали размер и курсор
     let (mut cur, mut cur_at) = ((0, 0, false), Instant::now());
     let mut out = vec![];
@@ -488,7 +496,7 @@ fn video_loop(hub: &Hub) {
                     vs.iter().for_each(|v| v.resync());
                     pipe = Some((p, fps));
                     out.clear();
-                    (dirty, due, key_asked) = (false, now, false);
+                    (dirty, due, key_asked) = (false, now, None);
                     stuck = None;
                 }
                 Err(e) if e.encoder => return use_jpeg(hub, 600, &e.err.message()), // кодировщик не подходит
@@ -532,7 +540,9 @@ fn video_loop(hub: &Hub) {
             for pk in out.drain(..) {
                 fails = 0;
                 frame += 1;
-                key_asked &= !pk.key;
+                if pk.key {
+                    key_asked = None;
+                }
                 deliver(&vs, pk, frame);
             }
             if now >= due && !p.ready() {
@@ -558,8 +568,8 @@ fn video_loop(hub: &Hub) {
                 _ => {}
             }
             let now = Instant::now();
-            vs.iter().filter(|v| v.stalled()).for_each(|v| v.synced.store(false, Relaxed));
             let t = ms();
+            vs.iter().for_each(|v| v.check_stall(t));
             let congested = vs.iter().any(|v| v.synced.load(Relaxed) && lk(&v.flight).lagging(t));
             rate.update(congested, now);
             p.set_bitrate(rate.now);
@@ -568,12 +578,15 @@ fn video_loop(hub: &Hub) {
                 return Ok(());
             }
             // отставший вернётся с ключевым кадром, когда подтвердит всё старое; новый — сразу
-            let key = !key_asked && vs.iter().any(|v| v.wants_key());
+            let key = key_asked.is_none_or(|t| now - t > KEY_AGAIN) && vs.iter().any(|v| v.wants_key());
             // экран замер — ещё несколько раз сжимаем то же самое: текст после движения становится чётким
             let polish = !dirty && refine > 0 && now - last_enc > Duration::from_millis(120);
             if p.has_image() && (dirty || key || polish) {
                 p.encode(key)?;
-                key_asked |= key;
+                if key {
+                    key_asked = Some(now);
+                    refine = refine.max(1); // многие декодеры показывают кадр, только когда придёт следующий
+                }
                 if polish {
                     refine -= 1;
                 }
@@ -679,6 +692,22 @@ mod tests {
         v.resync();
         assert!(!v.wants_key()); // пока очередь полна, ключевых не просим — иначе они пошли бы потоком
         while rx.try_recv().is_ok() {}
+        assert!(v.wants_key());
+    }
+
+    /// Телефон придержал последний кадр и не подтвердил его: раньше картинка застывала навсегда.
+    #[test]
+    fn lost_ack_does_not_freeze_forever() {
+        let (tx, mut rx) = mpsc::channel(QUEUE);
+        let v = Arc::new(Viewer { v2: true, h264: true, fps: AtomicU32::new(30), quality: 100, tx, flight: Mutex::default(), synced: AtomicBool::new(false) });
+        deliver(&[v.clone()], video::Packet { key: true, data: vec![1] }, 1);
+        while rx.try_recv().is_ok() {}
+        let t = ms();
+        v.check_stall(t + STALL_MS / 2);
+        assert!(v.synced.load(Relaxed));
+        v.check_stall(t + STALL_MS + 100);
+        assert!(!v.synced.load(Relaxed) && !v.wants_key());
+        v.check_stall(t + LOST_MS + 100);
         assert!(v.wants_key());
     }
 

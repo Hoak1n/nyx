@@ -5,8 +5,8 @@
 //! Сообщение новому приложению: вид (1 байт), номер (8 байт, растёт), данные:
 //!   V — видео: ключевой ли (1), номер кадра (4), H.264 · C — курсор: x (2), y (2), виден ли (1)
 //!   S — состояние (JSON) · J — JPEG · P — «я жив». Старому приложению — просто JPEG.
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -28,16 +28,22 @@ const RECHECK: Duration = Duration::from_secs(5); // как часто пров�
 const PULSE: Duration = Duration::from_secs(2);
 const SILENCE: Duration = Duration::from_secs(15); // приложение подаёт голос каждые 3 с; молчит — связь мёртвая
 const MAX_MSG: usize = 64 * 1024;
+const STALE: Duration = Duration::from_secs(8); // команда мыши отвечает на картинку не старше этого: придержанную в сети не выполним
 
 pub struct Session {
     cipher: XSalsa20Poly1305,
     last_in: Mutex<i64>, // номер команды обязан расти (и между переподключениями) — перехваченную не повторить
     out: AtomicU64,      // номер нашего сообщения — старый кадр телефону тоже не подсунуть
+    dead: AtomicBool,    // телефон отключили или экран запретили
+    live: AtomicU64,     // какое по счёту соединение сейчас главное: у билета оно одно
+    wake: tokio::sync::Notify,
+    pulses: Mutex<(VecDeque<(u64, Instant)>, u64)>, // номера «я жив» и самый новый из тех, что старше STALE
 }
 
 impl Session {
     fn new(key: &[u8]) -> Session {
-        Session { cipher: XSalsa20Poly1305::new_from_slice(key).expect("ключ 32 байта"), last_in: Mutex::new(0), out: AtomicU64::new(1) }
+        Session { cipher: XSalsa20Poly1305::new_from_slice(key).expect("ключ 32 байта"), last_in: Mutex::new(0), out: AtomicU64::new(1),
+                  dead: AtomicBool::new(false), live: AtomicU64::new(0), wake: Default::default(), pulses: Mutex::default() }
     }
 
     fn seal(&self, plain: &[u8]) -> Vec<u8> {
@@ -60,6 +66,42 @@ impl Session {
         }
         *last = i;
         Some(v)
+    }
+
+    fn kill(&self) {
+        self.dead.store(true, Ordering::SeqCst);
+        self.wake.notify_waiters();
+    }
+
+    /// Соединение номер `n` ещё можно слушать?
+    fn alive(&self, n: u64) -> bool {
+        !self.dead.load(Ordering::SeqCst) && self.live.load(Ordering::SeqCst) == n
+    }
+
+    /// Ждать, пока соединение `n` не закроют. Проверка и по времени: сигнал мог прийти между проверкой и ожиданием.
+    async fn ended(&self, n: u64) {
+        while self.alive(n) {
+            let _ = tokio::time::timeout(Duration::from_millis(500), self.wake.notified()).await;
+        }
+    }
+
+    fn pulse(&self, now: Instant) -> Vec<u8> {
+        lk(&self.pulses).0.push_back((self.out.load(Ordering::Relaxed), now));
+        self.message(b'P', &[])
+    }
+
+    /// Команду отправили, видя старую картинку? `a` — номер последнего сообщения, которое получил телефон.
+    /// Старое приложение его не присылает.
+    fn stale(&self, c: &Value, now: Instant) -> bool {
+        if c["t"] == "up" {
+            return false; // отпустить кнопку можно всегда
+        }
+        let Some(a) = c["a"].as_u64() else { return false };
+        let mut g = lk(&self.pulses);
+        while g.0.front().is_some_and(|p| now.saturating_duration_since(p.1) > STALE) {
+            g.1 = g.0.pop_front().unwrap().0;
+        }
+        a < g.1
     }
 
     fn message(&self, kind: u8, parts: &[&[u8]]) -> Vec<u8> {
@@ -101,14 +143,32 @@ impl Tickets {
         // телефон отключили или управление выключили в настройках — билет больше не годится
         (ctx.auth.exists(&ctx.cfg, &dev) && crate::allow::ok(&ctx.cfg, "screen/ws")).then_some(sess)
     }
+
+    /// Телефон отключили (None — все) или экран запретили: билеты не годятся, открытые соединения закрываем сразу.
+    pub fn revoke(&self, dev: Option<&str>) {
+        lk(&self.0).retain(|_, t| {
+            let gone = dev.is_none_or(|d| d == t.dev);
+            if gone {
+                t.sess.kill();
+            }
+            !gone
+        });
+    }
 }
 
 pub fn session(ctx: &Ctx, dev: &Value, _: &Value) -> Result<Reply, ApiErr> {
     let (t, key) = (hex::encode(random_bytes(24)), random_bytes(32));
     let mut m = lk(&ctx.tickets.0);
     let now = Instant::now();
-    m.retain(|_, v| v.until > now);
-    m.insert(t.clone(), Ticket { until: now + TICKET_TTL, dev: dev["id"].as_str().unwrap_or("").into(), sess: Arc::new(Session::new(&key)) });
+    let id = dev["id"].as_str().unwrap_or("");
+    m.retain(|_, v| {
+        let old = v.dev == id; // экран на телефоне один: новый билет отменяет прежний
+        if old {
+            v.sess.kill();
+        }
+        !old && v.until > now
+    });
+    m.insert(t.clone(), Ticket { until: now + TICKET_TTL, dev: id.into(), sess: Arc::new(Session::new(&key)) });
     Ok(json!({"ticket": t, "key": b64e(&key), "expires_in": TICKET_TTL.as_secs()}).into())
 }
 
@@ -165,7 +225,8 @@ async fn run(ctx: Arc<Ctx>, t: String, mut ws: WebSocket) {
     let hello = tokio::time::timeout(Duration::from_secs(10), async {
         while let Some(Ok(m)) = ws.recv().await {
             if let Message::Binary(b) = m {
-                if let Some(v) = sess.open(&b) {
+                // только приветствие: перехваченным движением мыши соединение не открыть
+                if let Some(v) = sess.open(&b).filter(|v| v["t"] == "hello") {
                     return Some(v);
                 }
             }
@@ -177,6 +238,12 @@ async fn run(ctx: Arc<Ctx>, t: String, mut ws: WebSocket) {
         Ok(None) => return,
         Err(_) => return close(ws, 4401).await,
     };
+    // пока ждали приветствия, телефон могли отключить
+    if !find().await.is_some_and(|s| Arc::ptr_eq(&s, &sess)) {
+        return close(ws, 4401).await;
+    }
+    let me = sess.live.fetch_add(1, Ordering::SeqCst) + 1; // прежнее соединение этого билета закроется
+    sess.wake.notify_waiters();
     let v2 = hello["v"].as_i64() == Some(2);
     let Some((viewer, mut rx)) = HUB.join(v2, hello["h264"] == true, hello["fps"].as_i64(), hello["q"].as_i64()) else { return close(ws, 4429).await };
     let (mut tx, mut inc) = ws.split();
@@ -189,7 +256,7 @@ async fn run(ctx: Arc<Ctx>, t: String, mut ws: WebSocket) {
                     Some(o) => sess.pack(o, v2),
                     None => return,
                 },
-                _ = pulse.tick() => v2.then(|| sess.message(b'P', &[])),
+                _ = pulse.tick() => v2.then(|| sess.pulse(Instant::now())),
             };
             if let Some(m) = m {
                 if tx.send(Message::Binary(m.into())).await.is_err() {
@@ -208,11 +275,15 @@ async fn run(ctx: Arc<Ctx>, t: String, mut ws: WebSocket) {
             };
             let Message::Binary(b) = m else { continue };
             let Some(c) = sess.open(&b) else { continue }; // чужое, повтор — молча пропускаем, связь не рвём
+            if !sess.alive(me) {
+                return;
+            }
             match c["t"].as_str().unwrap_or("") {
                 "ack" => viewer.ack(c["n"].as_u64().unwrap_or(0) as u32),
                 "idr" => viewer.resync(),
                 "fps" => viewer.set_fps(c["v"].as_i64()),
                 "hello" | "hb" => {}
+                _ if sess.stale(&c, Instant::now()) => {}
                 "text" => {
                     let _ = tokio::task::spawn_blocking(move || crate::input::handle(&c)).await; // длинный текст — долго
                 }
@@ -232,7 +303,7 @@ async fn run(ctx: Arc<Ctx>, t: String, mut ws: WebSocket) {
             }
         }
     };
-    tokio::select! { _ = send => {}, _ = receive => {}, _ = watch => {} }
+    tokio::select! { biased; _ = sess.ended(me) => {}, _ = watch => {}, _ = send => {}, _ = receive => {} }
     HUB.leave(&viewer);
 }
 
@@ -254,6 +325,34 @@ mod tests {
         // старому приложению — только JPEG
         assert!(pc.pack(Out::Cursor(1, 2, true), false).is_none());
         assert!(pc.pack(Out::Jpeg(Arc::new(vec![1])), false).is_some());
+    }
+
+    #[test]
+    fn removed_phone_stops_at_once() {
+        let t = Tickets::default();
+        let s = Arc::new(Session::new(&random_bytes(32)));
+        lk(&t.0).insert("x".into(), Ticket { until: Instant::now() + TICKET_TTL, dev: "a".into(), sess: s.clone() });
+        s.live.store(2, Ordering::SeqCst);
+        assert!(s.alive(2) && !s.alive(1)); // у билета одно соединение — последнее
+        t.revoke(Some("b"));
+        assert!(s.alive(2));
+        t.revoke(Some("a"));
+        assert!(!s.alive(2) && lk(&t.0).is_empty());
+    }
+
+    #[test]
+    fn held_back_click_is_ignored() {
+        let s = Session::new(&random_bytes(32));
+        let t = Instant::now();
+        s.pulse(t); // номер 1
+        s.message(b'V', &[]); // 2
+        s.pulse(t + Duration::from_secs(6)); // 3
+        let c = |a: u64| json!({"t": "click", "a": a});
+        assert!(!s.stale(&c(0), t + Duration::from_secs(7)));
+        assert!(s.stale(&c(0), t + Duration::from_secs(9)));
+        assert!(!s.stale(&c(2), t + Duration::from_secs(9))); // следующее сообщение ушло всего 3 с назад
+        assert!(s.stale(&c(2), t + Duration::from_secs(15)));
+        assert!(!s.stale(&json!({"t": "click"}), t + Duration::from_secs(99))); // старое приложение
     }
 
     #[test]

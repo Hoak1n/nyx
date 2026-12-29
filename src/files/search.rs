@@ -18,6 +18,7 @@ const SKIP: &[&str] = &["node_modules", "__pycache__", "site-packages"]; // ты
 
 struct Job {
     id: String,
+    drives: bool,
     words: Vec<String>,
     found: Mutex<Vec<Value>>,
     asked: Mutex<Instant>,
@@ -150,7 +151,7 @@ pub fn start(dev: &str, query: &str, drives_on: bool) -> Res<Value> {
         return Err(ApiErr::new(400, "Напиши хотя бы две буквы"));
     }
     let job = Arc::new(Job {
-        id: hex::encode(crate::crypto::random_bytes(8)), words, found: Mutex::default(), asked: Mutex::new(Instant::now()),
+        id: hex::encode(crate::crypto::random_bytes(8)), drives: drives_on, words, found: Mutex::default(), asked: Mutex::new(Instant::now()),
         stop: AtomicBool::new(false), full: AtomicBool::new(false), done: AtomicBool::new(false), scanned: AtomicU64::new(0),
     });
     let id = job.id.clone();
@@ -176,11 +177,12 @@ pub fn start(dev: &str, query: &str, drives_on: bool) -> Res<Value> {
 }
 
 /// Находки начиная с номера from. gone — поиск уже забыт, нужно начать заново.
-pub fn found(dev: &str, id: &str, from: usize) -> Value {
+pub fn found(dev: &str, id: &str, from: usize, drives_on: bool) -> Value {
     let Some(j) = lk(&JOBS).get(dev).filter(|j| j.id == id).cloned() else { return json!({"gone": true}) };
     *lk(&j.asked) = Instant::now();
     let done = j.done.load(Relaxed); // до списка: иначе последняя находка могла бы потеряться
-    if j.stop.load(Relaxed) {
+    if j.stop.load(Relaxed) || (j.drives && !drives_on) { // диски успели закрыть
+        j.stop.store(true, Relaxed);
         return json!({"gone": true});
     }
     let items: Vec<Value> = lk(&j.found).iter().skip(from).cloned().collect();
@@ -198,7 +200,7 @@ mod tests {
     use super::*;
 
     fn job(q: &str) -> Job {
-        Job { id: String::new(), words: norm(q).split_whitespace().map(String::from).collect(), found: Mutex::default(), asked: Mutex::new(Instant::now()),
+        Job { id: String::new(), drives: false, words: norm(q).split_whitespace().map(String::from).collect(), found: Mutex::default(), asked: Mutex::new(Instant::now()),
             stop: AtomicBool::new(false), full: AtomicBool::new(false), done: AtomicBool::new(false), scanned: AtomicU64::new(0) }
     }
 
@@ -232,7 +234,7 @@ mod tests {
             let id = start("t", "zzqx-нет-такого", true).ok().unwrap()["id"].as_str().unwrap().to_string();
             loop {
                 std::thread::sleep(Duration::from_millis(100));
-                let r = found("t", &id, 0);
+                let r = found("t", &id, 0, true);
                 if r["done"] == true || r["gone"] == true {
                     println!("{:.1} c, просмотрено {}", t.elapsed().as_secs_f32(), r["scanned"]);
                     break;

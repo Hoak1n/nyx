@@ -137,13 +137,21 @@ pub fn save(g: MutexGuard<'_, Map<String, Value>>) {
     if text.is_empty() {
         return;
     }
-    let mut d = lk(&DISK);
-    if seq > d.1 {
-        d.1 = seq;
-        d.2 = text;
+    {
+        let mut d = lk(&DISK);
+        if seq > d.1 {
+            d.1 = seq;
+            d.2 = text;
+        }
     }
+    flush();
+}
+
+/// Дописать на диск то, что ещё не записано. false — не вышло: после перезапуска вернулось бы старое.
+pub fn flush() -> bool {
+    let mut d = lk(&DISK);
     if d.0 >= d.1 {
-        return; // свежее уже на диске
+        return true; // свежее уже на диске
     }
     let path = config_path();
     let tmp = path.with_extension("json.tmp");
@@ -155,16 +163,17 @@ pub fn save(g: MutexGuard<'_, Map<String, Value>>) {
     };
     if let Err(e) = write() {
         eprintln!("Nyx: не удалось сохранить настройки ({e})");
-        return;
+        return false;
     }
     for _ in 0..5 {
         if std::fs::rename(&tmp, &path).is_ok() {
             d.0 = d.1;
-            return;
+            return true;
         }
         std::thread::sleep(std::time::Duration::from_millis(50)); // файл на миг занят
     }
     eprintln!("Nyx: не удалось сохранить настройки");
+    false
 }
 
 pub fn hostname() -> String {

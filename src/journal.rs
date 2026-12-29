@@ -87,14 +87,31 @@ pub fn add(device: &str, text: &str, kind: &str) {
         let mut j = lk(&J);
         let t = now();
         let list = items(&mut j);
-        list.push_back(Item { t: t as i64, dev: cut(device, 40), text: cut(text, 200), kind: kind.into() });
+        let (device, text) = (&cut(device, 40), &cut(text, 200));
+        if list.back().is_some_and(|i| i.dev == *device && i.text == *text && t as i64 - i.t < 10) {
+            return; // то же самое подряд — одна запись
+        }
+        list.push_back(Item { t: t as i64, dev: device.clone(), text: text.clone(), kind: kind.into() });
         let old = t as i64 - KEEP_S;
-        while list.front().is_some_and(|i| i.t < old) || list.len() > KEEP_N {
+        while list.front().is_some_and(|i| i.t < old) {
             list.pop_front();
+        }
+        while list.len() > KEEP_N {
+            drop_one(list);
         }
         j.dirty = true;
     }
     std::thread::spawn(save);
+}
+
+/// Места нет — уходит самая старая запись того, у кого их больше всего: один телефон не вытеснит чужие.
+fn drop_one(list: &mut VecDeque<Item>) {
+    let mut n: HashMap<&str, usize> = HashMap::new();
+    list.iter().for_each(|i| *n.entry(&i.dev).or_default() += 1);
+    let most = n.into_iter().max_by_key(|x| x.1).map(|x| x.0.to_string());
+    if let Some(i) = list.iter().position(|i| Some(&i.dev) == most.as_ref()) {
+        list.remove(i);
+    }
 }
 
 pub fn get(limit: usize) -> Vec<Value> {
@@ -113,7 +130,7 @@ pub fn clear() {
 
 fn base(p: &Value) -> String {
     let s = p.as_str().unwrap_or("").replace('\\', "/");
-    let b = s.rsplit('/').next().unwrap_or("");
+    let b = s.rsplit('/').next().unwrap_or("").trim();
     if b.is_empty() { "файл".into() } else { b.into() }
 }
 
@@ -145,7 +162,10 @@ fn folder(body: &Value) -> String {
         v => v.to_string(),
     };
     let label = (*lk(&ROOT_LABEL)).and_then(|f| f(&root)).unwrap_or(root);
-    let rel = body["path"].as_str().unwrap_or("").trim_matches(['/', '\\']).replace('/', "\\");
+    // лишние «/», «.» и пробелы убираем: ими имя файла можно было вытолкнуть за край записи
+    let rel = body["path"].as_str().unwrap_or("").split(['/', '\\']).map(str::trim).filter(|p| !p.is_empty() && *p != ".").collect::<Vec<_>>().join("\\");
+    let n = rel.chars().count();
+    let rel = if n > 140 { format!("…{}", rel.chars().skip(n - 140).collect::<String>()) } else { rel }; // важнее конец — само имя
     if rel.is_empty() { label } else { format!("{label}\\{rel}") }
 }
 
@@ -181,9 +201,13 @@ fn describe(path: &str, body: &Value, r: &Value, dev: &Value) -> Option<(String,
         }
         "files/offer" => k(format!("Запрос на отправку файлов на ПК: {} шт.", body["files"].as_array().map_or(0, |a| a.len())), "files"),
         "files/finish" => k(format!("Принят файл {} → {}", r["name"].as_str().filter(|n| !n.is_empty()).unwrap_or("файл"), r["to"].as_str().unwrap_or("")), "files"),
-        "files/get" if matches!(body.get("offset"), None | Some(Value::Null)) || body["offset"] == 0 =>
-            k(format!("Скачан на телефон: {}", folder(body)), "files"),
-        "files/out_get" if matches!(body.get("offset"), None | Some(Value::Null)) || body["offset"] == 0 =>
+        // с начала — всегда запись; с середины (докачка) — если давно не записывали: иначе хватило бы начать со второго байта
+        "files/get" => {
+            let f = folder(body);
+            (first_chunk(body) | once(dev, &format!("get\u{0}{f}"), 600.0, true)).then(|| (format!("Скачан на телефон: {f}"), "files"))
+        }
+        "files/recent" | "files/thumb" => once(dev, "peek", 600.0, false).then(|| ("Просмотр превью файлов".into(), "look")),
+        "files/out_get" if first_chunk(body) || once(dev, &format!("out\u{0}{}", body["id"].as_str().unwrap_or("")), 600.0, true) =>
             k(format!("Скачан на телефон: {}", crate::files::OUTBOX.name(body["id"].as_str().unwrap_or("")).unwrap_or_else(|| "файл".into())), "files"),
         "files/open_inbox" => k(format!("Открыта папка {} на ПК", r["to"].as_str().unwrap_or("")), "files"),
         "clip/set" => k("Текст отправлен в буфер обмена ПК".into(), "clip"),
@@ -191,7 +215,7 @@ fn describe(path: &str, body: &Value, r: &Value, dev: &Value) -> Option<(String,
         "screen/session" => k("Открыт экран ПК — трансляция и управление".into(), "screen"),
         "screen/shot" => {
             let w = body["w"].as_f64().unwrap_or(640.0);
-            if w > 1000.0 {
+            if w > 700.0 { // главной хватает 640
                 k("Скриншот экрана ПК сохранён на телефон".into(), "screen")
             } else {
                 // маленькая картинка экрана на главной Nyx — обновляется при каждом открытии приложения
@@ -208,6 +232,23 @@ fn describe(path: &str, body: &Value, r: &Value, dev: &Value) -> Option<(String,
         }
         "input" => once(dev, path, 120.0, true).then(|| ("Управление мышью и клавиатурой ПК".into(), "screen")),
         _ => None,
+    }
+}
+
+fn first_chunk(body: &Value) -> bool {
+    matches!(body.get("offset"), None | Some(Value::Null)) || body["offset"] == 0
+}
+
+/// Подключение нового телефона: удачное — всегда, неудачные попытки — не чаще раза в минуту с каждого адреса.
+pub fn note_pair(host: &str, by_password: bool, ok: bool) {
+    let what = match (ok, by_password) {
+        (true, true) => "Подключён телефон по паролю",
+        (true, false) => "Подключён телефон по коду",
+        (false, true) => "Неверный пароль при подключении телефона",
+        (false, false) => "Неверный код при подключении телефона",
+    };
+    if ok || once(&json!({"id": host}), if by_password { "badpw" } else { "badcode" }, 60.0, false) {
+        add(host, what, if ok { "device" } else { "warn" });
     }
 }
 
@@ -273,6 +314,19 @@ fn forget_unknown(list: &mut VecDeque<Item>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn padding_does_not_hide_the_name() {
+        let f = folder(&json!({"root": "r", "path": format!("a/{}secret.txt", "./ /".repeat(200))}));
+        assert_eq!(f, "r\\a\\secret.txt");
+        let f = folder(&json!({"root": "r", "path": format!("{}/secret.txt", "a".repeat(400))}));
+        assert!(f.ends_with("secret.txt") && f.chars().count() < 150);
+        assert_eq!(base(&json!("x/   game.exe")), "game.exe");
+        let mut l: VecDeque<Item> = ["old", "spam", "spam", "old"].map(|d| Item { t: 0, dev: d.into(), text: String::new(), kind: String::new() }).into();
+        l.push_back(l[1].clone());
+        drop_one(&mut l);
+        assert_eq!(l.iter().map(|i| i.dev.as_str()).collect::<Vec<_>>(), ["old", "spam", "old", "spam"]);
+    }
 
     #[test]
     fn unknown_do_not_push_out_history() {

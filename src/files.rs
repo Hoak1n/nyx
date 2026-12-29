@@ -252,6 +252,9 @@ pub fn check_inbox(p: &str) -> Res<String> {
     if s.starts_with(r"\\") {
         return Err(bad("Нужна папка на этом ПК, а не в сети")); // сервер пропадёт — и окно, и телефон будут ждать его ответа
     }
+    if beside_program(&full) {
+        return Err(bad("Здесь стоит сам Nyx — выбери другую папку"));
+    }
     if in_data_dir(&full) || blocked(true, &split(&s[2..])) {
         return Err(bad("Это системная папка — выбери другую"));
     }
@@ -278,19 +281,41 @@ pub fn inbox() -> io::Result<PathBuf> {
     Ok(d)
 }
 
+/// Папка самой программы (или внутри неё): файл с телефона, например nvml.dll, Windows загрузила бы вместе с Nyx.
+fn beside_program(d: &Path) -> bool {
+    let exe = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.to_path_buf()));
+    exe.into_iter().chain(crate::setup::installed().map(|i| i.0)).any(|p| {
+        let (p, d) = (realpath(&p).unwrap_or(p), realpath(d).unwrap_or(d.to_path_buf()));
+        inside(&d, &p).is_some()
+    })
+}
+
+/// Пересекается ли папка с той, куда складываются файлы с телефона (для установщика).
+pub fn meets_inbox(d: &Path) -> bool {
+    // смотрим и на те, что рядом с установщиком: его часто запускают прямо из «Загрузок»
+    let chosen = lk(&INBOX).clone();
+    let usual = downloads().map(|b| b.join("Nyx"));
+    chosen.into_iter().chain(usual).chain(inbox_path().ok()).any(|i| inside(d, &i).is_some() || inside(&i, d).is_some())
+}
+
+fn downloads() -> Option<PathBuf> {
+    user_roots().iter().find(|r| r.id == "downloads").map(|r| r.path.clone())
+        .or_else(|| std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("Downloads")))
+}
+
 fn inbox_path() -> io::Result<PathBuf> {
-    if let Some(d) = lk(&INBOX).clone().filter(|d| d.is_dir()) {
+    if let Some(d) = lk(&INBOX).clone().filter(|d| d.is_dir() && !beside_program(d)) {
         return Ok(d);
     }
-    let base = user_roots().iter().find(|r| r.id == "downloads").map(|r| r.path.clone())
-        .or_else(|| std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("Downloads")))
-        .ok_or(io::ErrorKind::NotFound)?;
-    Ok(base.join("Nyx"))
+    let base = downloads().ok_or(io::ErrorKind::NotFound)?;
+    let d = base.join("Nyx");
+    Ok(if beside_program(&d) { base.join("Nyx files") } else { d })
 }
 
 pub fn open_inbox() -> Res<String> {
     let d = inbox().map_err(io_err)?;
-    crate::procs::shell_open(&d.to_string_lossy()).map_err(|_| ApiErr::new(500, "Windows не открыла папку"))?;
+    // «\» в конце: без неё Windows могла бы запустить лежащий рядом «Nyx.exe» или «Nyx.bat» вместо папки
+    crate::procs::shell_open(&format!("{}\\", d.to_string_lossy().trim_end_matches('\\'))).map_err(|_| ApiErr::new(500, "Windows не открыла папку"))?;
     Ok(label_of(&d))
 }
 
@@ -599,7 +624,7 @@ fn invisible(c: char) -> bool {
         | 0x13430..=0x1343F | 0x1BCA0..=0x1BCA3 | 0x1D173..=0x1D17A | 0xE0001 | 0xE0020..=0xE007F)
 }
 
-fn no_cf(s: &str) -> String {
+pub fn no_cf(s: &str) -> String {
     s.chars().filter(|c| !invisible(*c)).collect()
 }
 

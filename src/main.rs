@@ -7,6 +7,7 @@ mod autostart;
 mod clip;
 mod config;
 mod crypto;
+mod door;
 mod front;
 mod files;
 mod gpu_light;
@@ -71,7 +72,16 @@ fn power_sleep(_: &Ctx, _: &Value, _: &Value) -> R {
     Ok(json!({"ok": true, "message": "Усыпляю"}).into())
 }
 
-fn power_shutdown(_: &Ctx, _: &Value, b: &Value) -> R {
+/// Питание могли запретить, пока план ставился, — тогда он не должен остаться.
+fn still_allowed(c: &Ctx) -> Result<(), ApiErr> {
+    if allow::ok(&c.cfg, "power/shutdown") {
+        return Ok(());
+    }
+    power::cancel_ours();
+    Err(ApiErr::new(403, allow::DENIED))
+}
+
+fn power_shutdown(c: &Ctx, _: &Value, b: &Value) -> R {
     let bad = || ApiErr::new(400, "Неверное время");
     let delay: i64 = match b.get("delay_s") {
         None => 0,
@@ -82,6 +92,7 @@ fn power_shutdown(_: &Ctx, _: &Value, b: &Value) -> R {
     };
     let delay = delay.clamp(0, 24 * 3600) as u64;
     power::schedule(delay).map_err(|_| ApiErr::new(500, "Windows не дала запланировать выключение"))?;
+    still_allowed(c)?;
     let msg = if delay == 0 {
         "Выключаю".to_string()
     } else {
@@ -90,8 +101,9 @@ fn power_shutdown(_: &Ctx, _: &Value, b: &Value) -> R {
     Ok(json!({"ok": true, "message": msg, "delay_s": delay}).into())
 }
 
-fn power_when(_: &Ctx, _: &Value, b: &Value) -> R {
+fn power_when(c: &Ctx, _: &Value, b: &Value) -> R {
     let r = power::arm(b.get("when").and_then(|w| w.as_str()).unwrap_or("")).map_err(|e| ApiErr::new(409, e))?;
+    still_allowed(c)?;
     let msg = match r["game"].as_str() {
         Some(g) if r["when"] == "game" => format!("Выключу, когда закроется {g}"),
         _ => "Выключу, когда Steam всё докачает".to_string(),
@@ -102,8 +114,9 @@ fn power_when(_: &Ctx, _: &Value, b: &Value) -> R {
     Ok(out.into())
 }
 
-fn power_cancel(_: &Ctx, _: &Value, _: &Value) -> R {
-    let done = power::cancel_all();
+fn power_cancel(c: &Ctx, _: &Value, _: &Value) -> R {
+    // питание телефону выключено — отменит только план самого Nyx
+    let done = if allow::ok(&c.cfg, "power/shutdown") { power::cancel_all() } else { power::cancel_ours() };
     Ok(json!({"ok": done, "message": if done { "Выключение отменено" } else { "Выключение не было запланировано" }}).into())
 }
 
@@ -228,9 +241,9 @@ fn files_search(c: &Ctx, d: &Value, b: &Value) -> R {
     files::search::start(dev_id(d), q, drives_on(c)).map(Reply::Json)
 }
 
-fn files_found(_: &Ctx, d: &Value, b: &Value) -> R {
+fn files_found(c: &Ctx, d: &Value, b: &Value) -> R {
     let from = b["from"].as_u64().unwrap_or(0) as usize;
-    Ok(files::search::found(dev_id(d), str_arg(b, "id", 40, false)?, from).into())
+    Ok(files::search::found(dev_id(d), str_arg(b, "id", 40, false)?, from, drives_on(c)).into())
 }
 
 fn files_list(c: &Ctx, _: &Value, b: &Value) -> R {
@@ -418,6 +431,7 @@ fn log_to_file() {
 pub fn save_all() {
     journal::save();
     history::save();
+    config::flush();
 }
 
 pub fn message(text: &str) {
@@ -477,11 +491,7 @@ fn main() {
     let away = ctx.clone();
     let serve = async move {
         remote::start(away);
-        // без TCP_NODELAY Windows придерживает мелкие пакеты — мышь и кадры шли бы рывками
-        let listener = axum::serve::ListenerExt::tap_io(listener, |s| {
-            let _ = s.set_nodelay(true);
-        });
-        axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await.ok();
+        door::serve(listener, app).await;
     };
     if console {
         rt.block_on(async {
@@ -506,8 +516,16 @@ async fn prepare() -> Result<(tokio::net::TcpListener, axum::Router, Arc<Ctx>), 
     let port: u16 = std::env::var("NYX_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or_else(|| cfg.port());
     // NYX_LOCAL=1 — слушать только этот ПК (для тестов: без вопроса брандмауэра и без доступа из сети)
     let ip = if std::env::var_os("NYX_LOCAL").is_some() { [127, 0, 0, 1] } else { [0, 0, 0, 0] };
-    let listener = tokio::net::TcpListener::bind(SocketAddr::from((ip, port))).await
-        .map_err(|e| lang::tr("Порт {0} занят другой программой, поэтому Nyx не запустился.\n{1}", &[&port.to_string(), &e.to_string()]))?;
+    // после перезапуска (обновление) порт прежнего Nyx освобождается не сразу
+    let mut tries = 0;
+    let listener = loop {
+        match door::bind(SocketAddr::from((ip, port))) {
+            Err(_) if tries < 60 => tries += 1,
+            r => break r,
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    };
+    let listener = listener.map_err(|e| lang::tr("Порт {0} занят другой программой, поэтому Nyx не запустился.\n{1}", &[&port.to_string(), &e.to_string()]))?;
     let ctx = Arc::new(Ctx {
         cfg,
         port,

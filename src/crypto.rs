@@ -30,17 +30,27 @@ pub fn now_ms() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64() * 1000.0).unwrap_or(0.0)
 }
 
+/// Часы для проверки свежести: как обычные, но назад не идут. Иначе после перевода времени назад снова подошёл бы
+/// старый перехваченный запрос. Телефон сверяется с ними же, поэтому свой запрос всегда пройдёт.
+pub fn clock_ms() -> f64 {
+    static LAST: Mutex<Option<(Instant, f64)>> = Mutex::new(None);
+    clock_step(&mut crate::config::lk(&LAST), Instant::now(), now_ms())
+}
+
+fn clock_step(last: &mut Option<(Instant, f64)>, mono: Instant, wall: f64) -> f64 {
+    let t = last.map_or(wall, |(m, t)| wall.max(t + mono.saturating_duration_since(m).as_secs_f64() * 1000.0));
+    *last = Some((mono, t));
+    t
+}
+
 const FP: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/// Короткий отпечаток ключа ПК «ABCD-EFGH» (тот же считает приложение).
+/// Отпечаток ключа ПК «ABCD-EFGH-JKLM-NPQR» (тот же считает приложение). 80 бит: 40 можно было подобрать за дни.
 pub fn fingerprint(pk: &[u8]) -> String {
     let h = Sha512::digest(pk);
-    let mut val: u64 = 0;
-    for b in &h[..5] {
-        val = (val << 8) | *b as u64;
-    }
-    let s: String = (0..8).map(|i| FP[((val >> (35 - 5 * i)) & 31) as usize] as char).collect();
-    format!("{}-{}", &s[..4], &s[4..])
+    let val = h[..10].iter().fold(0u128, |v, b| (v << 8) | *b as u128);
+    let s: String = (0..16).map(|i| FP[((val >> (75 - 5 * i)) & 31) as usize] as char).collect();
+    [&s[..4], &s[4..8], &s[8..12], &s[12..]].join("-")
 }
 
 #[derive(Debug)]
@@ -149,7 +159,7 @@ impl ReplayGuard {
     }
 
     pub fn check(&self, nonce: &[u8], ts_ms: Option<f64>, host: &str) -> Result<(), CryptoFail> {
-        let now = now_ms();
+        let now = clock_ms();
         let started = now - self.start.elapsed().as_secs_f64() * 1000.0 - START_GRACE_MS;
         let ts = ts_ms.ok_or(CryptoFail("stale"))?;
         if !(now - MAX_SKEW_MS <= ts && ts <= now + MAX_AHEAD_MS) || ts < started {
@@ -184,6 +194,11 @@ impl ReplayGuard {
     }
 }
 
+/// Время не сошлось, а запрос — свой: новое приложение («c»: 1) поймёт зашифрованный ответ с часами ПК.
+fn later(e: CryptoFail, msg: &serde_json::Value) -> CryptoFail {
+    if e.0 == "stale" && msg["c"] == 1 { CryptoFail("clock") } else { e }
+}
+
 /// Расшифровать обычный запрос: внутри JSON {"ts", "p", "b"}.
 pub fn open_request(b: &SalsaBox, nonce_b64: &str, cipher_b64: &str, replay: &ReplayGuard, host: &str)
                     -> Result<serde_json::Value, CryptoFail> {
@@ -194,7 +209,7 @@ pub fn open_request(b: &SalsaBox, nonce_b64: &str, cipher_b64: &str, replay: &Re
     if !msg.is_object() || !msg.get("p").map(|p| p.is_string()).unwrap_or(false) {
         return Err(CryptoFail("format"));
     }
-    replay.check(&nonce, msg.get("ts").and_then(|t| t.as_f64()), host)?;
+    replay.check(&nonce, msg.get("ts").and_then(|t| t.as_f64()), host).map_err(|e| later(e, &msg))?;
     Ok(msg)
 }
 
@@ -217,7 +232,7 @@ pub fn open_request_bin(b: &SalsaBox, raw: &[u8], replay: &ReplayGuard, host: &s
     if !msg.is_object() || !msg.get("p").map(|p| p.is_string()).unwrap_or(false) {
         return Err(CryptoFail("format"));
     }
-    replay.check(nonce, msg.get("ts").and_then(|t| t.as_f64()), host)?;
+    replay.check(nonce, msg.get("ts").and_then(|t| t.as_f64()), host).map_err(|e| later(e, &msg))?;
     Ok((msg, plain[2 + n..].to_vec(), b64e(nonce)))
 }
 
@@ -256,6 +271,33 @@ mod tests {
         assert!(g.check(&[2; 24], Some(now_ms() + 2.0 * 60_000.0), "h").is_err());
         assert!(g.check(&[3; 24], None, "h").is_err());
         assert!(g.check(&[4; 24], Some(now_ms()), "h").is_ok());
+    }
+
+    #[test]
+    fn clock_never_goes_back() {
+        let (t, mut last) = (Instant::now(), None);
+        let s = |n| t + std::time::Duration::from_secs(n);
+        assert_eq!(clock_step(&mut last, t, 1000.0), 1000.0);
+        assert_eq!(clock_step(&mut last, s(1), 9_000_000.0), 9_000_000.0); // часы поправили вперёд
+        assert_eq!(clock_step(&mut last, s(3), 5000.0), 9_002_000.0); // назад — не идём
+    }
+
+    #[test]
+    fn fingerprint_is_the_same_as_in_the_app() {
+        assert_eq!(fingerprint(&[7; 32]), "F8YV-V9Z7-R8T8-EAFK");
+    }
+
+    #[test]
+    fn stale_request_from_new_app_gets_the_clock() {
+        let (pc, _) = Keys::generate();
+        let (phone, _) = Keys::generate();
+        let g = ReplayGuard::new(0);
+        for (c, want) in [(1, "clock"), (0, "stale")] {
+            let msg = serde_json::json!({"ts": 5, "p": "status", "c": c});
+            let raw = encrypt(&phone.boxed(&pc.pk).unwrap(), msg.to_string().as_bytes());
+            let r = open_request(&pc.boxed(&phone.pk).unwrap(), &b64e(&raw[..NONCE]), &b64e(&raw[NONCE..]), &g, "h");
+            assert_eq!(r.unwrap_err().0, want);
+        }
     }
 
     #[test]

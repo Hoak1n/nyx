@@ -36,7 +36,8 @@ fn run_shutdown(args: &[&str]) -> bool {
     if cfg!(test) {
         return true; // тесты ПК не выключают
     }
-    Command::new("shutdown").args(args).creation_flags(CREATE_NO_WINDOW)
+    // полный путь: иначе Windows сначала поискала бы shutdown.exe рядом с Nyx.exe
+    Command::new(crate::procs::system32("shutdown.exe")).args(args).creation_flags(CREATE_NO_WINDOW)
         .stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
 }
 
@@ -124,6 +125,17 @@ pub fn cancel_all() -> bool {
     let _op = lk(&OP);
     let waiting = watch_cancel();
     cancel_shutdown() || waiting
+}
+
+/// Отменить только то, что запланировал Nyx: чужое выключение (обновление Windows, администратор) не трогаем.
+pub fn cancel_ours() -> bool {
+    let _op = lk(&OP); // заодно ждём план, который ставится прямо сейчас
+    if !pending() {
+        return false;
+    }
+    watch_cancel();
+    cancel_shutdown();
+    true
 }
 
 fn watch_cancel() -> bool {
@@ -234,5 +246,8 @@ mod tests {
         assert!(off_at().is_none() && watch_status()["when"] == "steam" && !stop.load(Ordering::SeqCst));
 
         assert!(cancel_all() && !pending() && stop.load(Ordering::SeqCst));
+        assert!(!cancel_ours()); // своего плана нет
+        schedule(600).unwrap();
+        assert!(cancel_ours() && !pending());
     }
 }

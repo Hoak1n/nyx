@@ -185,12 +185,13 @@ pub fn gpu_info() -> Value {
         return empty;
     }
     if g.nvml.is_none() {
-        match nvml_wrapper::Nvml::init() {
+        let lib = crate::procs::system32("nvml.dll");
+        if !lib.is_file() {
+            g.failed = true; // нет NVIDIA/драйвера — больше не пытаемся
+            return empty;
+        }
+        match nvml_wrapper::Nvml::builder().lib_path(lib.as_os_str()).init() {
             Ok(n) => g.nvml = Some(n),
-            Err(nvml_wrapper::error::NvmlError::LibraryNotFound) => {
-                g.failed = true; // нет NVIDIA/драйвера — больше не пытаемся
-                return empty;
-            }
             Err(_) => {
                 // драйвер ещё не готов (только что включили ПК) — попробуем через минуту
                 g.retry_at = Instant::now() + Duration::from_secs(60);

@@ -856,11 +856,13 @@ window.nyxDrop = async (paths, total) => {
   nyxDrag(false);
   try { confirmSend(await call('/api/local/outbox/stage', { paths }), total); } catch (e) { toast(e.message, true); }
 };
+// длинное имя сокращаем в середине: по концу видно, что это программа
+const short = (n) => { const c = [...n]; return c.length > 40 ? c.slice(0, 18).join('') + '…' + c.slice(-20).join('') : n; };
 // окно-вопрос (одно на всё): resolve(true/false)
 let askBusy = null;
 function askBox({ title, sub, files, yes, no }) {
   $('ask-t').textContent = title; $('ask-s').textContent = sub;
-  $('ask-f').innerHTML = files.map((f) => `<div><span title="${esc(f.name)}">${esc(f.name)}</span><small>${f.size != null ? fmtSize(f.size) : ''}</small></div>`).join('');
+  $('ask-f').innerHTML = files.map((f) => `<div><span title="${esc(f.name)}">${esc(short(f.name))}</span><small>${f.size != null ? fmtSize(f.size) : ''}</small></div>`).join('');
   $('ask-yes').textContent = yes; $('ask-no').textContent = no;
   $('ask').classList.add('on');
   return new Promise((res) => {

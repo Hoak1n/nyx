@@ -70,12 +70,25 @@ enum Out {
     Png(Vec<u8>),
 }
 
-async fn api(State(ctx): State<Arc<Ctx>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, method: Method, Path(path): Path<String>,
+/// Только сам ПК. Стоит раньше тела запроса: чужому в сети незачем даже начинать его слать.
+struct ThisPc;
+
+impl<S: Send + Sync> axum::extract::FromRequestParts<S> for ThisPc {
+    type Rejection = Response;
+    async fn from_request_parts(p: &mut axum::http::request::Parts, _: &S) -> Result<Self, Response> {
+        match p.extensions.get::<ConnectInfo<SocketAddr>>() {
+            Some(c) if c.0.ip().to_canonical().is_loopback() => Ok(ThisPc),
+            _ => Err(no(StatusCode::FORBIDDEN, "forbidden")),
+        }
+    }
+}
+
+async fn api(_: ThisPc, State(ctx): State<Arc<Ctx>>, method: Method, Path(path): Path<String>,
              Query(q): Query<std::collections::HashMap<String, String>>, h: HeaderMap, body: Bytes) -> Response {
     let given = h.get("x-nyx-local").map(|v| v.as_bytes().to_vec()).unwrap_or_default();
     let r = tokio::task::spawn_blocking(move || {
         let token = ctx.cfg.get_str("local_token");
-        if !peer.ip().to_canonical().is_loopback() || token.is_empty() || !crate::auth::ct_eq(&given, token.as_bytes()) {
+        if token.is_empty() || !crate::auth::ct_eq(&given, token.as_bytes()) {
             return Err(ApiErr::new(403, "Только для окна Nyx на этом ПК"));
         }
         if method == Method::POST {
@@ -111,9 +124,16 @@ fn id(b: &Value) -> Result<&str, ApiErr> {
 fn post(ctx: &Ctx, path: &str, b: &Value) -> Result<Value, ApiErr> {
     let (cfg, auth) = (&ctx.cfg, &ctx.auth);
     Ok(match path {
-        "device/remove" => json!({"ok": auth.remove_device(cfg, id(b)?)}),
+        "device/remove" => {
+            let ok = auth.remove_device(cfg, id(b)?);
+            ctx.tickets.revoke(Some(id(b)?));
+            on_disk()?;
+            json!({"ok": ok})
+        }
         "devices/remove_all" => {
             auth.remove_all(cfg);
+            ctx.tickets.revoke(None);
+            on_disk()?;
             json!({"ok": true})
         }
         "password" => {
@@ -126,6 +146,7 @@ fn post(ctx: &Ctx, path: &str, b: &Value) -> Result<Value, ApiErr> {
                 return Err(ApiErr::new(400, "Пароль короче 8 символов слишком легко подобрать"));
             }
             auth.set_password(cfg, pw);
+            on_disk()?;
             json!({"ok": true})
         }
         "outbox/stage" => {
@@ -162,6 +183,11 @@ fn post(ctx: &Ctx, path: &str, b: &Value) -> Result<Value, ApiErr> {
         p if p.starts_with("update/") => crate::update::command(ctx, &p[7..])?,
         _ => return Err(ApiErr::new(404, "Нет такой команды")),
     })
+}
+
+/// Настройка уже действует, но после перезапуска вернулась бы старая, — об этом надо сказать.
+fn on_disk() -> Result<(), ApiErr> {
+    if config::flush() { Ok(()) } else { Err(ApiErr::new(500, "Применилось, но не сохранилось на диск: после перезапуска вернётся как было. Попробуй ещё раз")) }
 }
 
 fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
@@ -216,9 +242,12 @@ fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
     if let Some(on) = b["remote"].as_bool() {
         crate::remote::set(on);
     }
-    if b["allow_power"] == false && crate::power::pending() {
-        // телефону питание больше нельзя — и то, что он уже запланировал, тоже
-        crate::power::cancel_all();
+    if b["allow_screen"] == false {
+        ctx.tickets.revoke(None);
+    }
+    if b["allow_power"] == false {
+        // телефону питание больше нельзя — и то, что он уже запланировал или планирует прямо сейчас, тоже
+        crate::power::cancel_ours();
     }
     if let Some(l) = lang {
         crate::lang::set(l);
@@ -230,6 +259,7 @@ fn settings(ctx: &Ctx, b: &Value) -> Result<Value, ApiErr> {
         autostart::set_enabled(on).map_err(|e| ApiErr::new(500, format!("Не получилось: {e}")))?;
         *lk(&AUTO) = None;
     }
+    on_disk()?;
     Ok(json!({"ok": true}))
 }
 

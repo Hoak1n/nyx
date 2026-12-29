@@ -17,7 +17,7 @@ use crate::config::lk;
 use crate::server::{ApiErr, Ctx, Reply};
 
 const ALPN: &[u8] = b"nyx/1";
-const HANDSHAKE: Duration = Duration::from_secs(15);
+const HANDSHAKE: Duration = Duration::from_secs(8);
 const RECHECK: Duration = Duration::from_secs(5); // как часто проверяем, что телефон не отключили
 const RETRY: Duration = Duration::from_secs(30);
 const MAX_STREAMS: usize = 64; // запросов одного телефона разом
@@ -86,7 +86,7 @@ pub fn start(ctx: Arc<Ctx>) {
     tokio::spawn(async move {
         let key = SecretKey::from_bytes(&ctx.keys.derive(b"nyx-remote-1"));
         let (io_tx, io_rx) = mpsc::channel(32);
-        let app = crate::server::shared().layer(Extension(ConnectInfo(away()))).with_state(ctx.clone());
+        let app = crate::server::shared().layer(axum::middleware::from_fn(crate::server::host_only)).layer(Extension(ConnectInfo(away()))).with_state(ctx.clone());
         tokio::spawn(async move { axum::serve(Door(io_rx), app).await.ok() });
         loop {
             if rx.wait_for(|on| *on).await.is_err() {
@@ -113,7 +113,7 @@ pub fn start(ctx: Arc<Ctx>) {
 }
 
 async fn accept(ep: &Endpoint, ctx: &Arc<Ctx>, io: &mpsc::Sender<Io>) {
-    let door = Arc::new(Semaphore::new(16)); // столько незнакомцев разом могут стучаться
+    let door = Arc::new(Semaphore::new(64)); // столько незнакомцев разом могут стучаться
     while let Some(inc) = ep.accept().await {
         let Ok(place) = door.clone().try_acquire_owned() else {
             inc.refuse();

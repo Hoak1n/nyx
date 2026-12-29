@@ -68,6 +68,17 @@ pub fn hash_password(password: &str, salt_hex: &str) -> String {
     hex::encode(out)
 }
 
+/// Имя выбирает сам телефон: в «Истории» он не должен выглядеть как этот ПК или как другой телефон.
+fn own_name(name: &str, list: &[Value]) -> String {
+    let taken = |n: &str| ["пк", "pc"].contains(&n.to_lowercase().as_str())
+        || list.iter().any(|d| d["name"].as_str().is_some_and(|x| x.to_lowercase() == n.to_lowercase()));
+    if !taken(name) {
+        return name.into();
+    }
+    let short: String = name.chars().take(34).collect();
+    (2..).map(|i| format!("{short} ({i})")).find(|n| !taken(n)).unwrap()
+}
+
 pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
@@ -83,6 +94,18 @@ struct Pairing {
     pair_limit: Limiter,
     login_limit: Limiter,
     login_fails: VecDeque<Instant>, // со всех адресов сразу: перебор с многих адресов предел на адрес не остановит
+}
+
+const GONE_MAX: usize = 20;
+
+/// Запомнить ключи отключаемых телефонов: только с ними ПК может доказать телефону, что его отключили.
+/// Открытому «ты отключён» верить нельзя — его прислал бы кто угодно в сети.
+fn retire(v: &mut serde_json::Map<String, Value>, which: impl Fn(&Value) -> bool) {
+    let mut gone = v.get("gone").and_then(|g| g.as_array()).cloned().unwrap_or_default();
+    let list = v.get("devices").and_then(|d| d.as_array()).into_iter().flatten().filter(|d| which(d));
+    gone.extend(list.map(|d| json!({"id": d["id"], "pk": d["pk"]})));
+    let extra = gone.len().saturating_sub(GONE_MAX);
+    v.insert("gone".into(), Value::Array(gone.split_off(extra)));
 }
 
 /// Сколько секунд ещё закрыт вход по паролю для всех.
@@ -134,14 +157,15 @@ impl Auth {
     // ---------------- устройства ----------------
     pub fn new_device(&self, cfg: &Config, name: &str, pk: &[u8]) -> String {
         let pk_b64 = b64e(pk);
-        let name: String = name.trim().chars().take(40).collect();
+        let name: String = crate::files::no_cf(name).split_whitespace().collect::<Vec<_>>().join(" ").chars().take(40).collect();
         let id = hex::encode(random_bytes(6));
-        let rec = json!({"id": id, "name": if name.is_empty() { "Телефон".to_string() } else { name },
+        let mut rec = json!({"id": id, "name": if name.is_empty() { "Телефон".to_string() } else { name },
                          "pk": pk_b64, "added": unix(), "last_seen": unix()});
         let mut v = lk(&cfg.v);
         let mut list: Vec<Value> = v.get("devices").and_then(|d| d.as_array()).cloned().unwrap_or_default();
         list.retain(|d| d.get("pk").and_then(|p| p.as_str()) != Some(pk_b64.as_str())); // тот же телефон заново
-        let name = rec["name"].as_str().unwrap_or("").to_string();
+        let name = own_name(rec["name"].as_str().unwrap_or(""), &list);
+        rec["name"] = json!(name);
         list.push(rec);
         v.insert("devices".into(), Value::Array(list));
         let tell = v.get("notify_new_device").and_then(|x| x.as_bool()).unwrap_or(true);
@@ -155,6 +179,11 @@ impl Auth {
     /// Запись устройства по id. Номер идёт по сети открыто, поэтому сам по себе ещё ничего не доказывает.
     pub fn device(&self, cfg: &Config, dev_id: &str) -> Option<Value> {
         lk(&cfg.v).get("devices")?.as_array()?.iter().find(|d| d.get("id").and_then(|x| x.as_str()) == Some(dev_id)).cloned()
+    }
+
+    /// Ключ телефона, который раньше отключили.
+    pub fn gone(&self, cfg: &Config, dev_id: &str) -> Option<Vec<u8>> {
+        lk(&cfg.v).get("gone")?.as_array()?.iter().find(|d| d["id"] == dev_id)?["pk"].as_str().and_then(crate::crypto::b64d)
     }
 
     /// «Был на связи» — только после расшифровки запроса; на диск не чаще раза в минуту.
@@ -205,14 +234,17 @@ impl Auth {
         list.retain(|d| d.get("id").and_then(|x| x.as_str()) != Some(dev_id));
         let changed = list.len() != before;
         if changed {
+            retire(&mut v, |d| d["id"] == dev_id);
             v.insert("devices".into(), Value::Array(list));
             save(v);
         }
+        lk(&self.pair).code = None; // код с экрана отключённый телефон мог успеть прочитать
         changed
     }
 
     pub fn remove_all(&self, cfg: &Config) {
         let mut v = lk(&cfg.v);
+        retire(&mut v, |_| true);
         v.insert("devices".into(), json!([]));
         save(v);
         lk(&self.pair).code = None;
@@ -318,6 +350,21 @@ impl Auth {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_and_removed_keys() {
+        let list = [json!({"id": "a", "pk": "x", "name": "Pixel"})];
+        assert_eq!(own_name("OnePlus", &list), "OnePlus");
+        assert_eq!(own_name("pixel", &list), "pixel (2)");
+        assert_eq!(own_name("ПК", &list), "ПК (2)");
+        let mut v = serde_json::Map::new();
+        for i in 0..GONE_MAX + 3 {
+            v.insert("devices".into(), json!([{"id": i.to_string(), "pk": "x"}, {"id": "keep", "pk": "y"}]));
+            retire(&mut v, |d| d["id"] != "keep");
+        }
+        let g = v["gone"].as_array().unwrap();
+        assert!(g.len() == GONE_MAX && g[0]["id"] == "3" && g.iter().all(|d| d["id"] != "keep"));
+    }
 
     #[test]
     fn password_limit_for_all_hosts() {

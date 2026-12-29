@@ -19,6 +19,15 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// Файл из System32 по полному пути: по короткому имени Windows сначала смотрит в папку программы.
+pub fn system32(name: &str) -> std::path::PathBuf {
+    use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
+    let mut b = [0u16; 260];
+    let n = unsafe { GetSystemDirectoryW(Some(&mut b)) } as usize;
+    let dir = if n == 0 || n > b.len() { r"C:\Windows\System32".into() } else { String::from_utf16_lossy(&b[..n]) };
+    std::path::Path::new(&dir).join(name)
+}
+
 /// Один и тот же файл или папка: регистр не важен, короткие имена (PROGRA~1) и ссылки раскрываются.
 pub fn same_path(a: &std::path::Path, b: &std::path::Path) -> bool {
     a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()

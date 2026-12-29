@@ -1,0 +1,3 @@
+# библиотека C++ внутри exe: иначе Windows искала бы VCRUNTIME140.dll рядом с Nyx-Setup.exe, в «Загрузках»
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
