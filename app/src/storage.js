@@ -7,7 +7,10 @@ const KEY = 'nyx_connection';
 export async function loadConnection() {
   try {
     const raw = await SecureStore.getItemAsync(KEY);
-    return raw ? JSON.parse(raw) : null;
+    const c = raw ? JSON.parse(raw) : null;
+    if (!c || typeof c !== 'object' || typeof c.host !== 'string') return null;
+    for (const k of ['pcName', 'pcId']) if (typeof c[k] !== 'string') c[k] = '';
+    return c;
   } catch {
     return null;
   }

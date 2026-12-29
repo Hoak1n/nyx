@@ -28,6 +28,9 @@ class WatchModule : Module() {
 
     Function("update") { title: String, text: String, pct: Int -> WatchService.update(context, title, text, pct) }
 
+    /** Миллисекунды с включения телефона, вместе со сном: их, в отличие от часов, не переведёшь. */
+    Function("uptime") { android.os.SystemClock.elapsedRealtime().toDouble() }
+
     /** Прятать содержимое в списке недавних. До Android 13 так умеет только полный запрет снимков окна. */
     Function("hidePreview") { on: Boolean ->
       val a = appContext.currentActivity

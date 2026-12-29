@@ -8,4 +8,8 @@
   <string name="nyx_tile">Lock PC</string>
   <string name="nyx_refresh">Refresh</string>
   <string name="nyx_open">Open Nyx and connect to the PC</string>
+  <string name="nyx_fresh">Updated</string>
+  <string name="nyx_at">at {0}</string>
+  <string name="nyx_short">upd. {0}</string>
+  <string name="nyx_hint">Tap the temperature to refresh it</string>
 </resources>

@@ -57,6 +57,10 @@ Shutdown can wait for a timer or until you close the game.
 <br clear="both">
 <br>
 
+### Without opening the app
+
+Put a widget on your phone’s home screen: PC temperature and a lock button. Hold an empty spot, choose Widgets and find Nyx. While you use the phone at home, the widget refreshes the temperature by itself about every five minutes. Need it now? Tap the temperature.
+
 ## Install
 
 **On the PC** (Windows 10 or 11)
@@ -82,7 +86,7 @@ Windows does this for programs without a paid publisher certificate, and Nyx has
 
 ## Security
 
-- A phone connects only with the code from the PC screen, or with a password if you set one.
+- A phone connects only with the QR code or the code from the PC screen, or with a password if you set one. Without the QR code, Nyx asks you to compare the PC’s fingerprint, so the code never goes to someone else’s device.
 - Everything between the phone and the PC is encrypted. Only these two devices have the keys.
 - The PC answers only home networks and Tailscale. Internet access is off until you turn it on, and it lets in only phones that are already connected.
 - The phone cannot see system folders or the private data of your programs. You can turn off access to drives completely.

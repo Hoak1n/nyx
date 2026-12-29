@@ -26,6 +26,9 @@ const IDLE_S: u64 = 40;
 // Порт на 127.0.0.1 видят все приложения телефона: молчунов выгоняем и всю дорогу занять не даём (ПК принимает 64 потока)
 const CROWD: usize = 60;
 const FIRST_BYTE: Duration = Duration::from_secs(5);
+// место даём только тому, кто прислал весь заголовок запроса; замолчал в обе стороны — место отдаём другим
+const HEAD_MAX: usize = 16 << 10;
+const QUIET: Duration = Duration::from_secs(120);
 
 struct Road {
     ep: Endpoint,
@@ -160,16 +163,44 @@ impl Road {
 /// Одно соединение приложения — один поток до ПК. Не вышло — просто закрываем: приложение увидит «ПК не отвечает».
 async fn carry(mut s: TcpStream, road: Arc<Road>) {
     let _ = s.set_nodelay(true);
-    if !matches!(tokio::time::timeout(FIRST_BYTE, s.peek(&mut [0])).await, Ok(Ok(1))) {
+    let Ok(Some(head)) = tokio::time::timeout(FIRST_BYTE, head(&mut s)).await else { return };
+    let Some(c) = road.conn().await else { return };
+    let Ok((mut tx, rx)) = c.open_bi().await else { return };
+    if tx.write_all(&head).await.is_err() {
         return;
     }
-    let Some(c) = road.conn().await else { return };
-    let Ok((tx, rx)) = c.open_bi().await else { return };
+    drop(head);
     let (r, w) = s.split();
-    let _ = tokio::try_join!(pump(r, tx, &road), pump(rx, w, &road));
+    let last = AtomicU64::new(clock());
+    let quiet = async {
+        while clock().saturating_sub(last.load(Ordering::Relaxed)) < QUIET.as_secs() {
+            tokio::time::sleep(Duration::from_secs(15)).await;
+        }
+    };
+    tokio::select! {
+        _ = async { tokio::try_join!(pump(r, tx, &road, &last), pump(rx, w, &road, &last)) } => {}
+        _ = quiet => {}
+    }
 }
 
-async fn pump(mut r: impl AsyncRead + Unpin, mut w: impl AsyncWrite + Unpin, road: &Road) -> std::io::Result<()> {
+/// Начало запроса вместе со всем заголовком; None — это не запрос.
+async fn head(s: &mut (impl AsyncRead + Unpin)) -> Option<Vec<u8>> {
+    let mut all = Vec::with_capacity(4096);
+    loop {
+        let from = all.len().saturating_sub(3);
+        if s.read_buf(&mut all).await.ok()? == 0 {
+            return None;
+        }
+        if all[from..].windows(4).any(|w| w == b"\r\n\r\n") {
+            return Some(all);
+        }
+        if all.len() > HEAD_MAX {
+            return None;
+        }
+    }
+}
+
+async fn pump(mut r: impl AsyncRead + Unpin, mut w: impl AsyncWrite + Unpin, road: &Road, last: &AtomicU64) -> std::io::Result<()> {
     let mut buf = vec![0u8; 64 << 10];
     loop {
         let n = r.read(&mut buf).await?;
@@ -177,6 +208,30 @@ async fn pump(mut r: impl AsyncRead + Unpin, mut w: impl AsyncWrite + Unpin, roa
             return w.shutdown().await;
         }
         road.used.store(clock(), Ordering::Relaxed);
+        last.store(clock(), Ordering::Relaxed);
         w.write_all(&buf[..n]).await?;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_whole_header_gets_a_place() {
+        rt().block_on(async {
+            assert_eq!(head(&mut &b"GET / HTTP/1.1\r\nHost: a\r\n\r\nbody"[..]).await.unwrap(), b"GET / HTTP/1.1\r\nHost: a\r\n\r\nbody");
+            assert!(head(&mut &b"G"[..]).await.is_none());
+            assert!(head(&mut &vec![b'a'; HEAD_MAX * 2][..]).await.is_none());
+            // конец заголовка разрезан между двумя кусками
+            let (mut a, mut b) = tokio::io::duplex(64);
+            tokio::spawn(async move {
+                a.write_all(b"GET / HTTP/1.1\r\n\r").await.unwrap();
+                tokio::time::sleep(Duration::from_millis(30)).await;
+                a.write_all(b"\n").await.unwrap();
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            });
+            assert!(head(&mut b).await.is_some());
+        });
     }
 }

@@ -2,7 +2,7 @@
 // приложения не было на экране больше минуты. Проверяет сам Android (отпечаток, лицо или код телефона).
 import { requireOptionalNativeModule } from 'expo';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, BackHandler, Modal, StyleSheet, Text, View } from 'react-native';
 import NyxCat from './NyxCat';
 import { T } from './lang';
@@ -13,6 +13,14 @@ import { C, F } from './theme';
 const Native = requireOptionalNativeModule('NyxWatch');       // в Expo Go его нет
 const AWAY_MS = 60e3;
 let asking = false;
+// по часам с включения телефона: обычные можно перевести назад и войти без отпечатка
+const uptime = () => { try { return Native.uptime(); } catch { return Date.now(); } };
+
+// Закрыт ли сейчас вход: вопросы приложения (dialog.js) под замком не показываем
+let shut = false;
+const subs = new Set();
+function setShut(v) { if (shut !== v) { shut = v; subs.forEach((f) => f()); } }
+export const useShut = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => shut);
 
 const level = () => LocalAuthentication.getEnrolledLevelAsync().catch(() => null);     // null — телефон не ответил
 export const canLock = async () => (await level()) >= LocalAuthentication.SecurityLevel.SECRET;
@@ -37,7 +45,14 @@ export default function AppLock({ children }) {
   const awayAt = useRef(null);
 
   // под замком и картинка в списке недавних приложений не должна показывать экран ПК и имена файлов
-  useEffect(() => { try { Native?.hidePreview?.(appLock); } catch { /* останется обычная картинка */ } }, [appLock]);
+  // (окна в этот миг может не быть — повторяем при каждом возвращении)
+  useEffect(() => {
+    const hide = () => { try { Native?.hidePreview?.(appLock); } catch { /* останется обычная картинка */ } };
+    hide();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') hide(); });
+    return () => sub.remove();
+  }, [appLock]);
+  useEffect(() => { setShut(locked); }, [locked]);
 
   const unlock = useCallback(async () => {
     // замок с телефона сняли совсем — отпирать нечем, не запираем человека снаружи
@@ -53,11 +68,11 @@ export default function AppLock({ children }) {
   useEffect(() => {
     if (!appLock) return undefined;
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'background') { awayAt.current = Date.now(); return; }
+      if (st === 'background') { awayAt.current = uptime(); return; }
       if (st !== 'active') return;
       const at = awayAt.current;
       awayAt.current = null;
-      if (at && Math.abs(Date.now() - at) > AWAY_MS) setLocked(true);
+      if (at && Math.abs(uptime() - at) > AWAY_MS) { setShut(true); setLocked(true); }
     });
     return () => sub.remove();
   }, [appLock]);

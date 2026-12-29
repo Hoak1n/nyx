@@ -1,7 +1,6 @@
 package app.nyx.widget
 
 import android.app.StatusBarManager
-import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.drawable.Icon
@@ -21,6 +20,7 @@ class WidgetModule : Module() {
     AsyncFunction("connect") { json: String ->
       Store.save(context, json)
       NyxWidget.draw(context)
+      if (NyxWidget.ids(context).isNotEmpty()) AskJob.run(context, AskJob.QUIET)      // без ПК обновления затихли — начинаем снова
     }
 
     AsyncFunction("forget") {
@@ -36,13 +36,6 @@ class WidgetModule : Module() {
         Store.temps(context, cpu?.let { Math.round(it).toInt() }, gpu?.let { Math.round(it).toInt() }, name)
         NyxWidget.draw(context)
       }
-    }
-
-    /** Android сам спросит, куда поставить. false — эта оболочка так не умеет. */
-    Function("pin") { big: Boolean ->
-      val m = AppWidgetManager.getInstance(context)
-      Build.VERSION.SDK_INT >= 26 && m != null && m.isRequestPinAppWidgetSupported &&
-        m.requestPinAppWidget(ComponentName(context, if (big) NyxWidgetBig::class.java else NyxWidget::class.java), null, null)
     }
 
     /** false — до Android 13 кнопку в шторку добавляют только руками. */

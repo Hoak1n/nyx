@@ -4,6 +4,7 @@
 // Возвращает key нажатой кнопки или null (тапнула мимо / «Назад»).
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useShut } from './AppLock';
 import { PressScale } from './motion';
 import { C, F } from './theme';
 import { T } from './lang';
@@ -12,6 +13,7 @@ const Ctx = createContext(async () => null);
 
 export function DialogProvider({ children }) {
   const [dlg, setDlg] = useState(null);
+  const shut = useShut();                   // вход закрыт: вопрос, который успел прийти, покажем после отпечатка
   const resolver = useRef(null);
   const seq = useRef(0);                    // номер текущего вопроса: старое закрытие не прячет новый
   const v = useRef(new Animated.Value(0)).current;
@@ -44,7 +46,7 @@ export function DialogProvider({ children }) {
   return (
     <Ctx.Provider value={ask}>
       {children}
-      {dlg && (
+      {dlg && !shut && (
         <Modal transparent visible statusBarTranslucent animationType="none" onRequestClose={() => close(null)}>
           <Animated.View style={[s.shade, { opacity: v }]}>
             <Pressable style={StyleSheet.absoluteFill} onPress={() => close(null)} accessibilityLabel={T('Закрыть')} />

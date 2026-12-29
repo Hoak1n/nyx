@@ -3,6 +3,7 @@
 import * as Network from 'expo-network';
 import { api, isNyx } from './api';
 import { T } from './lang';
+import { baseUrl, hears } from './remote';
 
 const PING_MS = 900;
 const PARALLEL = 48;
@@ -47,12 +48,15 @@ export async function scanNetwork(onFound, shouldStop = () => false, port) {
   return found;
 }
 
-// Найти конкретный ПК, если у него сменился адрес. Узнаём его по ключу (номер ПК виден всем,
-// а ключ подделать нельзя — иначе чужое устройство в сети могло бы притвориться твоим ПК).
-export async function findPc(pcId, port, cancelled = () => false, pcPk = null) {
+// Найти свой ПК, если у него сменился адрес. Номер и открытый ключ ПК видны всем и ничего не доказывают,
+// поэтому новый адрес принимаем, только если там смогли ответить нашим шифром.
+export async function findPc(conn, cancelled = () => false) {
   let hit = null;
-  await scanNetwork((pc) => { if (pc.pcId === pcId && (!pcPk || pc.pcPk === pcPk)) hit = pc; },
-    () => hit != null || cancelled(), port);
+  const checks = [];
+  await scanNetwork((pc) => {
+    if (pc.pcPk === conn.pcPk) checks.push(hears(conn, baseUrl(pc.host, conn.port), 3000).then((ok) => { if (ok) hit ||= pc; }));
+  }, () => hit != null || cancelled(), conn.port);
+  await Promise.all(checks);
   return hit;
 }
 

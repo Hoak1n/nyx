@@ -9,7 +9,7 @@ const CSS = `
   #scr{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .35s ease}
   #scr.on{opacity:1}
   /* лапка: точка нажатия — кончик самого верхнего пальца */
-  #cur{position:absolute;left:0;top:0;width:17px;height:20.6px;margin:0 0 0 -10.5px;pointer-events:none;display:none;will-change:transform}
+  #cur{position:absolute;left:0;top:0;width:11px;height:13.3px;margin:0 0 0 -6.8px;pointer-events:none;display:none;will-change:transform}
   #cur svg{display:block;width:100%;height:100%;overflow:visible;transform-origin:61.5% 2%;transform:rotate(-24deg);transition:transform .12s ease-out}
   #cur.tap svg{transform:rotate(-24deg) scale(.74)}
   #pad{position:absolute;inset:0}
@@ -27,7 +27,7 @@ const JS = String.raw`
 //   touch — касание: курсор прыгает туда, куда ткнула; ведёшь палец = перетаскивание, долгое = правый клик.
 const scr = document.getElementById('scr'), cur = document.getElementById('cur'), pad = document.getElementById('pad'), msg = document.getElementById('msg');
 let mode = 'pad', sens = 2.2, ws = null, key = null, wsUrl = null, seq = 0, retry = null;
-const g = scr.getContext('2d', { alpha: false, desynchronized: true });   // без лишнего кадра задержки
+const g = scr.getContext('2d', { alpha: false });
 const post = (o) => window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(o));
 window.nyxSetMode = (m) => { mode = m; };
 window.nyxSetSens = (s) => { sens = s; };
@@ -79,10 +79,18 @@ function showJpeg(bytes) {
 // H.264: декодер телефона (WebCodecs). Каждый показанный кадр подтверждаем — по этому ПК понимает,
 // успевают ли сеть и телефон, и сам снижает качество вместо того, чтобы копить задержку.
 let dec = null, needKey = true, drawn = 0, waiting = 0;
+let newest = -1, output = -1, holdT = 0, keyAt = 0, keyTry = 0;   // последний отданный декодеру кадр и последний показанный
 const canH264 = typeof VideoDecoder === 'function' && isSecureContext;
 function dropDecoder() {
   if (dec) { const d = dec; dec = null; try { d.close(); } catch (e) { /* уже закрыт */ } }
-  needKey = true; waiting = 0;
+  needKey = true; waiting = 0; newest = output = -1; clearTimeout(holdT); keyAt = Date.now();
+}
+// Многие декодеры держат последний кадр у себя, пока не придёт следующий. Подтверждаем его и так: иначе ПК
+// ждал бы подтверждения, а телефон — кадра, и картинка застывала, хотя клики работали.
+function held() {
+  if (!dec || dec.decodeQueueSize || newest <= output || (output >= 0 && newest - output > 3)) return;
+  send({ t: 'ack', n: newest });
+  if (output >= 0) waiting = 0;              // декодер показывает — просто на кадр позади
 }
 // декодер три раза подряд не показал ни кадра — этот телефон такое видео не умеет, просим картинки
 let misses = 0, noVideo = false;
@@ -108,7 +116,7 @@ function onVideo(isKey, n, data) {
     dropDecoder();
     const mine = dec = new VideoDecoder({
       output: (f) => {
-        if (mine === dec) { waiting = 0; misses = 0; draw(f, f.displayWidth, f.displayHeight); send({ t: 'ack', n: f.timestamp }); }
+        if (mine === dec) { output = f.timestamp; waiting = output < newest ? Date.now() : 0; misses = 0; draw(f, f.displayWidth, f.displayHeight); send({ t: 'ack', n: f.timestamp }); }
         f.close();
       },
       error: () => { if (mine === dec) resync(); },
@@ -117,10 +125,10 @@ function onVideo(isKey, n, data) {
       dec.configure({ codec, optimizeForLatency: true, hardwareAcceleration: 'no-preference',
         colorSpace: { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false } });
     } catch (e) { resync(); return; }
-    needKey = false;
+    needKey = false; keyTry = 0;
   }
   if (!waiting) waiting = Date.now();
-  try { dec.decode(new EncodedVideoChunk({ type: isKey ? 'key' : 'delta', timestamp: n, data })); }
+  try { dec.decode(new EncodedVideoChunk({ type: isKey ? 'key' : 'delta', timestamp: n, data })); newest = n; clearTimeout(holdT); holdT = setTimeout(held, 120); }
   catch (e) { resync(); }
 }
 
@@ -146,7 +154,7 @@ window.nyxStart = (url, keyB64, wantFps, wantQ) => {   // приложение �
 };
 
 function connect() {
-  dropDecoder(); isV2 = false;
+  dropDecoder(); isV2 = false; keyTry = 0; streaming = false;
   ws = new WebSocket(wsUrl);
   ws.binaryType = 'arraybuffer';
   ws.onopen = () => send({ t: 'hello', fps, q: quality, v: 2, h264: canH264 && !noVideo });   // доказываем ПК, что знаем ключ сессии — тогда он шлёт кадры
@@ -154,19 +162,19 @@ function connect() {
     const data = new Uint8Array(e.data);
     const frame = data.length > 40 && nacl.secretbox.open(data.subarray(24), data.subarray(0, 24), key);
     if (!frame) return;                      // не от нашего ПК — не показываем
-    heard = Date.now();
-    if (frame[0] === 0xff && frame[1] === 0xd8) { showJpeg(frame); return; }   // старый Nyx шлёт просто JPEG
-    if (frame.length < 9) return;
+    // без номера не показываем: такой кадр можно было бы записать и подсунуть потом
+    if (frame.length < 9 || !'VCJSP'.includes(String.fromCharCode(frame[0]))) return;
     // вид (1), номер (8, растёт — старое сообщение не подсунуть), данные
     const v = new DataView(frame.buffer, frame.byteOffset, frame.length), id = v.getUint32(1) * 4294967296 + v.getUint32(5);
     if (id <= lastIn) return;
-    lastIn = id; isV2 = true;
+    lastIn = id; isV2 = true; heard = Date.now();
     const kind = String.fromCharCode(frame[0]);
     if (kind === 'V' && frame.length > 14) onVideo(frame[9] === 1, v.getUint32(10), frame.subarray(14));
     else if (kind === 'C') { cx = v.getUint16(9) / 65535; cy = v.getUint16(11) / 65535; cOn = frame[13] === 1; placeCursor(); }
     else if (kind === 'J') { cOn = false; showJpeg(frame.subarray(9)); }
     else if (kind === 'S') {
       const s = JSON.parse(new TextDecoder().decode(frame.subarray(9)));
+      streaming = s.state === 'video';
       if (s.state === 'locked') { dropDecoder(); status(false, '${T('ПК заблокирован или ждёт ответа администратора')}'); }
       else if (s.state === 'wait') { dropDecoder(); status(false, '${T('Экран ПК переключается…')}'); }
       else if (s.state === 'video') post({ type: 'smooth' });
@@ -184,12 +192,14 @@ function connect() {
 
 // раз в секунду: ПК молчит дольше 7 с (новый Nyx подаёт голос каждые 2 с) — связь мёртвая, хотя обрыва не видно;
 // кадры идут, а декодер 3 с ничего не показал — начинаем с ключевого кадра
-let tick = 0, watch = 0;
+let tick = 0, watch = 0, streaming = false;
 function look() {
   if (!ws || ws.readyState !== 1) return;
   if (isV2 && ++tick % 3 === 0) send({ t: 'hb' });     // «я тут»: на неподвижном экране подтверждать нечего
   if (isV2 && Date.now() - heard > 7000) ws.close();
   else if (waiting && Date.now() - waiting > 3000) resync();
+  // ключевой кадр потерялся — просим ещё, всё реже: на слабой сети он просто долго идёт
+  else if (streaming && needKey && Date.now() - keyAt > 2000 * (1 << Math.min(keyTry, 3))) { keyTry++; keyAt = Date.now(); send({ t: 'idr' }); }
 }
 
 // каждая команда: свой номер (растёт и между переподключениями), шифруем ключом сессии
@@ -197,7 +207,7 @@ const base = Date.now() * 1000;
 function send(o) {
   if (!ws || ws.readyState !== 1 || !key) return;
   const nonce = nacl.randomBytes(24);
-  const plain = new TextEncoder().encode(JSON.stringify({ i: base + (++seq), ...o }));
+  const plain = new TextEncoder().encode(JSON.stringify({ i: base + (++seq), a: lastIn, ...o }));
   const box = nacl.secretbox(plain, nonce, key);
   const out = new Uint8Array(24 + box.length); out.set(nonce); out.set(box, 24);
   ws.send(out);

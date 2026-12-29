@@ -21,13 +21,16 @@ class Pc(private val context: Context, private val conn: JSONObject) {
   private val key = unb64(conn.getString("key"))
   private var shift = 0L                     // часы ПК минус часы телефона
   private var base: String? = null           // где ПК отозвался
+  private var fresh: JSONObject? = null      // сводка, которой он доказал, что он — наш
 
   /**
    * far — можно ли идти через интернет, если дома ПК не слышно; until — позже этого команду уже не посылаем.
-   * Сначала ping, потом сама команда, и только один раз: блокировка не должна прийти дважды. IOException — ПК не отвечает.
+   * Сначала сводка — ею ПК доказывает, что он наш, — потом сама команда, и только один раз: блокировка не должна прийти дважды.
+   * IOException — ПК не отвечает.
    */
   fun ask(path: String, body: JSONObject, far: Boolean, until: Long = Long.MAX_VALUE): JSONObject {
     val base = base ?: find(far).also { base = it }
+    if (path == "status") fresh?.let { fresh = null; return it }
     if (SystemClock.elapsedRealtime() > until) throw IOException("late")
     return call(base, path, body)
   }
@@ -46,11 +49,9 @@ class Pc(private val context: Context, private val conn: JSONObject) {
     return hello("http://127.0.0.1:$port", 2500, 20000)
   }
 
-  /** По этому адресу точно наш ПК; заодно сверяем часы: запросы «из прошлого» он не принимает. */
+  /** По этому адресу точно наш ПК: зашифровать ответ на наш вопрос может только он. */
   private fun hello(base: String, connect: Int, read: Int): String {
-    val ping = parse(http("$base/api/ping", null, connect, read).third)
-    if (ping.optString("pk") != conn.getString("pk")) throw IOException("other pc")
-    shift = ping.optLong("time", System.currentTimeMillis()) - System.currentTimeMillis()
+    fresh = call(base, "status", JSONObject().put("widget", true), connect, read)
     return base
   }
 
@@ -60,18 +61,22 @@ class Pc(private val context: Context, private val conn: JSONObject) {
     return n.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !n.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
   }
 
-  private fun call(base: String, path: String, body: JSONObject): JSONObject {
+  private fun call(base: String, path: String, body: JSONObject, connect: Int = 2500, read: Int = 12000, again: Boolean = true): JSONObject {
     val nonce = ByteArray(24).also { SecureRandom().nextBytes(it) }
-    val msg = JSONObject().put("ts", System.currentTimeMillis() + shift).put("p", path).put("b", body)
+    val msg = JSONObject().put("ts", System.currentTimeMillis() + shift).put("p", path).put("b", body).put("c", 1)
     val box = SecretBox.seal(key, nonce, msg.toString().toByteArray())
     val n = b64(nonce)
     val env = JSONObject().put("d", conn.getString("dev")).put("n", n).put("c", b64(box.copyOfRange(24, box.size)))
-    val (code, json, data) = http("$base/api/x", env.toString().toByteArray(), 2500, 12000)
-    if (json) throw if (code == 401) Refused(401) else IOException("http $code")       // ПК не смог расшифровать запрос
+    val (code, json, data) = http("$base/api/x", env.toString().toByteArray(), connect, read)
+    if (json) throw IOException("http $code")       // открытый отказ мог прислать кто угодно; настоящий — зашифрован
     val plain = SecretBox.open(key, data) ?: throw IOException("key")
     if (plain.isEmpty() || plain[0] != 'J'.code.toByte()) throw IOException("format")
     val r = parse(plain.copyOfRange(1, plain.size))
     if (r.optString("q") != n) throw IOException("replay")          // ответ не на этот запрос
+    if (r.optInt("s") == 425 && again) {             // часы разошлись; команда не выполнялась. Времени верим только здесь, в шифре
+      shift = (r.optJSONObject("r")?.optLong("time") ?: 0L) - System.currentTimeMillis()
+      return call(base, path, body, connect, read, false)
+    }
     if (r.optInt("s") != 200) throw Refused(r.optInt("s"))
     return r.optJSONObject("r") ?: JSONObject()
   }

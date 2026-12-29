@@ -8,4 +8,8 @@
   <string name="nyx_tile">Блок ПК</string>
   <string name="nyx_refresh">Обновить</string>
   <string name="nyx_open">Открой Nyx и подключись к ПК</string>
+  <string name="nyx_fresh">Обновлено</string>
+  <string name="nyx_at">в {0}</string>
+  <string name="nyx_short">обн. {0}</string>
+  <string name="nyx_hint">Нажми на температуру, и она обновится</string>
 </resources>

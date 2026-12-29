@@ -3,7 +3,7 @@ import {
   Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_900Black, useFonts,
 } from '@expo-google-fonts/nunito';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import ConnectScreen from './src/ConnectScreen';
@@ -133,6 +133,7 @@ export default function App() {
      <SaverProvider>
      <DialogProvider>
      <CatProvider shake={!screenOpen}>
+      <Guard onForget={forget}>
       <SafeAreaView style={s.root} edges={['top', 'bottom']} onTouchStart={touched}>
         {!screenOpen && <Snow />}
         {!conn || conn.needsKey ? (
@@ -147,7 +148,7 @@ export default function App() {
                                               shutdownAt={shutdownAt} setShutdownAt={setShutdownAt} />}
               {tab === 'apps' && <AppsScreen conn={conn} onAuthError={onAuthError} />}
               {tab === 'system' && <SystemScreen conn={conn} onAuthError={onAuthError} />}
-              {tab === 'more' && settingsOpen && <SettingsScreen conn={conn} onBack={() => setSettingsOpen(false)} onEditHome={openEdit} alertsOn={alertsOn} setAlertsOn={setAlertsOn} plugins={plugins.length > 0} />}
+              {tab === 'more' && settingsOpen && <SettingsScreen onBack={() => setSettingsOpen(false)} onEditHome={openEdit} alertsOn={alertsOn} setAlertsOn={setAlertsOn} plugins={plugins.length > 0} />}
               {tab === 'more' && filesOpen && <FilesScreen conn={conn} onBack={closeFiles} />}
               {tab === 'more' && pluginOpen && <PluginScreen conn={conn} plugin={pluginOpen} onBack={closePlugin} />}
               {tab === 'more' && !settingsOpen && !filesOpen && !pluginOpen && (
@@ -193,12 +194,31 @@ export default function App() {
           </>
         )}
       </SafeAreaView>
+      </Guard>
      </CatProvider>
      </DialogProvider>
      </SaverProvider>
      </AppLock>
     </SafeAreaProvider>
   );
+}
+
+// Экран упал (например, ПК прислал не то): вместо закрытия приложения — выбор, что делать дальше.
+class Guard extends Component {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  render() {
+    if (!this.state.bad) return this.props.children;
+    const again = () => this.setState({ bad: false });
+    return (
+      <SafeAreaView style={[s.root, { padding: 24, justifyContent: 'center' }]}>
+        <Text style={s.soonTitle}>{T('Что-то сломалось')}</Text>
+        <Text style={s.soonText}>{T('Этот экран не открылся. Попробуй ещё раз, а если не поможет — отключись от ПК и подключись заново.')}</Text>
+        <PressScale style={s.menuItem} onPress={again} accessibilityRole="button"><Text style={s.menuText}>{T('Ещё раз')}</Text></PressScale>
+        <Pressable style={s.forget} onPress={() => this.props.onForget().then(again)}><Text style={s.forgetText}>{T('Отключиться от ПК')}</Text></Pressable>
+      </SafeAreaView>
+    );
+  }
 }
 
 // снег не идёт в режиме экономии и если в телефоне выключены анимации

@@ -399,10 +399,6 @@ Steam качает игру ⇒ Steam is downloading a game
 Скачать ⇒ Download
 Wi-Fi пропал, а файл большой. Чтобы передать его через мобильный интернет, начни ещё раз ⇒ Wi-Fi is gone and the file is large. To transfer it over mobile data, start again
 Телефон на мобильном интернете — уйдёт трафик. ⇒ The phone is on mobile data, so this will use it.
-Доступ не из дома ⇒ Access away from home
-Выключен. Включи его в окне Nyx на ПК: Настройки → «Доступ не из дома», потом открой здесь главный экран, пока телефон дома. ⇒ Off. Turn it on in the Nyx window on the PC: Settings → “Access away from home”, then open the home screen here while the phone is at home.
-Сейчас ПК найден через интернет ⇒ The PC is connected over the internet now
-Готов: вне дома Nyx сам найдёт ПК через интернет. Главное, чтобы ПК был включён и не спал. ⇒ Ready: away from home Nyx will find the PC over the internet by itself. Just keep the PC on and awake.
 Блок ПК ⇒ Lock PC
 Блокирую… ⇒ Locking…
 ПК заблокирован ⇒ PC locked
@@ -411,13 +407,24 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Запрещено на ПК ⇒ Not allowed on the PC
 Подключись к ПК заново ⇒ Connect to the PC again
 Без открытия Nyx ⇒ Without opening Nyx
-Узкий виджет ⇒ Slim widget
-Один ряд: котик, температура ПК и кнопка блокировки ⇒ One row: the cat, PC temperature and a lock button
-Высокий виджет ⇒ Tall widget
-Два ряда: кот выглядывает из-за широкой кнопки ⇒ Two rows: the cat peeks from behind a wide button
 Заблокировать ⇒ Lock
-Удерживай пустое место на главном экране телефона → «Виджеты» → Nyx ⇒ Hold an empty spot on the phone’s home screen → Widgets → Nyx
 Кнопка в шторке ⇒ Quick Settings button
 «Блок ПК» рядом с Wi-Fi и фонариком ⇒ “Lock PC” next to Wi-Fi and the flashlight
 Открой шторку, нажми «Изменить» и перетащи кнопку «Блок ПК» наверх ⇒ Open Quick Settings, tap Edit and drag “Lock PC” to the top
 Они работают и без отпечатка: показывают только температуру и умеют только блокировать ⇒ They work without the fingerprint: they only show the temperature and can only lock the PC
+Виджет ставится как все: удерживай пустое место на главном экране телефона → «Виджеты» → Nyx. Температуру он обновляет сам, а если нажать на неё — сразу. ⇒ Add the widget like any other: hold an empty spot on the phone’s home screen → Widgets → Nyx. It refreshes the temperature by itself, or right away when you tap it.
+Ещё раз ⇒ Try again
+Код и пароль сюда не вводи: это может быть чужое устройство. Подключись по QR-коду из окна Nyx. ⇒ Don’t enter the code or password here: this may be someone else’s device. Connect with the QR code from the Nyx window.
+Нажми на температуру, и она обновится ⇒ Tap the temperature to refresh it
+Не совпадает ⇒ Doesn’t match
+Обновлено ⇒ Updated
+ПК не узнал этот телефон. Обнови Nyx на ПК или подключись заново. ⇒ The PC didn’t recognize this phone. Update Nyx on the PC or connect again.
+ПК ответил непонятно. Обнови Nyx на ПК. ⇒ The PC sent an unexpected reply. Update Nyx on the PC.
+По QR-коду проще: он сверяет всё сам. ⇒ The QR code is easier: it checks everything for you.
+Проверь, что это твой ПК. Открой на нём окно Nyx и найди строку «Отпечаток»: там должно быть то же самое. ⇒ Make sure this is your PC. Open the Nyx window on it and find the fingerprint: it must be exactly the same.
+Совпадает ⇒ It matches
+Что-то сломалось ⇒ Something broke
+Это не тот ПК, к которому телефон был подключён раньше. ⇒ This is not the PC this phone was connected to before.
+Этот экран не открылся. Попробуй ещё раз, а если не поможет — отключись от ПК и подключись заново. ⇒ This screen couldn’t open. Try again, and if that doesn’t help, disconnect from the PC and connect again.
+в {0} ⇒ at {0}
+обн. {0} ⇒ upd. {0}

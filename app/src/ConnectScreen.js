@@ -14,7 +14,7 @@ import { C, F } from './theme';
 import { T } from './lang';
 
 export default function ConnectScreen({ initial, onConnected }) {
-  const [mode, setMode] = useState('list'); // list | scan | code | password | manual
+  const [mode, setMode] = useState('list'); // list | scan | verify | code | password | manual
   const [pcs, setPcs] = useState([]);
   const [searching, setSearching] = useState(false);
   const [pc, setPc] = useState(null);       // выбранный ПК
@@ -38,7 +38,9 @@ export default function ConnectScreen({ initial, onConnected }) {
   function choose(p) {
     setPc(p);
     setError('');
-    setMode('code');
+    try { checkKnown(p); } catch (e) { setError(e.message); setMode('list'); return; }
+    // ключ уже знаком — это тот самый ПК; иначе сначала сверяем отпечаток: код и пароль уходят тому, чей это ключ
+    setMode(initial?.pcPk && p.pcPk === initial.pcPk ? 'code' : 'verify');
   }
 
   function back() {
@@ -143,6 +145,11 @@ export default function ConnectScreen({ initial, onConnected }) {
 
         {mode === 'manual' && <ManualHost onBack={back} onFound={choose} />}
 
+        {mode === 'verify' && pc && (
+          <Verify pc={pc} other={!!initial?.pcPk} onBack={back} onYes={() => setMode('code')}
+                  onNo={() => { setError(T('Код и пароль сюда не вводи: это может быть чужое устройство. Подключись по QR-коду из окна Nyx.')); setMode('list'); }} />
+        )}
+
         {mode === 'code' && pc && (
           <CodeEntry pc={pc} busy={busy} error={error} onBack={back} onSubmit={submitCode}
                      onPassword={pc.hasPassword ? () => { setError(''); setMode('password'); } : null} />
@@ -168,6 +175,24 @@ function Header({ title, sub, onBack }) {
   );
 }
 
+// Кто угодно в этой Wi-Fi может назваться твоим ПК. Отпечаток ключа подделать нельзя — его и сверяем.
+function Verify({ pc, other, onBack, onYes, onNo }) {
+  const fp = fingerprint(pc.pcPk);
+  return (
+    <>
+      <Header title={pc.pcName || T('ПК')} sub={T('Проверь, что это твой ПК. Открой на нём окно Nyx и найди строку «Отпечаток»: там должно быть то же самое.')} onBack={onBack} />
+      {other ? <Text style={[s.error, { marginTop: -10, marginBottom: 14 }]}>{T('Это не тот ПК, к которому телефон был подключён раньше.')}</Text> : null}
+      <View style={s.bigFp} accessible accessibilityLabel={fp}>
+        <Text style={s.bigFpText}>{fp.slice(0, 9)}</Text>
+        <Text style={s.bigFpText}>{fp.slice(10)}</Text>
+      </View>
+      <Pressable style={({ pressed }) => [s.primary, { marginTop: 18 }, pressed && s.pressed]} onPress={onYes} accessibilityRole="button"><Text style={s.primaryText}>{T('Совпадает')}</Text></Pressable>
+      <Pressable onPress={onNo} style={s.alt} accessibilityRole="button"><Text style={[s.link, { color: C.danger }]}>{T('Не совпадает')}</Text></Pressable>
+      <Text style={[s.hint, { textAlign: 'center', marginTop: 18 }]}>{T('По QR-коду проще: он сверяет всё сам.')}</Text>
+    </>
+  );
+}
+
 function CodeEntry({ pc, busy, error, onBack, onSubmit, onPassword }) {
   const [code, setCode] = useState('');
   const sent = useRef('');   // этот код уже отправлен — вставка/двойное событие не отправит его второй раз
@@ -182,7 +207,6 @@ function CodeEntry({ pc, busy, error, onBack, onSubmit, onPassword }) {
   return (
     <>
       <Header title={pc.pcName || T('ПК')} sub={T('Введи код из окна Nyx на ПК. Он меняется каждые 30 секунд.')} onBack={onBack} />
-      {pc.pcPk ? <Text style={s.fp}>{T('Отпечаток ПК: ')}<Text style={s.fpCode}>{fingerprint(pc.pcPk)}</Text>{T(' — должен совпасть с окном Nyx')}</Text> : null}
       <TextInput style={s.code} value={code} onChangeText={change} autoFocus autoCapitalize="characters"
                  autoCorrect={false} maxLength={7} placeholder="K7Q M2X" placeholderTextColor={C.line}
                  keyboardType={Platform.OS === 'android' ? 'visible-password' : 'default'} />
@@ -202,7 +226,6 @@ function PasswordEntry({ pc, busy, error, onBack, onSubmit }) {
   return (
     <>
       <Header title={pc.pcName || T('ПК')} sub={T('Пароль из окна Nyx на ПК.')} onBack={onBack} />
-      {pc.pcPk ? <Text style={s.fp}>{T('Отпечаток ПК: ')}<Text style={s.fpCode}>{fingerprint(pc.pcPk)}</Text>{T(' — должен совпасть с окном Nyx')}</Text> : null}
       <TextInput style={s.input} value={pw} onChangeText={setPw} secureTextEntry autoFocus placeholder={T('Пароль')}
                  placeholderTextColor={C.dim} onSubmitEditing={() => pw && onSubmit(pw)} />
       {error ? <Text style={s.error}>{error}</Text> : null}
@@ -275,8 +298,8 @@ function QrScanner({ onScanned, onCancel }) {
 }
 
 const s = StyleSheet.create({
-  fp: { fontFamily: F.regular, fontSize: 13, color: C.muted, marginTop: -6, marginBottom: 14, lineHeight: 19 },
-  fpCode: { fontFamily: F.black, color: C.text, letterSpacing: 1 },
+  bigFp: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 22, paddingVertical: 16, alignItems: 'center' },
+  bigFpText: { fontFamily: F.black, fontSize: 28, letterSpacing: 3, color: C.text, lineHeight: 40 },
   wrap: { flexGrow: 1, padding: 24, paddingTop: 40 },
   logo: { fontFamily: F.black, fontSize: 48, color: C.text, marginBottom: 6 },
   title: { fontFamily: F.black, fontSize: 30, color: C.text, marginBottom: 6 },

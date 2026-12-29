@@ -7,8 +7,8 @@
     android:orientation="horizontal" android:paddingStart="10dp" android:paddingTop="3dp" android:paddingEnd="13dp" android:paddingBottom="3dp">
     <LinearLayout android:layout_width="58dp" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
       <ImageView android:id="@+id/nyx_face" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:src="@drawable/nyx_face" android:scaleType="fitCenter" android:contentDescription="Nyx" />
-      <TextView android:id="@+id/nyx_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:drawableEnd="@drawable/nyx_refresh" android:drawablePadding="4dp" android:gravity="center_vertical"
-        android:includeFontPadding="false" android:paddingStart="6dp" android:paddingTop="2dp" android:paddingEnd="6dp" android:paddingBottom="2dp" android:textColor="#D9CCF5" android:textSize="10.5dp" android:maxLines="1" />
+      <TextView android:id="@+id/nyx_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:includeFontPadding="false" android:paddingTop="2dp" android:paddingBottom="2dp" android:textColor="#D9CCF5" android:textSize="10dp" android:maxLines="1" />
     </LinearLayout>
     <!-- вся середина — «Обновить» -->
     <LinearLayout android:id="@+id/nyx_refresh" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"

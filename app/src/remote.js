@@ -6,7 +6,7 @@ import * as Network from 'expo-network';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import nacl from 'tweetnacl';
-import { fromUtf8, unb64, utf8 } from './crypto';
+import { b64, fromUtf8, open, seal, sharedKey, unb64, utf8 } from './crypto';
 
 const Native = requireOptionalNativeModule('NyxRemote');
 export const DEFAULT_PORT = 8765;
@@ -69,13 +69,55 @@ const closeRoad = () => inTurn(async () => {
   await Native.stop();
 });
 
-async function hears(conn, base, ms) {
+// Насколько часы ПК впереди наших, по ключу ПК. Верим только зашифрованному ответу: иначе чужой в сети мог бы
+// сдвинуть время, записать нашу команду и отправить её ПК позже.
+const clocks = new Map();
+export const pcNow = (pk) => Date.now() + (clocks.get(pk) || 0);
+export const setClock = (pk, time) => { if (Number.isFinite(time)) clocks.set(pk, time - Date.now()); };
+
+/** Короткий ответ целиком. Длинный не дочитываем: чужое устройство могло бы забить память телефона. */
+export async function bodyOf(res, max) {
+  const big = () => new Error('too big');
+  if (Number(res.headers.get('content-length')) > max) throw big();
+  const r = res.body?.getReader?.();
+  if (!r) {
+    const all = new Uint8Array(await res.arrayBuffer());
+    if (all.length > max) throw big();
+    return all;
+  }
+  const parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await r.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) { r.cancel().catch(() => {}); throw big(); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  parts.reduce((at, p) => { out.set(p, at); return at + p.length; }, 0);
+  return out;
+}
+
+/** По этому адресу точно наш ПК? Открытому /api/ping верить нельзя, ключ ПК может повторить кто угодно:
+ *  просим зашифрованный ответ именно на этот вопрос. */
+export async function hears(conn, base, ms) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    const r = await fetch(`${base}/api/ping`, { signal: ctrl.signal });
-    const info = JSON.parse(fromUtf8(new Uint8Array(await r.arrayBuffer())));
-    return info.app === 'pult' && info.pk === conn.pcPk;       // в чужой сети по этому адресу может быть чужое устройство
+    const key = sharedKey(conn.pcPk, conn.sk);
+    const { nonce, box } = seal(key, utf8(JSON.stringify({ ts: pcNow(conn.pcPk), p: 'status', b: { widget: true }, c: 1 })));
+    const n = b64(nonce);
+    const res = await fetch(`${base}/api/x`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'error', signal: ctrl.signal,
+      body: JSON.stringify({ d: conn.deviceId, n, c: b64(box) }),
+    });
+    const plain = open(key, await bodyOf(res, 256 * 1024));
+    if (!plain || plain[0] !== 74) return false;
+    const { s, r, q } = JSON.parse(fromUtf8(plain, 1));
+    if (q !== n) return false;
+    if (s === 425) setClock(conn.pcPk, r?.time);
+    return true;
   } catch {
     return false;
   } finally {

@@ -28,6 +28,12 @@ open class NyxWidget : AppWidgetProvider() {
     AskJob.run(c, AskJob.QUIET)
   }
 
+  /** Поставили первый виджет: один раз говорим, что на температуру можно нажать. */
+  override fun onEnabled(c: Context) {
+    val text = Store.load(c)?.optJSONObject("texts")?.optString("hint")?.ifEmpty { null } ?: c.getString(R.string.nyx_hint)
+    if (Store.firstTime(c)) Toast.makeText(c.applicationContext, text, Toast.LENGTH_LONG).show()
+  }
+
   override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) {
     if (Build.VERSION.SDK_INT < 31) draw(c)       // дальше вид под размер выбирает сам Android
   }
@@ -46,6 +52,7 @@ open class NyxWidget : AppWidgetProvider() {
     private const val ARM_MS = 6_000L
     private const val STUCK_MS = 60_000L
     private const val TALL = 160        // с такой высоты, dp, помещается высокий вид
+    private const val WIDE = 296            // с такой ширины рядом с котом помещается «Обновлено»
 
     private fun refresh(c: Context) {
       val conn = Store.load(c) ?: return open(c)
@@ -141,7 +148,8 @@ open class NyxWidget : AppWidgetProvider() {
       return if (f.line == conn.optString("name", "Nyx")) "" else f.line
     }
 
-    private fun build(c: Context, layout: Int, f: Store.Face, face: Bitmap): RemoteViews {
+    /** narrow — «Обновлено» целиком не поместится. */
+    private fun build(c: Context, layout: Int, f: Store.Face, face: Bitmap, narrow: Boolean = false): RemoteViews {
       val tap = { action: String ->
         PendingIntent.getBroadcast(c, 0, Intent(c, NyxWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
       }
@@ -157,8 +165,10 @@ open class NyxWidget : AppWidgetProvider() {
       bar(v, R.id.nyx_cpu_bar, f.cpu, 88, 94)
       bar(v, R.id.nyx_gpu_bar, f.gpu, 80, 86)
       v.setImageViewBitmap(R.id.nyx_face, face)
-      v.setTextViewText(R.id.nyx_time, time)
+      val texts = Store.load(c)?.optJSONObject("texts")
+      val say = { key: String, res: Int -> (texts?.optString(key)?.ifEmpty { null } ?: c.getString(res)).replace("{0}", time) }
       if (layout == R.layout.nyx_widget) {
+        v.setTextViewText(R.id.nyx_time, if (time.isEmpty()) "" else say("short", R.string.nyx_short))
         // в низкой клетке полоски и слова вместе не помещаются
         val bars = if (words.isEmpty()) View.VISIBLE else View.GONE
         v.setViewVisibility(R.id.nyx_cpu_bar, bars)
@@ -167,6 +177,7 @@ open class NyxWidget : AppWidgetProvider() {
         v.setTextViewTextSize(R.id.nyx_gpu, TypedValue.COMPLEX_UNIT_DIP, if ((f.gpu ?: 0) > 99) 19f else 25f)
       }
       if (layout == R.layout.nyx_widget_big) {
+        v.setTextViewText(R.id.nyx_time, if (time.isEmpty()) "" else if (narrow) say("short", R.string.nyx_short).replace(" ", "\n") else say("fresh", R.string.nyx_fresh) + "\n" + say("at", R.string.nyx_at))
         // говорит сама кнопка: «Блокирую…», «Нажми ещё раз», «ПК не отвечает»
         val lock = Store.load(c)?.optJSONObject("texts")?.optString("lockShort")?.ifEmpty { null } ?: c.getString(R.string.nyx_lock_short)
         v.setTextViewText(R.id.nyx_lock_text, words.ifEmpty { lock })
@@ -204,19 +215,21 @@ open class NyxWidget : AppWidgetProvider() {
       val m = AppWidgetManager.getInstance(c)
       if (Build.VERSION.SDK_INT >= 31) {
         // узкая клетка — кот и цифры мельче
-        val tight = build(c, R.layout.nyx_widget_big, f, peek).apply {
+        val tight = build(c, R.layout.nyx_widget_big, f, peek, true).apply {
           setViewLayoutWidth(R.id.nyx_center, 98f, TypedValue.COMPLEX_UNIT_DIP)
+          setViewLayoutWidth(R.id.nyx_paws, 113f, TypedValue.COMPLEX_UNIT_DIP)       // на столько же, иначе лапы лягут на полоски
           for ((id, t) in listOf(R.id.nyx_cpu to f.cpu, R.id.nyx_gpu to f.gpu)) setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, if ((t ?: 0) > 99) 18f else 23f)
         }
         // места много — кот крупнее
         val huge = build(c, R.layout.nyx_widget_big, f, peek).apply { setViewLayoutWidth(R.id.nyx_center, 158f, TypedValue.COMPLEX_UNIT_DIP) }
-        m.updateAppWidget(ids, RemoteViews(mapOf(SizeF(180f, 50f) to slim, SizeF(220f, TALL.toFloat()) to tight, SizeF(258f, TALL.toFloat()) to big, SizeF(300f, 215f) to huge)))
+        m.updateAppWidget(ids, RemoteViews(mapOf(SizeF(180f, 50f) to slim, SizeF(220f, TALL.toFloat()) to tight, SizeF(WIDE.toFloat(), TALL.toFloat()) to big, SizeF(320f, 215f) to huge)))
         return
       }
       for (id in ids) {
         // сам телефон выберет по повороту экрана: первый — лёжа, второй — стоя
         val o = m.getAppWidgetOptions(id)
-        val pick = { key: String -> if (o.getInt(key) >= TALL) big else slim }
+        val tall = if (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= WIDE) big else build(c, R.layout.nyx_widget_big, f, peek, true)
+        val pick = { key: String -> if (o.getInt(key) >= TALL) tall else slim }
         m.updateAppWidget(id, RemoteViews(pick(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), pick(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)))
       }
     }

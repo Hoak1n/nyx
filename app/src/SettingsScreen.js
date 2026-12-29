@@ -7,11 +7,10 @@ import Icon from './icons';
 import { cameBack, langPref, setLang, T } from './lang';
 import { FadeIn, PressScale } from './motion';
 import { setPref, usePrefs } from './prefs';
-import { canRemote, useRoute } from './remote';
 import { useSaver } from './saver';
 import { loadPref, savePref } from './storage';
 import { C, F } from './theme';
-import { addLockTile, hasWidget, pinWidget } from './widget';
+import { addLockTile, hasWidget } from './widget';
 
 const SAVER = [['off', T('Выкл')], ['on', T('Вкл')], ['auto', T('Авто')]];
 // имя языка — на нём самом: так его найдёт и тот, кто не читает на текущем
@@ -23,16 +22,15 @@ const SPEEDS = [1.1, 1.6, 2.2, 3, 4];
 
 let wasBack = false;
 
-export default function SettingsScreen({ conn, onBack, onEditHome, alertsOn, setAlertsOn, plugins }) {
+export default function SettingsScreen({ onBack, onEditHome, alertsOn, setAlertsOn, plugins }) {
   const p = usePrefs();
   const { mode, setMode } = useSaver();
-  const { away } = useRoute();
   const [fps, setFps] = useState(0);
   // язык только что сменили — показываем то же место, где его переключали
   const page = useRef(null), back = useRef(cameBack && !wasBack);
   const toLang = () => { if (back.current) { back.current = false; wasBack = true; page.current?.scrollToEnd({ animated: false }); } };
   const [lockText, setLockText] = useState('');
-  const [hint, setHint] = useState({});        // Android не показал свой вопрос — подсказываем, как поставить руками
+  const [hint, setHint] = useState('');        // Android не показал свой вопрос — подсказываем, как поставить руками
   const [lang, pickLang] = useState(langPref);
   const changeLang = (k) => { if (k !== lang) { pickLang(k); setLang(k).catch(() => pickLang(lang)); } };
   useEffect(() => { loadPref('fps', 0).then((v) => setFps(v === 15 || v === 30 || v === 60 ? v : 0)); }, []);
@@ -72,12 +70,9 @@ export default function SettingsScreen({ conn, onBack, onEditHome, alertsOn, set
 
         {hasWidget ? (
           <Card title={T('Без открытия Nyx')}>
-            <Go text={T('Узкий виджет')} sub={hint.slim || T('Один ряд: котик, температура ПК и кнопка блокировки')}
-                onPress={() => setHint((h) => ({ ...h, slim: pinWidget(false) ? '' : T('Удерживай пустое место на главном экране телефона → «Виджеты» → Nyx') }))} />
-            <Go text={T('Высокий виджет')} sub={hint.big || T('Два ряда: кот выглядывает из-за широкой кнопки')}
-                onPress={() => setHint((h) => ({ ...h, big: pinWidget(true) ? '' : T('Удерживай пустое место на главном экране телефона → «Виджеты» → Nyx') }))} />
-            <Go text={T('Кнопка в шторке')} sub={hint.tile || T('«Блок ПК» рядом с Wi-Fi и фонариком')}
-                onPress={() => setHint((h) => ({ ...h, tile: addLockTile() ? '' : T('Открой шторку, нажми «Изменить» и перетащи кнопку «Блок ПК» наверх') }))} />
+            <Go text={T('Кнопка в шторке')} sub={hint || T('«Блок ПК» рядом с Wi-Fi и фонариком')}
+                onPress={() => setHint(addLockTile() ? '' : T('Открой шторку, нажми «Изменить» и перетащи кнопку «Блок ПК» наверх'))} />
+            <Text style={s.sub}>{T('Виджет ставится как все: удерживай пустое место на главном экране телефона → «Виджеты» → Nyx. Температуру он обновляет сам, а если нажать на неё — сразу.')}</Text>
             {p.appLock ? <Text style={s.sub}>{T('Они работают и без отпечатка: показывают только температуру и умеют только блокировать')}</Text> : null}
           </Card>
         ) : null}
@@ -101,13 +96,6 @@ export default function SettingsScreen({ conn, onBack, onEditHome, alertsOn, set
           <Toggle text={T('Steam докачал игру')} sub={T('Открой Nyx, пока идёт загрузка: в уведомлении будет её ход, а о готовой игре узнаешь сразу')} value={p.steamDone} onChange={setSteam} />
           {plugins ? <Toggle text={T('Плагины ПК')} value={p.pluginNotes} onChange={setPluginNotes} /> : null}
         </Card>
-
-        {canRemote() ? (
-          <Card title={T('Доступ не из дома')}>
-            <Text style={s.sub}>{!conn?.remoteId ? T('Выключен. Включи его в окне Nyx на ПК: Настройки → «Доступ не из дома», потом открой здесь главный экран, пока телефон дома.')
-              : away ? T('Сейчас ПК найден через интернет') : T('Готов: вне дома Nyx сам найдёт ПК через интернет. Главное, чтобы ПК был включён и не спал.')}</Text>
-          </Card>
-        ) : null}
 
         <Card title={T('Защита')}>
           <Toggle text={T('Вход по отпечатку')} sub={lockText || T('При запуске и если Nyx был свёрнут больше минуты')} warn={!!lockText}

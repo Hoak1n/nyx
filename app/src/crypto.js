@@ -36,6 +36,9 @@ export function unb64(s) {
   return out;
 }
 
+// Без невидимых знаков: с U+202E внутри «photo…gpj.apk» выглядит как «photokpa.jpg»
+export const plainName = (s) => String(s ?? '').replace(/[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '');
+
 export function utf8(str) {
   const out = [];
   for (const ch of str) {
@@ -63,16 +66,17 @@ export function fromUtf8(bytes, start = 0) {
 }
 
 // Короткий «отпечаток» ключа ПК — его видно и в окне Nyx, и на телефоне: совпали — ПК настоящий.
-// SHA-512 ключа → первые 40 бит в base32 → «ABCD-EFGH» (то же считает server: secure.fingerprint).
+// SHA-512 ключа → первые 80 бит в base32 → «ABCD-EFGH-JKLM-NPQR» (то же считает ../../src/crypto.rs).
+// Короче нельзя: ключ с таким же отпечатком из 40 бит можно подобрать за дни.
 const FP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function fingerprint(pkB64) {
   const h = nacl.hash(unb64(pkB64));
   let bits = 0, val = 0, out = '';
-  for (let i = 0; out.length < 8; i++) {
-    val = (val << 8) | h[i]; bits += 8;
-    while (bits >= 5 && out.length < 8) { out += FP_ALPHABET[(val >> (bits - 5)) & 31]; bits -= 5; }
+  for (let i = 0; out.length < 16; i++) {
+    val = ((val & 31) << 8) | h[i]; bits += 8;   // не больше 5 бит остатка: иначе переполнились бы 32 бита
+    while (bits >= 5 && out.length < 16) { out += FP_ALPHABET[(val >> (bits - 5)) & 31]; bits -= 5; }
   }
-  return `${out.slice(0, 4)}-${out.slice(4)}`;
+  return out.match(/.{4}/g).join('-');
 }
 
 export function newKeyPair() {

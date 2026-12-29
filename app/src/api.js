@@ -2,9 +2,9 @@
 // conn = { host, port, pcId, pcName, pcPk, deviceId, sk }:
 //   pcPk — открытый ключ ПК (из QR), sk — секретный ключ этого телефона, deviceId — номер телефона на ПК.
 import * as Device from 'expo-device';
-import { b64, fromUtf8, newKeyPair, open, seal, sharedKey, utf8 } from './crypto';
+import { b64, fromUtf8, plainName, newKeyPair, open, seal, sharedKey, utf8 } from './crypto';
 import { fromPc, T } from './lang';
-import { answered, baseUrl, DEFAULT_PORT, learn, lost, where } from './remote';
+import { answered, baseUrl, bodyOf, DEFAULT_PORT, learn, lost, pcNow, setClock, where } from './remote';
 
 export { baseUrl, DEFAULT_PORT };
 const TIMEOUT_MS = 4000;
@@ -22,22 +22,19 @@ export function deviceName() {
   return (Device.modelName || Device.deviceName || T('Телефон')).slice(0, 40);
 }
 
-// Разница часов телефона и ПК: ПК не принимает запросы «из прошлого» (защита от повтора),
-// поэтому время в запросе считаем по часам ПК.
-const clockOffset = new Map();
 let lastStatus = null;       // последняя сводка: { pk, at, st }
 
 // Запрос целиком — и заголовки, и тело — укладывается в timeout: если Wi-Fi пропал посреди
 // картинки, запрос не повиснет навсегда. Возвращает { status, type, body: Uint8Array }.
-async function http(conn, path, init, timeout) {
+async function http(conn, path, init, timeout, max = 0) {
   const silent = () => new ApiError(T('ПК не отвечает. Он включён и Nyx запущен?'), 'offline');
   const to = await where(conn);
   if (!to) throw silent();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), to.away ? Math.max(timeout, AWAY_TIMEOUT_MS) : timeout);
   try {
-    const res = await fetch(to.base + path, { ...init, signal: ctrl.signal });
-    const body = new Uint8Array(await res.arrayBuffer());
+    const res = await fetch(to.base + path, { ...init, redirect: 'error', signal: ctrl.signal });     // Nyx никуда не перенаправляет
+    const body = max ? await bodyOf(res, max) : new Uint8Array(await res.arrayBuffer());
     answered(to.away);
     return { status: res.status, ok: res.ok, type: res.headers.get('content-type') || '', body };
   } catch {
@@ -51,19 +48,21 @@ async function http(conn, path, init, timeout) {
 const jsonOf = (res) => { try { return JSON.parse(fromUtf8(res.body)); } catch { return null; } };
 
 async function ping(conn, timeout = TIMEOUT_MS) {
-  const res = await http(conn, '/api/ping', {}, timeout);
+  const res = await http(conn, '/api/ping', {}, timeout, 8192);
   const info = jsonOf(res);
-  if (!res.ok || !info) throw new ApiError(T('По этому адресу отвечает не Nyx.'), 'server');
-  if (typeof info.time === 'number') clockOffset.set(conn.host, info.time - Date.now());
-  return info;
+  if (!res.ok || !info || typeof info !== 'object') throw new ApiError(T('По этому адресу отвечает не Nyx.'), 'server');
+  // ответ ничем не подписан, прислать могли что угодно
+  return { app: info.app, pk: info.pk, pc_id: str(info.pc_id, 40), pc_name: str(info.pc_name, 40), has_password: info.has_password === true };
 }
+
+const str = (v, max) => (typeof v === 'string' ? plainName(v).slice(0, max) : '');
 
 // Зашифрованный запрос. Возвращает объект или (для снимка экрана) Uint8Array.
 async function call(conn, path, body, { timeout = TIMEOUT_MS, pairing = null, retried = false } = {}) {
   const sk = pairing ? pairing.sk : conn.sk;
   if (!conn.pcPk || !sk) throw new ApiError(T('Обновилась защита — подключись к ПК заново по QR.'), 'auth');
   const key = sharedKey(conn.pcPk, sk);
-  const msg = { ts: Date.now() + (clockOffset.get(conn.host) || 0), p: path, b: body || {} };
+  const msg = { ts: pcNow(conn.pcPk), p: path, b: body || {}, c: 1 };       // c — понимаем зашифрованный ответ «часы разошлись»
   const { nonce, box } = seal(key, utf8(JSON.stringify(msg)));
   const env = { n: b64(nonce), c: b64(box), ...(pairing ? { k: pairing.pk } : { d: conn.deviceId }) };
   const res = await http(conn, '/api/x', {
@@ -71,18 +70,9 @@ async function call(conn, path, body, { timeout = TIMEOUT_MS, pairing = null, re
   }, timeout);
 
   if (res.type.includes('application/json')) {
-    // открытый ответ — ПК не смог расшифровать запрос (ключ, время) или запрос кривой
-    const data = jsonOf(res);
-    if (res.status === 401 && !retried) {
-      // часто это просто разошлись часы — сверим их и попробуем ещё раз
-      const info = await ping(conn).catch(() => null);
-      // «401» ничем не подписан: по этому адресу теперь может быть чужой ПК (роутер раздал адреса заново).
-      // Тогда наш телефон никто не отключал — ищем свой ПК дальше
-      if (info?.pk !== conn.pcPk) throw new ApiError(T('ПК не отвечает. Он включён и Nyx запущен?'), 'offline');
-      return call(conn, path, body, { timeout, pairing, retried: true });
-    }
-    if (res.status === 401) throw new ApiError(data?.detail || T('Этот телефон отключён от ПК.'), 'auth');
-    throw new ApiError(data?.detail || T('Ошибка сервера ({0})', res.status), 'server');
+    // Открытый ответ: ПК не смог расшифровать запрос. Он ничем не подписан, его мог прислать кто угодно в сети,
+    // поэтому ни словам, ни «ты отключён» из него не верим: настоящий отказ ПК присылает зашифрованным
+    throw plainError(res.status);
   }
 
   const plain = open(key, res.body);
@@ -96,6 +86,10 @@ async function call(conn, path, body, { timeout = TIMEOUT_MS, pairing = null, re
   // ответ привязан к этому запросу: старый перехваченный ответ сюда не подсунуть
   if (q !== env.n) throw new ApiError(T('Ответ не на этот запрос — повтори.'), 'server');
   if (s === 200) return r;
+  if (s === 425 && !retried) {              // часы разошлись; команда не выполнялась, повторить можно
+    setClock(conn.pcPk, r?.time);
+    return call(conn, path, body, { timeout, pairing, retried: true });
+  }
   if (s === 401) throw new ApiError(r?.detail || T('Этот телефон отключён от ПК.'), 'auth');
   if (s === 403 || s === 429) throw new ApiError(r?.detail || T('Отказано.'), 'denied');
   if (s === 404 && r?.detail === 'Нет такой команды') throw new ApiError(T('Обнови Nyx на ПК, чтобы это заработало'), 'old', s);
@@ -104,9 +98,12 @@ async function call(conn, path, body, { timeout = TIMEOUT_MS, pairing = null, re
 
 // Двоичный запрос — кусок файла на ПК. Внутри шифра: длина заголовка (2 байта) + JSON + байты.
 // Без base64 и JSON-обёртки: трафик ×1, а не ×1,8.
-async function callBin(conn, path, body, data, { timeout = 30000 } = {}) {
+const plainError = (status) => new ApiError(status === 401 ? T('ПК не узнал этот телефон. Обнови Nyx на ПК или подключись заново.')
+  : T('Ошибка сервера ({0})', status), 'server', status);
+
+async function callBin(conn, path, body, data, { timeout = 30000, retried = false } = {}) {
   const key = sharedKey(conn.pcPk, conn.sk);
-  const head = utf8(JSON.stringify({ ts: Date.now() + (clockOffset.get(conn.host) || 0), p: path, b: body || {} }));
+  const head = utf8(JSON.stringify({ ts: pcNow(conn.pcPk), p: path, b: body || {}, c: 1 }));
   const plain = new Uint8Array(2 + head.length + data.length);
   plain[0] = head.length >> 8; plain[1] = head.length & 255;
   plain.set(head, 2);
@@ -117,15 +114,16 @@ async function callBin(conn, path, body, data, { timeout = 30000 } = {}) {
   const res = await http(conn, '/api/xb', {
     method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Nyx-Device': conn.deviceId }, body: raw.buffer,
   }, timeout);
-  if (res.type.includes('application/json')) {
-    const d = jsonOf(res);
-    throw new ApiError(d?.detail || T('Ошибка сервера ({0})', res.status), res.status === 401 ? 'auth' : 'server', res.status);
-  }
+  if (res.type.includes('application/json')) throw plainError(res.status);
   const out = open(key, res.body);
   if (!out || out[0] !== 74) throw new ApiError(T('Ответил не твой ПК (ключи не совпали).'), 'server');
   const { s, r, q } = JSON.parse(fromUtf8(out, 1));
   if (q !== b64(nonce)) throw new ApiError(T('Ответ не на этот запрос — повтори.'), 'server');
   if (s === 200) return r;
+  if (s === 425 && !retried) {
+    setClock(conn.pcPk, r?.time);
+    return callBin(conn, path, body, data, { timeout, retried: true });
+  }
   throw new ApiError(r?.detail || T('Ошибка сервера ({0})', s), s === 401 ? 'auth' : 'server', s);
 }
 
@@ -133,9 +131,10 @@ async function callBin(conn, path, body, data, { timeout = 30000 } = {}) {
 async function connect(target, path, body) {
   const kp = newKeyPair();
   const r = await call(target, path, { ...body, device: deviceName() }, { pairing: kp });
+  if (typeof r?.device_id !== 'string') throw new ApiError(T('ПК ответил непонятно. Обнови Nyx на ПК.'), 'server');
   return {
     host: target.host, port: target.port || DEFAULT_PORT, pcPk: target.pcPk,
-    deviceId: r.device_id, sk: kp.sk, pcName: r.pc_name, pcId: r.pc_id,
+    deviceId: r.device_id, sk: kp.sk, pcName: str(r.pc_name, 40), pcId: str(r.pc_id, 40),
   };
 }
 
@@ -149,6 +148,7 @@ export const api = {
   login: (target, password) => connect(target, 'login', { password }),
   status: async (conn) => {
     const st = await call(conn, 'status');
+    if (!Array.isArray(st.denied)) delete st.denied;
     lastStatus = { pk: conn.pcPk, at: Date.now(), st };
     learn(conn, st.remote, api.remoteHello);
     tell?.(conn, st);

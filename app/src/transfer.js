@@ -5,6 +5,7 @@
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import { api } from './api';
+import { plainName } from './crypto';
 import { loadPref, savePref } from './storage';
 import { T } from './lang';
 
@@ -31,7 +32,7 @@ async function again(fn, cancelled, guard) {
 
 // имя для телефона: без слэшей и служебных символов, не перезаписываем — «имя (1).ext»
 function freeFile(dir, name) {
-  const clean = (name || 'file').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+/, '').slice(0, 150) || 'file';
+  const clean = (plainName(name) || 'file').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+/, '').slice(0, 150) || 'file';
   const dot = clean.lastIndexOf('.');
   const stem = dot > 0 ? clean.slice(0, dot) : clean, ext = dot > 0 ? clean.slice(dot) : '';
   let f = new File(dir, clean);
@@ -139,7 +140,7 @@ export async function saveToPhone(file, name, { repick = false } = {}) {
   let out;
   try {
     // без типа (null) Android счёл бы файл текстом и дописал «.txt»: «архив.zip.txt»
-    out = dir.createFile(name, 'application/octet-stream');
+    out = dir.createFile(plainName(name) || 'file', 'application/octet-stream');
   } catch (e) {
     if (!repick) return saveToPhone(file, name, { repick: true });   // доступ к папке пропал — спросим снова
     throw e;

@@ -46,7 +46,9 @@ object Store {
     null
   }
 
-  fun clear(c: Context) = prefs(c).edit().clear().apply()
+  fun clear(c: Context) = prefs(c).edit().clear().putBoolean("told", prefs(c).getBoolean("told", false)).apply()
+
+  fun firstTime(c: Context): Boolean = !prefs(c).getBoolean("told", false).also { if (!it) prefs(c).edit().putBoolean("told", true).apply() }
 
   // ---------- что показываем; line — строка под температурой, busy — ещё спрашиваем ПК
   class Face(val cpu: Int?, val gpu: Int?, val line: String, val at: Long, val busy: Boolean)

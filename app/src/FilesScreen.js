@@ -14,6 +14,7 @@ import useFileSearch from './useFileSearch';
 import usePoll, { keep } from './usePoll';
 import { cancelUpload, listenUploads, sendFiles, startDownload, stopDownload, useDownload, useUploads } from './jobs';
 import { cleanInbox, fmtSize, isMedia } from './transfer';
+import { plainName } from './crypto';
 import { fromPc, plural, T } from './lang';
 import { thrifty } from './remote';
 import { mayDownload } from './traffic';
@@ -47,7 +48,8 @@ const OutThumb = ({ conn, id, name }) => <Thumb uri={useOutThumb(conn, id)} name
 // go — счётчик «скачай меня» снаружи (выбрали несколько и нажали «Скачать»);
 // selecting/selected/onSelect/onLongPress — режим выбора в «Папках ПК»
 // id — ключ файла в jobs.js: само скачивание живёт там и не обрывается, если строка пропала с экрана
-function FileRow({ id, name, size, sub, fetchChunk, onToast, thumb, go = 0, selecting, selected, onSelect, onLongPress, tile, holdHint, onBusy }) {
+function FileRow({ id, name: raw, size, sub, fetchChunk, onToast, thumb, go = 0, selecting, selected, onSelect, onLongPress, tile, holdHint, onBusy }) {
+  const name = plainName(raw);
   const state = useDownload(id);
   const ask = useDialog();
   // «скачалось»: строка вспыхивает, галочка выпрыгивает пружинкой
@@ -166,7 +168,7 @@ function Found({ conn, found, limit, onOpen, onToast }) {
           <PressScale key={`${it.root}/${it.path}`} style={s.row} scaleTo={0.98} onPress={() => onOpen(it, it.path)} accessibilityRole="button">
             <View style={s.thumb}><Icon name="folder" color={C.accent2} size={22} /></View>
             <View style={{ flex: 1 }}>
-              <Text style={s.name} numberOfLines={2}>{it.name}</Text>
+              <Text style={s.name} numberOfLines={2}>{plainName(it.name)}</Text>
               <Text style={s.sub} numberOfLines={2}>{where}</Text>
             </View>
             <Icon name="chevron" color={C.dim} size={18} />
@@ -316,7 +318,7 @@ const Browser = memo(function Browser({ conn, onToast, top, more }) {
       {dirs.slice(0, limit).map((it) => (
         <PressScale key={`d${it.name}`} style={s.row} scaleTo={0.98} onPress={() => setAt({ ...at, path: pathOf(it) })}>
           <Icon name="folder" color={C.accent2} size={22} />
-          <Text style={[s.name, { flex: 1 }]} numberOfLines={2}>{it.name}</Text>
+          <Text style={[s.name, { flex: 1 }]} numberOfLines={2}>{plainName(it.name)}</Text>
           <Icon name="chevron" color={C.dim} size={18} />
         </PressScale>
       ))}

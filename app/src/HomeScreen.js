@@ -124,7 +124,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
         if (conn.pcId && fails >= REFIND_AFTER && Date.now() - search.last > wait && await phoneSubnet()) {
           search.last = Date.now();
           search.n += 1;
-          const pc = await findPc(conn.pcId, conn.port, () => !alive, conn.pcPk);
+          const pc = await findPc(conn, () => !alive);
           if (!alive) { search.n = Math.max(0, search.n - 1); search.last = 0; return; }   // не доискали — не считается
           if (alive && pc && pc.host !== conn.host) onHostChange(pc.host);
         }
