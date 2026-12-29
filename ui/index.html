@@ -56,8 +56,19 @@ html{background:linear-gradient(transparent,transparent)}   /* иначе фон
 .win button:hover{background:rgba(255,255,255,.08)}.win button:hover svg{stroke:var(--text)}
 .win .x:hover{background:#C2384E}
 button:focus-visible,.sw:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
-#news{position:fixed;right:28px;bottom:26px;width:330px;padding:18px 20px;border-radius:20px;background:var(--card3);border:1px solid var(--line2);box-shadow:0 18px 50px rgba(0,0,0,.5);z-index:20;display:none}
-#news.on{display:block}#news b{font-weight:800;font-size:16px}#news ul{margin:8px 0 14px;padding-left:18px;color:var(--muted)}#news li{margin:3px 0}
+#news{position:fixed;inset:0;display:none;place-items:center;padding:86px 0 20px;background:rgba(6,3,14,.72);z-index:55}
+body.news header{z-index:56}body.news header>:not(.win){opacity:.28}      /* «свернуть» и «закрыть» работают и поверх новостей */
+#news.on{display:grid;animation:newsin .25s var(--ease)}#news.on .box{animation:newsup .4s var(--ease)}
+@keyframes newsin{from{opacity:0}}@keyframes newsup{from{transform:translateY(26px)}}
+#news .box{position:relative;outline:none;display:flex;flex-direction:column;width:min(500px,86vw);max-height:100%;min-height:0;padding:44px 0 20px;border-radius:26px;background:#160F2B;
+  border:1px solid var(--line2);box-shadow:0 24px 70px rgba(0,0,0,.6)}
+#news .cat{position:absolute;left:50%;top:-74px;width:92px;height:116px;margin-left:-46px;overflow:visible}
+#news h3{margin:0 24px 8px;font-size:21px;font-weight:900;text-align:center}
+#news ul{list-style:none;margin:0;padding:0 24px;overflow:auto;min-height:0}
+#news li{display:grid;grid-template-columns:44px 1fr;gap:0 14px;align-items:center;padding:7px 0}
+#news li i{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card3);font:normal 22px/1 "Segoe UI Emoji",sans-serif}
+#news li b{display:block;font-weight:800;font-size:15px}#news li span{color:var(--muted);font-weight:600;font-size:13px}
+#news .btn{margin:14px 24px 0;flex:none}
 #gear{position:relative}#gear.new::after{content:"";position:absolute;right:9px;top:9px;width:8px;height:8px;border-radius:50%;background:var(--acc2)}
 header>*{pointer-events:auto}   /* кнопки шапки — над гирляндой; пустое место шапки клики не ловит, лампочки там жмутся */
 .logo{font-weight:900;font-size:30px;letter-spacing:-.5px;transition:color .25s;position:relative}
@@ -310,8 +321,8 @@ html:not(.live) :is(.snow,.drift,.eyes){display:none}
 .lchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .lempty{margin:auto;text-align:center;color:var(--dim);font-weight:600;font-size:14px;max-width:340px;line-height:1.5}
 /* окно-вопрос: «Принять файлы с телефона?» / «Отправить на телефон?» */
-#ask{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,3,14,.72);opacity:0;pointer-events:none;transition:opacity .18s;z-index:60}
-#ask.on{opacity:1;pointer-events:auto}
+#ask{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,3,14,.72);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s,visibility .18s;z-index:60}
+#ask.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .18s}   /* видно сразу, иначе кнопке не отдать фокус */
 #ask .box{width:min(460px,86vw);padding:22px 22px 18px;border-radius:24px;background:#160F2B;border:1px solid var(--line2);
   transform:translateY(8px) scale(.98);transition:transform .2s var(--ease)}
 #ask.on .box{transform:none}
@@ -324,7 +335,7 @@ html:not(.live) :is(.snow,.drift,.eyes){display:none}
 #ask .btns{display:flex;gap:10px;justify-content:flex-end}
 #ask .no{height:38px;padding:0 18px;border-radius:19px;font-weight:800;font-size:13px;color:var(--muted);border:1px solid var(--line2)}
 #drop{position:fixed;inset:10px;border-radius:26px;border:2px dashed var(--acc2);background:rgba(20,10,40,.88);display:grid;place-items:center;
-  text-align:center;opacity:0;pointer-events:none;transition:opacity .15s;z-index:50}
+  text-align:center;opacity:0;pointer-events:none;transition:opacity .15s;z-index:58}
 #drop.on{opacity:1}
 #drop b{font-size:24px;font-weight:900;display:block}#drop span{color:var(--muted);font-weight:600;margin-top:8px;display:block}
 
@@ -403,11 +414,6 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
         <span class="q">?<span class="tip">Выключено: крестик прячет окно в трей, телефон остаётся подключён. Включено: Nyx выходит совсем, и телефон отключится, пока не запустишь Nyx снова.</span></span></div>
         <div class="rs">Иначе крестик просто прячет окно в трей</div></div>
       <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Кнопка ✕ закрывает Nyx полностью" id="sw-close"></button>
-    </div>
-    <div class="row" id="row-fans" style="display:none">
-      <div><div class="rt">Профили ноутбука с телефона</div>
-        <div class="rs">Тихий, обычный и производительность, как в OMEN Gaming Hub. Windows один раз спросит разрешение</div></div>
-      <button type="button" class="sw ml" role="switch" aria-checked="false" aria-label="Профили ноутбука с телефона" id="sw-fans"></button>
     </div>
     <div class="sec">Доступ не из дома</div>
     <div class="row">
@@ -533,7 +539,8 @@ html:lang(en) #fun{display:none!important}      /* раздел с котика�
 <div id="ask"><div class="box"><h3 id="ask-t"></h3><div class="sub2" id="ask-s"></div><div class="files" id="ask-f"></div>
   <div class="btns"><button class="no" id="ask-no"></button><button class="btn" id="ask-yes"></button></div></div></div>
 <div id="drop"><div><b>Отпусти — отправлю на телефон</b><span>Файл появится в Nyx на телефоне, в «Файлах»</span></div></div>
-<div id="news" role="dialog" aria-labelledby="news-t"><b id="news-t"></b><ul id="news-l"></ul><button class="btn" id="news-ok">Понятно</button></div>
+<div id="news" role="dialog" aria-modal="true" aria-labelledby="news-t"><div class="box" tabindex="-1"><svg class="cat" viewBox="200 90 850 1070" fill="none" aria-hidden="true"><use href="#e-cat"/></svg>
+  <h3 id="news-t"></h3><ul id="news-l"></ul><button class="btn" id="news-ok">Понятно</button></div></div>
 <div id="toast"></div>
 
 <script>
@@ -760,7 +767,7 @@ window.nyxClose = () => {
 $('w-min').onclick = () => tell('min');
 $('w-x').onclick = () => tell('close');
 // тянуть окно можно за всю шапку, кроме кнопок, логотипа (там пасхалка) и лампочек
-addEventListener('pointerdown', (e) => { if (e.button === 0 && e.clientY < 76 && !e.target.closest('button,#eye,#logo,.bulb,.peek,#ask')) tell('drag'); });
+addEventListener('pointerdown', (e) => { if (e.button === 0 && e.clientY < 76 && !e.target.closest('button,#eye,#logo,.bulb,.peek,#ask,#news .box')) tell('drag'); });
 let clickAt = null;
 addEventListener('pointerdown', (e) => { clickAt = [e.clientX, e.clientY]; }, true);
 addEventListener('keydown', () => { clickAt = null; }, true);
@@ -889,8 +896,10 @@ function askBox({ title, sub, files, yes, no }) {
   $('ask-f').innerHTML = files.map((f) => `<div><span title="${esc(f.name)}">${esc(short(f.name))}</span><small>${f.size != null ? fmtSize(f.size) : ''}</small></div>`).join('');
   $('ask-yes').textContent = yes; $('ask-no').textContent = no;
   $('ask').classList.add('on');
+  const over = $('news').classList.contains('on');      // вопрос лёг поверх «Что нового»: клавиши — ему
+  if (over) { $('news').inert = true; $('ask-no').focus(); }
   return new Promise((res) => {
-    const done = (v) => { $('ask').classList.remove('on'); $('ask-yes').onclick = $('ask-no').onclick = null; askBusy = null; res(v); };
+    const done = (v) => { $('ask').classList.remove('on'); if (over) { $('news').inert = false; $('news').firstElementChild.focus({ preventScroll: true }); } $('ask-yes').onclick = $('ask-no').onclick = null; askBusy = null; res(v); };
     askBusy = done;
     $('ask-yes').onclick = () => done(true);
     $('ask-no').onclick = () => done(false);
@@ -938,6 +947,7 @@ $('fun').onclick = () => go('fun');
 $('back').onclick = () => go('main');
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && askBusy) { askBusy(false); return; }
+  if (e.key === 'Escape' && $('news').classList.contains('on')) { $('news-ok').click(); return; }
   if (e.key === 'Escape' && document.body.dataset.view !== 'main') go('main');
 });
 
@@ -1501,7 +1511,6 @@ async function refresh(ready) {
   root.classList.toggle('glass', s.glass && glassOk); setSwitch($('sw-glass'), s.glass && glassOk);
   if (root.classList.contains('live') !== s.live_bg) Night.live(s.live_bg); setSwitch($('sw-live'), s.live_bg);
   for (const b of $('lang').children) b.setAttribute('aria-checked', String(b.dataset.v === s.lang));
-  $('row-fans').style.display = s.fans ? '' : 'none'; if (!$('sw-fans').disabled) setSwitch($('sw-fans'), !!s.fans?.ready);
   setSwitch($('sw-auto'), s.autostart); setSwitch($('sw-notify'), s.notify_new_device);
   setSwitch($('sw-min'), s.minimize_to_tray); setSwitch($('sw-close'), s.close_quits); setSwitch($('sw-drives'), s.phone_drives);
   for (const k of ALLOW) setSwitch($('sw-a-' + k), !s.denied.includes(k));
@@ -1523,38 +1532,50 @@ async function refresh(ready) {
 }
 
 // ---------- обновления ----------
-const note = (s) => { const [ru, en] = s.split(' ⇒ '); return LANG === 'en' && en ? en : ru; };     // «что нового» приходит на двух языках
+// пункт «что нового»: «🖥 Заголовок. Пояснение ⇒ 🖥 Title. Explanation»; то же на телефоне (app/src/news.js)
+function newsItem(line) {
+  const [ru, en] = line.split(' ⇒ '), s = ((LANG === 'en' && en) || ru).trim();
+  const gap = s.indexOf(' '), has = gap > 0 && !/[\p{L}\p{N}]/u.test(s.slice(0, gap));
+  const body = has ? s.slice(gap + 1).trim() : s, dot = body.indexOf('. ');
+  return { icon: has ? s.slice(0, gap).replace(/\uFE0F?$/, '\uFE0F') : '✨', title: dot < 0 ? body : body.slice(0, dot), text: dot < 0 ? '' : body.slice(dot + 2).trim() };
+}
+let newsRead = '';         // закрыли; ответ, ушедший раньше, не откроет окно снова
+function newsOpen(on) {
+  $('news').classList.toggle('on', on); document.body.classList.toggle('news', on);
+  for (const e of [document.querySelector('main'), ...$('head').children]) if (!e.matches('.win')) e.inert = on;    // Tab не уходит под окно
+  if (on && !askBusy) $('news').firstElementChild.focus({ preventScroll: true });
+}
+const newsRow = (n) => {
+  const { icon, title, text } = newsItem(n), el = (tag, t) => Object.assign(document.createElement(tag), { textContent: t });
+  const li = document.createElement('li'), body = document.createElement('div'), i = el('i', icon);
+  i.ariaHidden = 'true'; body.append(el('b', title)); if (text) body.append(el('span', text));
+  li.append(i, body); return li;
+};
 function showUpdate(u) {
   setSwitch($('sw-upd'), u.auto);
   set($('upd-v'), T('Версия {0}', u.version));
-  const text = { check: T('Проверяю…'), found: T('Вышла версия {0}: {1}', u.new, (u.notes || []).map(note).join('. ')), load: T('Скачиваю {0}: {1}%', u.new, u.percent),
+  const text = { check: T('Проверяю…'), found: T('Вышла версия {0}: {1}', u.new, (u.notes || []).map((n) => newsItem(n).title).join(', ')), load: T('Скачиваю {0}: {1}%', u.new, u.percent),
     ready: u.auto ? T('Версия {0} готова, поставлю, когда не помешаю', u.new) : T('Версия {0} готова', u.new), install: T('Обновляю, Nyx сейчас перезапустится') };
   set($('upd-s'), !u.on ? fromPc(u.why) : (u.error && fromPc(u.error)) || text[u.phase] || (u.failed ? T('Версия {0} не запустилась, поэтому работает прежняя', u.failed) : T('Новых версий пока нет')));
   const go = $('upd-go'), has = u.phase === 'found' || u.phase === 'ready';
   go.dataset.do = has ? 'install' : 'check'; set(go, has ? T('Обновить') : T('Проверить')); go.disabled = !u.on || ['check', 'load', 'install'].includes(u.phase);
   $('gear').classList.toggle('new', u.on && has && !u.auto);
-  if (u.news && !$('news').classList.contains('on')) {
-    set($('news-t'), T('Nyx обновился до {0}', u.news.version));
-    $('news-l').replaceChildren(...u.news.notes.map((n) => Object.assign(document.createElement('li'), { textContent: note(n) })));
-  }
-  $('news').classList.toggle('on', !!u.news);
+  if (u.news && u.news.version !== newsRead && !$('news').classList.contains('on')) {
+    set($('news-t'), T('Что нового в Nyx {0}', u.news.version));
+    $('news-l').replaceChildren(...u.news.notes.map(newsRow));
+    newsOpen(true);
+  } else if (!u.news && $('news').classList.contains('on')) newsOpen(false);
 }
 $('upd-go').onclick = async () => {
   try { await call('/api/local/update/' + ($('upd-go').dataset.do), {}); setTimeout(refresh, 150); } catch (e) { toast(e.message, true); }
 };
-$('news-ok').onclick = async () => { $('news').classList.remove('on'); try { await call('/api/local/update/seen', {}); refresh(); } catch (e) { toast(e.message, true); } };
+$('news-ok').onclick = async () => { newsRead = st.update?.news?.version || ''; newsOpen(false); try { await call('/api/local/update/seen', {}); refresh(); } catch (e) { toast(e.message, true); } };
 
 // ---------- настройки ----------
 $('sw-auto').onclick = async () => {
   const on = !$('sw-auto').classList.contains('on'); setSwitch($('sw-auto'), on);
   try { await call('/api/local/settings', { autostart: on }); toast(on ? T('Nyx будет запускаться с Windows') : T('Автозапуск выключен')); }
   catch (e) { setSwitch($('sw-auto'), !on); toast(e.message, true); }
-};
-$('sw-fans').onclick = async () => {
-  const b = $('sw-fans'), on = !b.classList.contains('on'); b.disabled = true; setSwitch(b, on);      // пока Windows спрашивает разрешение
-  try { await call('/api/local/fans', { on }); toast(on ? T('Профили теперь есть в телефоне') : T('Профили убраны')); }
-  catch (e) { setSwitch(b, !on); toast(e.message, true); }
-  b.disabled = false; refresh();
 };
 $('sw-notify').onclick = async () => {
   const on = !$('sw-notify').classList.contains('on'); setSwitch($('sw-notify'), on);

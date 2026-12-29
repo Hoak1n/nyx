@@ -1,4 +1,4 @@
-"""Подготовить выпуск Nyx для GitHub: python tools/release.py "Что нового ⇒ What is new" …
+"""Подготовить выпуск Nyx для GitHub: python tools/release.py "🖥 Заголовок. Пояснение ⇒ 🖥 Title. Explanation" …
 Берёт target/dist/nyxd.exe (cargo build --profile dist) и ../check/new/Nyx.apk (app/scripts/build-apk.sh), кладёт в release/ шесть файлов:
 Nyx-Setup.exe, latest.json, latest.json.sig — для ПК, Nyx.apk, phone.json, phone.json.sig — для телефона. К выпуску прикладывают все шесть.
 Их прикладывают к выпуску с меткой v<версия>. Закрытый ключ — в %USERPROFILE%\\.nyx-release\\update.key, в проект он не попадает."""
@@ -44,10 +44,21 @@ def phone(tag, notes, out, key):
         open(os.path.join(out, name), "wb").write(x)
 
 
+def check(line):
+    """Строка «что нового» — на двух языках, в каждом значок, короткий заголовок и пояснение: так её разбирают окно и телефон."""
+    assert line.count(" ⇒ ") == 1 and len(line) <= 400, f"нужны два языка, русский ⇒ English, до 400 знаков: {line}"
+    for s in line.split(" ⇒ "):
+        icon, _, body = s.partition(" ")
+        title, dot, text = body.partition(". ")
+        assert icon and not any(c.isalnum() for c in icon) and dot and text and len(title) <= 40, f"нужно «значок Заголовок до 40 знаков. Пояснение»: {s}"
+
+
 if __name__ == "__main__":
     if not sys.argv[1:]:
         sys.exit(__doc__)
-    assert all(" ⇒ " in n and len(n) <= 400 for n in sys.argv[1:]), "каждая строка — на двух языках: русский ⇒ English"
+    assert len(sys.argv) <= 13, "пунктов не больше 12"
+    for n in sys.argv[1:]:
+        check(n)
     key = SigningKey(base64.b64decode(open(os.path.expanduser("~/.nyx-release/update.key")).read()))
     pub = base64.b64decode(open(os.path.join(ROOT, "res", "update.pub")).read())
     assert bytes(key.verify_key) == pub, "ключ не от этого Nyx: обновления с ним не примет ни один ПК"
