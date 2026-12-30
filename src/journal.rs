@@ -175,6 +175,7 @@ fn describe(path: &str, body: &Value, r: &Value, dev: &Value) -> Option<(String,
     match path {
         "status" if body["widget"] == true => None, // виджет спрашивает сам каждые полчаса — это не человек
         "status" => once(dev, "hello", 900.0, true).then(|| ("Телефон подключился к ПК".into(), "device")),
+        "device/leave" => (r["ok"] == true).then(|| ("Телефон отключился от ПК".into(), "device")),
         "power/lock" => k("Блокировка ПК".into(), "power"),
         "unlock/open" => (r["already"] != true).then(|| ("ПК открыт с телефона".into(), "power")),
         "power/sleep" => k("Спящий режим".into(), "power"),

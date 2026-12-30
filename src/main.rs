@@ -370,10 +370,19 @@ fn input_cmd(_: &Ctx, _: &Value, b: &Value) -> R {
     Ok(json!({"ok": true}).into())
 }
 
+/// «Отключиться от ПК» на телефоне: убираем его из списка, иначе после нового подключения он был бы там дважды.
+fn device_leave(ctx: &Ctx, dev: &Value, _: &Value) -> R {
+    let id = dev["id"].as_str().unwrap_or("");
+    let ok = ctx.auth.remove_device(&ctx.cfg, id);
+    ctx.tickets.revoke(Some(id));
+    Ok(json!({"ok": ok}).into())
+}
+
 fn handlers() -> HashMap<&'static str, Handler> {
     let mut h: HashMap<&'static str, Handler> = HashMap::new();
     h.insert("status", status);
     h.insert("history", history_get);
+    h.insert("device/leave", device_leave);
     h.insert("power/lock", power_lock);
     h.insert("power/sleep", power_sleep);
     h.insert("power/quiet", power_quiet);

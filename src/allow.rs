@@ -39,7 +39,7 @@ mod tests {
     #[test]
     fn every_command_is_covered() {
         let open = ["status", "history", "power/cancel", "files/cancel", "apps/list", "disks", "games/list", "games/done", "games/cover", "launcher/list",
-                    "launcher/icon", "plugins/list", "plugins/status", "plugins/action", "plugins/thumb", "remote/hello"];
+                    "launcher/icon", "plugins/list", "plugins/status", "plugins/action", "plugins/thumb", "remote/hello", "device/leave"];
         for p in crate::handlers().keys().copied().chain(["files/put", "screen/ws"]) {
             assert_eq!(need(p).is_none(), open.contains(&p), "{p}");
         }

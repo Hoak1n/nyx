@@ -50,6 +50,8 @@ const TABS = [
   { key: 'more', label: T('Ещё'), icon: 'more' },
 ];
 
+const LEAVE_MS = 2500;
+
 // один раз при запуске: убрать временные кадры, оставшиеся от старых версий
 cleanOldPreviews();
 onStatus(feedWidget);
@@ -128,12 +130,15 @@ export default function App() {
   const closeScreen = useCallback(() => setScreenOpen(false), []);
 
   async function forget() {
-    await clearConnection();
-    await forgetPassword();             // пароль Windows без ПК не нужен
     stopTransfers();
+    // пусть ПК уберёт телефон из своего списка; не отвечает — отключаемся и без него
+    if (conn) await Promise.race([api.leave(conn).catch(() => {}), new Promise((done) => setTimeout(done, LEAVE_MS))]);
+    connRef.current = null;             // чтобы patchConn не записал подключение обратно
     setScreenOpen(false);
     setTab('home');
     setConn(null);
+    await clearConnection();
+    await forgetPassword();             // пароль Windows без ПК не нужен
   }
 
   const peek = hasCat(season) && room >= CAT_ROOM && tab === 'home' && !homeEdit;

@@ -163,6 +163,7 @@ export const api = {
   // то же, но если экран только что спрашивал — берём его ответ, а не беспокоим ПК ещё раз
   recentStatus: async (conn, age = 12000) => (lastStatus && lastStatus.pk === conn.pcPk && Date.now() - lastStatus.at < age
     ? lastStatus.st : api.status(conn)),
+  leave: (conn) => call(conn, 'device/leave'),
   remoteHello: (conn, id) => call(conn, 'remote/hello', { id }),
   history: (conn, range = 600) => call(conn, 'history', { range }),
   // заодно запоминаем, куда ПК складывает файлы (inbox) и принимает ли их без вопроса (auto_accept)
