@@ -273,10 +273,13 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     && (tiles.includes('music') || (tiles.includes('buttons') && buttons.some((k) => k === 'play' || k === 'mute'))));
   const press = (what) => async () => {
     try {
-      const r = await media.send(what);
-      if (what === 'mute') showToast(r.muted ? T('Звук выключен') : T('Звук включён'));
+      // кнопка глушит весь ПК, а не только плеер; старый Nyx так и делает на mute
+      const all = what === 'mute' && (media.m || await api.media(conn)).pc_muted !== undefined;
+      const r = await media.send(all ? 'mute_pc' : what);
+      if (what === 'mute') showToast(r.pc_muted ?? r.muted ? T('Звук выключен') : T('Звук включён'));
     } catch (e) { showToast(e.message); }
   };
+  const silent = media.m?.pc_muted ?? media.m?.muted;
   const act = { lock: canOpen ? openPc : askLock, sleep: askSleep, dark: toggleDark, quiet: toggleQuiet, calm: toggleCalm, shot: takeScreenshot, off: askShutdown, play: press('play'), mute: press('mute'),
                 files: onOpenFiles, steam: () => run((c) => api.openApp(c, 'steam')) };
 
@@ -288,7 +291,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     if (k === 'dark' && status?.dark) return ['monitor', T('Вкл. экран')];
     if (k === 'quiet' && status?.quiet) return ['quiet', T('Вернуть ПК')];
     if (k === 'calm' && status?.calm) return ['fan', T('Вернуть скорость')];
-    if (k === 'mute' && media.m?.muted) return ['sound', T('Вкл. звук')];
+    if (k === 'mute' && silent) return ['sound', T('Вкл. звук')];
     return [BUTTONS[k].icon, BUTTONS[k].short || BUTTONS[k].name];
   };
 
@@ -314,7 +317,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     buttons: () => (buttons.length ? (
       <View style={s.btns}>
         {buttons.map((k) => (
-          <Btn key={k} icon={face(k)[0]} label={face(k)[1]} color={k === 'off' ? C.danger : (k === 'mute' && media.m?.muted) || (k === 'calm' && status?.calm) ? C.accent2 : undefined}
+          <Btn key={k} icon={face(k)[0]} label={face(k)[1]} color={k === 'off' ? C.danger : (k === 'mute' && silent) || (k === 'calm' && status?.calm) ? C.accent2 : undefined}
                wide={100 / Math.min(buttons.length, perRow)} dim={denied(needOf(k))} onPress={guard(needOf(k), act[k])} />
         ))}
       </View>

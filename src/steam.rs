@@ -210,6 +210,26 @@ pub fn by_folder(dir: &str) -> Option<(Value, Value)> {
     games().iter().find(|g| g["dir"].as_str().is_some_and(|d| d.eq_ignore_ascii_case(dir))).map(|g| (g["id"].clone(), g["name"].clone()))
 }
 
+fn playtime_in(vdf: &str, appid: u64) -> Option<u64> {
+    Regex::new(&format!(r#""{appid}"\s*\{{[^{{}}]*?"Playtime"\s+"(\d+)""#)).ok()?.captures(vdf)?[1].parse().ok()
+}
+
+/// Сколько минут всего наиграно, по записям Steam для того, кто сейчас в него вошёл. Раз в 5 минут: файл большой, а меняется редко.
+pub fn playtime(appid: u64) -> Option<u64> {
+    type Seen = Option<(Instant, u64, Option<u64>)>;
+    static SEEN: Mutex<Seen> = Mutex::new(None);
+    let mut seen = lk(&SEEN);
+    if let Some((at, id, n)) = *seen && id == appid && at.elapsed() < Duration::from_secs(300) {
+        return n;
+    }
+    let n = (|| {
+        let user: u32 = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Software\Valve\Steam\ActiveProcess").ok()?.get_value("ActiveUser").ok()?;
+        playtime_in(&read(&steam_dir()?.join("userdata").join(user.to_string()).join("config").join("localconfig.vdf")), appid)
+    })();
+    *seen = Some((Instant::now(), appid, n));
+    n
+}
+
 pub fn game_name() -> Option<String> {
     running_games().into_iter().next()
 }
@@ -238,6 +258,12 @@ mod tests {
         assert!(!d.settled(&apps(&[(1, 4), (2, 1030)]))); // следом началась другая
         assert!(!d.settled(&apps(&[(1, 4), (2, 6)])));
         assert!(d.settled(&apps(&[(1, 4), (2, 4)])));
+    }
+
+    #[test]
+    fn playtime_is_of_the_right_game() {
+        let v = "\"apps\"\n{\n\"92\"\n{\n\"cloud\"\n{\n\"x\"\t\"1\"\n}\n}\n\"920\"\n{\n\"LastPlayed\"\t\t\"17\"\n\"Playtime\"\t\t\"350\"\n}\n\"20\"\n{\n\"Playtime\"\t\t\"5\"\n}\n}";
+        assert_eq!((playtime_in(v, 920), playtime_in(v, 20), playtime_in(v, 92), playtime_in(v, 1)), (Some(350), Some(5), None, None));
     }
 
     #[test]

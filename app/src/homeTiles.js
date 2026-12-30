@@ -7,7 +7,7 @@ export const TILES = {
   temps: { icon: 'pulse', name: T('Температура и нагрузка') },
   cat: { icon: 'cat', name: T('Котик'), about: T('Показывает, как дела у ПК') },
   music: { icon: 'music', name: T('Музыка'), about: T('Что играет, пауза и громкость') },
-  game: { icon: 'game', name: T('Сейчас в игре'), about: T('Обложка, время в игре и температура') },
+  game: { icon: 'game', name: T('Сейчас в игре'), about: T('Обложка и сколько наиграно') },
   favs: { icon: 'star', name: T('Любимые игры и программы'), about: T('Запуск одним нажатием') },
   chart: { icon: 'pulse', name: T('График температуры'), about: T('За последний час') },
   storage: { icon: 'drive', name: T('Память и диски'), about: T('Сколько занято и свободно') },

@@ -339,6 +339,10 @@ Steam докачал игру ⇒ Steam finished a download
 {0} и ещё {1} ⇒ {0} and {1} more
 {0} мин ⇒ {0} min
 {0} ч {1} мин ⇒ {0} h {1} min
+{0} ч ⇒ {0} h
+Этот раз ⇒ This session
+За сегодня ⇒ Today
+Всего ⇒ Total
 Без звука ⇒ Mute
 Болеет за тебя ⇒ Cheering for you
 Быстрые кнопки ⇒ Quick buttons
@@ -375,7 +379,7 @@ Steam докачал игру ⇒ Steam finished a download
 Настроить главный экран ⇒ Edit home screen
 Не больше {0} ⇒ No more than {0}
 Ничего не играет ⇒ Nothing is playing
-Обложка, время в игре и температура ⇒ Cover, play time and temperature
+Обложка и сколько наиграно ⇒ Cover and play time
 Ой, ПК горячий! ⇒ Ouch, the PC is hot!
 Оперативная память ⇒ RAM
 ПК усердно работает ⇒ The PC is working hard
@@ -398,6 +402,7 @@ Steam докачал игру ⇒ Steam finished a download
 Стоят в том порядке, в котором их включить ⇒ They appear in the order you turn them on
 Температура за час ⇒ Temperature, last hour
 Температура и нагрузка ⇒ Temperature and load
+Громкость всего ПК ⇒ PC volume
 Что играет, пауза и громкость ⇒ What is playing, pause and volume
 Что стоит на главной и в каком порядке ⇒ What is on the home screen and in what order
 выше ⇒ up

@@ -135,6 +135,7 @@ Nyx будет в трее сразу после включения ПК ⇒ Nyx
 Ты знаешь, что можно просто работать? ⇒ You know you could just be working?
 Мне снятся лампочки 😵 ⇒ I see bulbs in my dreams 😵
 С Новым годом! 🎆 ⇒ Happy New Year! 🎆
+С Новым годом! ⇒ Happy New Year!
 ещё не заходил ⇒ never connected
 ● В сети ⇒ ● Online
 {0} мин назад ⇒ {0} min ago

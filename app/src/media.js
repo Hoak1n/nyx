@@ -22,12 +22,12 @@ export default function useMedia(conn, every, on) {
   usePoll(load, every, on);
   useEffect(() => () => clearTimeout(later.current), []);
 
-  // ответ ПК — новое состояние; не вышло — ошибка летит тому, кто нажал
-  const send = useCallback(async (what, v) => {
+  // own — показывали громкость плеера, а не всего ПК. Ответ ПК — новое состояние; не вышло — ошибка летит тому, кто нажал
+  const send = useCallback(async (what, v, own) => {
     const q = seq.current, n = ++q.n;
     q.wait += 1;
     try {
-      const r = await api.mediaCmd(conn, what, v);
+      const r = await api.mediaCmd(conn, what, v, own);
       if (n === q.n) { setM(r); setError(''); }
       return r;
     } finally {

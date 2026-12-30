@@ -162,7 +162,7 @@ fn media_get(_: &Ctx, _: &Value, _: &Value) -> R {
 }
 
 fn media_cmd(_: &Ctx, _: &Value, b: &Value) -> R {
-    media::cmd(str_arg(b, "do", 10, false)?, b["v"].as_f64()).map(Reply::Json).map_err(|e| ApiErr::new(409, e))
+    media::cmd(str_arg(b, "do", 10, false)?, b["v"].as_f64(), b["own"] == true).map(Reply::Json).map_err(|e| ApiErr::new(409, e))
 }
 
 fn media_art(_: &Ctx, _: &Value, b: &Value) -> R {

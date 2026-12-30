@@ -167,12 +167,29 @@ fn events(flags: impl Iterator<Item = bool>) -> u32 {
     n
 }
 
-/// Игра, которая идёт прямо сейчас: {id, name, mins}. По последнему замеру — процессы заново не перебираем.
+/// Сколько секунд играли в dir начиная с from.
+fn played(games: &VecDeque<(i64, i64, String)>, dir: &str, from: i64) -> i64 {
+    games.iter().filter(|g| g.2 == dir).map(|g| (g.1 - g.0.max(from)).max(0)).sum()
+}
+
+/// Когда на этом ПК начался сегодняшний день.
+fn midnight() -> i64 {
+    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    now() - (t.wHour as i64 * 3600 + t.wMinute as i64 * 60 + t.wSecond as i64)
+}
+
+/// Игра, которая идёт прямо сейчас: {id, name, mins, today, total}; today и total — тоже минуты, total без этого раза (null — Steam не сказал).
+/// По последнему замеру — процессы заново не перебираем.
 pub fn game_now() -> Value {
-    let last = lk(&H).games.back().filter(|g| now() - g.1 <= 2 * STEP_S + 5).cloned();
-    let Some((since, _, dir)) = last else { return Value::Null };
+    let (since, dir, today) = {
+        let h = lk(&H);
+        let Some((since, _, dir)) = h.games.back().filter(|g| now() - g.1 <= 2 * STEP_S + 5).cloned() else { return Value::Null };
+        let today = played(&h.games, &dir, midnight());
+        (since, dir, today)
+    };
     let (id, name) = crate::steam::by_folder(&dir).unwrap_or((Value::Null, json!(dir)));
-    json!({"id": id, "name": name, "mins": (now() - since).max(0) / 60})
+    let total = id.as_u64().and_then(crate::steam::playtime);
+    json!({"id": id, "name": name, "mins": (now() - since).max(0) / 60, "today": today / 60, "total": total})
 }
 
 pub fn get(range_s: i64) -> Value {
@@ -195,4 +212,15 @@ pub fn get(range_s: i64) -> Value {
     let [t, cpu, gpu, cl, gl, cc, gc] = cols;
     json!({"t": t, "cpu": cpu, "gpu": gpu, "cpu_load": cl, "gpu_load": gl, "cpu_clock": cc, "gpu_clock": gc,
            "step": STEP_S * k as i64, "range": range_s, "games": games, "throttle": throttle})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn today_counts_only_after_midnight() {
+        let g: VecDeque<(i64, i64, String)> = [(0, 50, "a"), (90, 130, "a"), (140, 150, "b"), (200, 230, "a")].map(|(x, y, n)| (x, y, n.to_string())).into();
+        assert_eq!(played(&g, "a", 100), 60);
+    }
 }

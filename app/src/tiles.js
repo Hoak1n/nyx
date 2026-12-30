@@ -13,7 +13,7 @@ import { PressScale } from './motion';
 import { useMediaArt } from './pcImages';
 import { getPrefs } from './prefs';
 import { loadData, saveData } from './storage';
-import { C, F, tempColor } from './theme';
+import { C, F } from './theme';
 import usePoll, { keep } from './usePoll';
 import Volume from './Volume';
 
@@ -83,9 +83,9 @@ export const CatTile = memo(function CatTile({ online, status }) {
 export const MusicTile = memo(function MusicTile({ conn, media, off, onToast }) {
   const { m, error, send: ask } = media;
   const art = useMediaArt(conn, m?.art);
-  const send = (what) => ask(what).catch((e) => onToast(e.message));
-  const setVol = useCallback((v) => ask('volume', v), [ask]);
-  const vol = m?.volume;
+  const send = (what) => ask(what, undefined, m?.own).catch((e) => onToast(e.message));
+  const own = m?.own, vol = m?.volume;
+  const setVol = useCallback((v) => ask('volume', v, own), [ask, own]);
 
   if (off) return <Off title={T('Музыка')} />;
   if (!m) return <Tile title={T('Музыка')}><Note text={error || T('Загружаю…')} /></Tile>;
@@ -113,6 +113,8 @@ export const MusicTile = memo(function MusicTile({ conn, media, off, onToast }) 
           {btn('next', T('Следующий трек'), () => send('next'), !!m.next)}
         </View>
       ) : null}
+      {/* ничего не играет или на ПК старый Nyx — ползунок меняет звук всего ПК, об этом и пишем */}
+      {vol != null && !m.own && <Text style={s.sub}>{T('Громкость всего ПК')}</Text>}
       {vol != null && (
         <View style={s.row}>
           {btn(m.muted ? 'mute' : 'sound', m.muted ? T('Включить звук') : T('Без звука'), () => send('mute'))}
@@ -125,6 +127,7 @@ export const MusicTile = memo(function MusicTile({ conn, media, off, onToast }) 
 
 // ---------- сейчас в игре ----------
 const playTime = (min) => (min < 60 ? T('{0} мин', min) : T('{0} ч {1} мин', Math.floor(min / 60), min % 60));
+const hours = (min) => (min < 600 ? playTime(min) : T('{0} ч', Math.round(min / 60)));
 export const GameTile = memo(function GameTile({ conn, status }) {
   const g = status?.game;
   if (status && g === undefined) return <Tile title={T('Сейчас в игре')}><Note text={T('Обнови Nyx на ПК, чтобы это заработало')} /></Tile>;
@@ -135,11 +138,9 @@ export const GameTile = memo(function GameTile({ conn, status }) {
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={s.sub}>{T('Сейчас в игре')}</Text>
         <Text style={s.big} numberOfLines={2}>{g.name}</Text>
-        <Text style={s.sub}>{playTime(g.mins)}</Text>
-        <View style={s.temps}>
-          <Text style={s.sub}>{T('ЦП')} <Text style={[s.num, { color: tempColor(status.cpu?.temp, 'cpu') }]}>{deg(status.cpu?.temp)}</Text></Text>
-          <Text style={s.sub}>{T('ГП')} <Text style={[s.num, { color: tempColor(status.gpu?.temp, 'gpu') }]}>{deg(status.gpu?.temp)}</Text></Text>
-        </View>
+        <Text style={s.sub}>{T('Этот раз')} <Text style={s.num}>{playTime(g.mins)}</Text></Text>
+        {g.today > g.mins ? <Text style={s.sub}>{T('За сегодня')} <Text style={s.num}>{playTime(g.today)}</Text></Text> : null}
+        {g.total != null ? <Text style={s.sub}>{T('Всего')} <Text style={s.num}>{hours(g.total + g.mins)}</Text></Text> : null}
       </View>
     </View>
   );

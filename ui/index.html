@@ -252,8 +252,8 @@ main{position:relative;height:calc(100% - 76px)}
   transition:opacity .2s,transform .25s cubic-bezier(.3,1.5,.5,1)}
 .fixer.right .say{left:auto;right:52px;border-radius:12px 12px 3px 12px;transform-origin:100% 100%}
 .say.on{opacity:1;transform:scale(1)}
-.fw{position:fixed;width:6px;height:6px;border-radius:50%;z-index:18;pointer-events:none;animation:burst 1.4s ease-out forwards}
-@keyframes burst{to{transform:translate(var(--x),var(--y));opacity:0}}
+#salute{position:fixed;inset:0;width:100%;height:100%;z-index:58;pointer-events:none;background:rgba(6,3,14,.93);opacity:0;transition:opacity .9s}
+#salute.on{opacity:1;pointer-events:auto}
 @keyframes float{50%{transform:translateY(-8px)}}
 .fun-t{font-weight:900;font-size:24px;margin-top:8px}
 
@@ -305,7 +305,8 @@ html:not(.live) :is(.snow,.drift,.eyes){display:none}
 .lhead{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;font-weight:600}
 .lhead span{flex:1}
 .llist{flex:1;overflow:auto;min-height:0;padding-right:6px}
-.lday{position:sticky;top:0;z-index:1;padding:8px 2px 6px;background:#130D24;color:var(--muted);font-weight:900;font-size:13px}
+.lday{width:fit-content;margin:10px 0 8px;padding:3px 11px;border:1px solid var(--line2);border-radius:13px;background:var(--card3);color:var(--text);font-weight:800;font-size:12.5px}
+.lday:first-child{margin-top:0}
 .le{display:grid;grid-template-columns:46px 10px 1fr auto;align-items:center;gap:10px;padding:9px 12px;border-radius:14px;
   background:var(--card2);margin-bottom:6px;font-size:13.5px}
 .le time{color:var(--dim);font-weight:700;font-variant-numeric:tabular-nums}
@@ -760,7 +761,9 @@ const Night = (() => {
 })();
 
 // ---------- окно открывается и закрывается (анимация — Curl) ----------
+let openedAt = 0;
 window.nyxOpen = () => {
+  openedAt = performance.now();
   Curl.stop(); root.classList.add('open'); season();
   Night.asleep = true; Night.stir(Night.AWAKE); refresh();
   if (calm) tell('opened'); else Curl.open(() => tell('opened'));
@@ -1208,15 +1211,9 @@ function season() {
   const d = new Date(), m = d.getMonth() + 1, day = d.getDate(), winter = m === 12 && day >= 20 || m === 1 && day <= 15;
   Eyes.show(!winter);
   if (calm || winter === document.body.classList.contains('winter')) return;
-  if (winter) newYear(d, m);
+  if (winter) { Night.winter(); garland(); }                       // салют — отдельно, см. salute()
   else { broken.length = 0; for (const x of document.querySelectorAll('.snow,.garland')) x.remove(); document.body.classList.remove('winter'); Night.run(); }
   Drift.show(winter);
-}
-// Новый год: гирлянда по верху окна (вместе со снегом), а в 00:00 31→1 — салют
-function newYear(d, m) {
-  Night.winter(); garland();
-  const midnight = new Date(d.getFullYear() + (m === 12 ? 1 : 0), 0, 1).getTime() - Date.now();
-  if (midnight > 0 && midnight < 2 ** 31 - 1) setTimeout(fireworks, midnight);
 }
 // Гирлянда: провод провисает дугами, в нижних точках висят лампочки.
 // Мышка задевает лампочку — она качается (маятник с затуханием); клик — лопается, котик вкручивает новую.
@@ -1403,18 +1400,187 @@ async function fixerRun() {
   if (broken.length) { fixerBusy = true; setTimeout(fixerRun, 300); }   // пока уходил, опять что-то лопнуло
 }
 
-function fireworks() {
-  const colors = ['#F472B6', '#FDE68A', '#7CF0BD', '#A78BFA', '#60A5FA', '#fff'];
-  for (let k = 0; k < 9; k++) setTimeout(() => {
-    const x = 10 + Math.random() * 80, y = 10 + Math.random() * 45, col = pick(colors);
-    for (let i = 0; i < 26; i++) {
-      const p = document.createElement('i'), a = (i / 26) * Math.PI * 2, r = 60 + Math.random() * 50;
-      p.className = 'fw'; p.style.cssText = `left:${x}%;top:${y}%;background:${col};box-shadow:0 0 6px ${col};`
-        + `--x:${(Math.cos(a) * r).toFixed(0)}px;--y:${(Math.sin(a) * r).toFixed(0)}px`;
-      document.body.appendChild(p); setTimeout(() => p.remove(), 1500);
+// ---------- новогодний салют ----------
+// Ракеты с искрами, разные взрывы (шар, кольцо, золотая ива, треск, сердце, лапка), котик Nyx, год из искр с фонтанами и финал. Щелчок убирает.
+// Каждый кадр считается по прошедшему времени, поэтому на любом мониторе одинаково; спрятали окно — салют ждёт.
+const Salute = (() => {
+  const COLORS = [[244, 114, 182], [253, 224, 130], [124, 240, 189], [180, 150, 255], [110, 175, 255], [255, 120, 110]], GOLD = [255, 205, 110], PINK = [255, 110, 170];
+  const CAT_AT = 9.6, YEAR_AT = 13.4, YEAR_OFF = 19.8, END = 25.5, G = 62;
+  const rnd = (a, b) => a + Math.random() * (b - a), any = (l) => l[Math.floor(Math.random() * l.length)];
+  let cv = null, c, glow, gc, shake, W, H, t, last, raf = 0, sparks, rockets, flashes, plan, year;
+  const spark = (x, y, vx, vy, col, life, o) => sparks.push({ x, y, vx, vy, col, life, age: 0, drag: 1.5, g: G, size: 1.7, tail: .07, ...o });
+  // фигуры: точки контура примерно от -1 до 1
+  const heart = () => Array.from({ length: 64 }, (_, i) => { const a = i / 64 * 2 * Math.PI; return [Math.sin(a) ** 3, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16]; });
+  const paw = () => [[0, .42, .5, .4, 34], [-.72, -.12, .2, .27, 15], [-.27, -.58, .2, .28, 15], [.27, -.58, .2, .28, 15], [.72, -.12, .2, .27, 15]]
+    .flatMap(([x, y, a, b, n]) => Array.from({ length: n }, (_, i) => [x + a * Math.cos(i / n * 2 * Math.PI), y + b * Math.sin(i / n * 2 * Math.PI)]));
+  // мордочка с логотипа: точки вдоль её линий
+  function catShape() {
+    const out = [];
+    for (const [id, n, col] of [['e-head', 150, [255, 150, 250]], ['e-in1', 34, [200, 90, 255]], ['e-in2', 34, [200, 90, 255]], ['e-e1', 30, [255, 235, 160]], ['e-e2', 30, [255, 235, 160]]]) {
+      const p = $(id), len = p.getTotalLength(), flip = id === 'e-in2' || id === 'e-e2';
+      for (let i = 0; i < n; i++) { const q = p.getPointAtLength(i / n * len); out.push([((flip ? 1250 - q.x : q.x) - 625) / 480, (q.y - 640) / 480, col]); }
     }
-  }, k * 450);
-  toast(T('С Новым годом! 🎆'));
+    return out;
+  }
+  // та же точка подушечки, но ближе к её середине
+  const inPaw = (x, y, q) => { const [cx, cy] = y > .01 ? [0, .42] : [Math.abs(x) > .5 ? Math.sign(x) * .72 : Math.sign(x) * .27, Math.abs(x) > .5 ? -.12 : -.58]; return [cx + (x - cx) * q, cy + (y - cy) * q]; };
+  function burst(x, y, kind, k = 1) {
+    const col = any(COLORS), col2 = any(COLORS), S = Math.min(W, H) / 620 * k;
+    shake = Math.max(shake, 5 * k);
+    flashes.push({ x, y, r: 330 * S, age: 0, col: kind === 'willow' ? GOLD : kind === 'heart' ? PINK : col });
+    if (kind === 'heart' || kind === 'paw') {
+      for (const q of kind === 'heart' ? [1, .72, .44] : [1, .5]) for (const [px, py] of (kind === 'heart' ? heart() : paw())) {
+        const [cx, cy] = kind === 'heart' ? [px * q, py * q] : inPaw(px, py, q);
+        spark(x, y, cx * 270 * S, cy * 270 * S, q === 1 ? (kind === 'heart' ? PINK : col) : q > .6 ? [255, 160, 205] : [255, 225, 240], rnd(2, 2.5), { drag: 1.9, g: 16, size: 2.5, tail: .03, blink: q < 1 });
+      }
+      return;
+    }
+    if (kind === 'cat') {
+      for (const [px, py, c2] of catShape()) spark(x, y, px * 330 * S, py * 330 * S, c2, rnd(2.9, 3.3), { drag: 1.6, g: 7, size: 2.6, tail: .02 });
+      return;
+    }
+    if (kind === 'crackle') {
+      // каждая искра сама взрывается
+      for (let i = 0; i < 46; i++) { const a = rnd(0, 2 * Math.PI), v = 330 * S * Math.sqrt(rnd(.08, 1)); spark(x, y, Math.cos(a) * v, Math.sin(a) * v, col, rnd(.75, 1.25), { size: 2.2, tail: .12, pop: col2 }); }
+      return;
+    }
+    if (kind === 'ring') {
+      const tilt = rnd(-.6, .6), flat = rnd(.3, .55);
+      for (let i = 0; i < 56; i++) {
+        const a = i / 56 * 2 * Math.PI, u = Math.cos(a) * 290 * S, v = Math.sin(a) * 290 * S * flat;
+        spark(x, y, u * Math.cos(tilt) - v * Math.sin(tilt), u * Math.sin(tilt) + v * Math.cos(tilt), col2, rnd(1.3, 1.6), { size: 2 });
+      }
+    }
+    const willow = kind === 'willow', n = willow ? 190 : kind === 'ring' ? 110 : 250;
+    for (let i = 0; i < n; i++) {
+      // равномерно по шару, а не по кругу: середина тоже заполнена
+      const z = rnd(-1, 1), a = rnd(0, 2 * Math.PI), q = Math.sqrt(1 - z * z), inner = !willow && i % 5 < 2, v = (willow ? 260 : kind === 'ring' ? 150 : inner ? 190 : 350) * S * rnd(.88, 1.04);
+      spark(x, y, Math.cos(a) * q * v, Math.sin(a) * q * v, willow ? GOLD : inner ? col2 : col, willow ? rnd(2.4, 3.6) : rnd(1.4, 2.2),
+        willow ? { drag: 1.1, g: 74, tail: .26, size: 1.6, blink: 1 } : { blink: i % 3 === 0, size: 2, tail: .1 });
+    }
+  }
+  function rocket(x, y, kind, k, from) {
+    const T = rnd(.8, 1.05), x0 = from ? from * W : x + rnd(-60, 60);
+    rockets.push({ x: x0, y: H + 8, vx: (x - x0) / T, vy: 2 * (y - H - 8) / T, a: -2 * (y - H - 8) / (T * T), T, age: 0, kind, k });
+  }
+  function program() {
+    const l = [], add = (at, x, y, kind, k) => l.push({ at, x, y, kind, k });
+    add(.3, .5, .34, 'ball', 1.15); add(1, .1, .42, 'ball', .7); add(1.1, .24, .3, 'ring'); add(1.6, .77, .28, 'ball'); add(2.4, .4, .26, 'willow', 1.1); add(3, .66, .4, 'heart');
+    add(3.4, .14, .26, 'ring', .8); add(3.8, .17, .36, 'ball'); add(4.1, .84, .34, 'ring'); add(4.4, .32, .22, 'crackle'); add(4.8, .5, .3, 'paw', 1.15); add(5.7, .28, .3, 'willow'); add(5.9, .73, .3, 'willow'); add(6.5, .5, .24, 'crackle', 1.3);
+    // веер из углов
+    for (let i = 0; i < 8; i++) for (const m of [0, 1]) l.push({ at: 7.1 + i * .13, x: Math.abs(m - (.06 + i * .055)), y: .5 - .3 * Math.sin((i + 1) / 9 * Math.PI), kind: 'ball', k: .42, from: m ? .99 : .01 });
+    add(CAT_AT - .9, .5, .4, 'cat', 1.12);
+    for (const [at, x, y] of [[14.8, .13, .22], [15.5, .87, .2], [16.6, .1, .3], [17.2, .9, .3], [18.2, .16, .18], [18.7, .84, .2]]) add(at, x, y, any(['ball', 'ring', 'crackle']), .6);
+    for (let i = 0; i < 26; i++) add(19.4 + i * .11, .07 + ((i * 7) % 26) / 26 * .88, rnd(.18, .48), ['ball', 'willow', 'ring', 'crackle', 'ball', 'heart'][i % 6], rnd(.8, 1.15));
+    for (const [i, x] of [.2, .4, .6, .8, .5].entries()) add(22.4 + i * .08, x, i === 4 ? .22 : .3, 'willow', i === 4 ? 1.6 : 1.25);
+    return l.sort((a, b) => a.at - b.at);
+  }
+  // год: искры слетаются в цифры
+  function digits() {
+    const o = document.createElement('canvas'), x = o.getContext('2d', { willReadFrequently: true }), size = Math.min(W * .3, H * .42), step = Math.max(4, size / 34), out = [];
+    o.width = W; o.height = H; x.font = `900 ${size}px Nunito`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(new Date().getFullYear(), W / 2, H * .42);
+    const d = x.getImageData(0, 0, W, H).data;
+    for (let py = 0; py < H; py += step) for (let px = 0; px < W; px += step) if (d[(Math.floor(py) * W + Math.floor(px)) * 4 + 3] > 128) {
+      const a = rnd(0, 2 * Math.PI), far = rnd(.2, .65) * W;
+      out.push({ x: px, y: py, sx: W / 2 + Math.cos(a) * far, sy: H * .42 + Math.sin(a) * far, wait: rnd(0, .45), ph: rnd(0, 6.3), k: px / W });
+    }
+    return out;
+  }
+  function step(dt) {
+    t += dt;
+    while (plan.length && plan[0].at <= t) { const p = plan.shift(); rocket(p.x * W, p.y * H, p.kind, p.k, p.from); }
+    shake *= Math.exp(-7 * dt);
+    // золотые фонтаны по бокам от года
+    if (t > YEAR_AT + .4 && t < YEAR_OFF) for (let n = Math.floor(dt * 260 + Math.random()); n > 0; n--) {
+      const m = Math.random() < .5 ? -1 : 1;
+      spark(W / 2 + m * W * .4, H + 4, rnd(-70, 70) - m * 25, -rnd(330, 520) * H / 552, Math.random() < .25 ? [255, 245, 220] : GOLD, rnd(1.1, 1.9), { drag: .7, g: 330, tail: .045, size: 1.5, blink: 1 });
+    }
+    if (!year && t >= YEAR_AT) year = digits();
+    if (year?.length && t >= YEAR_OFF) {
+      for (const p of year) spark(p.x, p.y, (p.x - W / 2) * rnd(.4, 1) + rnd(-30, 30), rnd(-170, 20), tint(p.k), rnd(1, 2.1), { blink: 1 });
+      year = [];
+    }
+    for (const r of rockets) {
+      r.age += dt; r.x += r.vx * dt; r.y += (r.vy + r.a * r.age) * dt;
+      if (Math.random() < dt * 90) spark(r.x, r.y, rnd(-14, 14), rnd(10, 60), GOLD, rnd(.25, .6), { size: 1.1, tail: .04 });
+      if (r.age >= r.T) burst(r.x, r.y, r.kind, r.k);
+    }
+    rockets = rockets.filter((r) => r.age < r.T);
+    for (const p of sparks) { const d = Math.exp(-p.drag * dt); p.age += dt; p.vx *= d; p.vy = p.vy * d + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    for (const p of sparks) if (p.pop && p.age >= p.life) for (let i = 0; i < 9; i++) { const a = rnd(0, 6.3), v = rnd(50, 130); spark(p.x, p.y, Math.cos(a) * v, Math.sin(a) * v, i % 3 ? p.pop : [255, 255, 255], rnd(.3, .75), { drag: 3, size: 1.5, blink: 1 }); }
+    sparks = sparks.filter((p) => p.age < p.life);
+    for (const f of flashes) f.age += dt;
+    flashes = flashes.filter((f) => f.age < .5);
+  }
+  const tint = (k) => [Math.round(180 + 75 * k), Math.round(140 + 30 * k), Math.round(255 - 50 * k)];
+  const ease = (k) => 1 - (1 - Math.max(0, Math.min(1, k))) ** 3;
+  function draw() {
+    c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); c.clearRect(0, 0, W, H);
+    if (shake > .3) c.translate(rnd(-shake, shake), rnd(-shake, shake));
+    c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+    for (const f of flashes) {
+      const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r), a = .5 * (1 - f.age / .5) ** 2;
+      g.addColorStop(0, `rgba(${f.col},${a})`); g.addColorStop(1, `rgba(${f.col},0)`); c.fillStyle = g; c.fillRect(f.x - f.r, f.y - f.r, 2 * f.r, 2 * f.r);
+    }
+    for (const r of rockets) line(r.x, r.y, r.vx, r.vy + r.a * r.age, .05, 2.4, GOLD, 1);
+    for (const p of sparks) {
+      const k = p.age / p.life, a = (1 - k * k) * (p.blink && k > .45 ? .35 + .65 * Math.random() : 1);
+      line(p.x, p.y, p.vx, p.vy, p.tail, p.size, p.col, a, k < .12);
+    }
+    if (year?.length) for (const p of year) {
+      const k = ease((t - YEAR_AT - p.wait) / 1.1), x = p.sx + (p.x - p.sx) * k, y = p.sy + (p.y - p.sy) * k, a = k * (.72 + .28 * Math.sin(t * 5 + p.ph));
+      dot(x, y, 5.4, tint(p.k), a * .22); dot(x, y, 2.1, tint(p.k), a);
+    }
+    // сияние: тот же кадр, уменьшенный и растянутый обратно
+    gc.globalCompositeOperation = 'copy'; gc.drawImage(cv, 0, 0, glow.width, glow.height);
+    c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); c.globalAlpha = .75; c.imageSmoothingQuality = 'high'; c.drawImage(glow, 0, 0, W, H); c.globalAlpha = 1;
+    const on = ease((t - YEAR_AT - 1.2) / .7) * (1 - ease((t - YEAR_OFF) / 2.6));
+    if (on > .01) {
+      c.globalCompositeOperation = 'source-over'; c.globalAlpha = on; c.fillStyle = '#FFF3FB'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = `900 ${Math.min(W * .046, 44)}px Nunito`; c.shadowColor = 'rgba(244,114,182,.9)'; c.shadowBlur = 22; c.fillText(T('С Новым годом!'), W / 2, H * .7 + (1 - on) * 14);
+      c.shadowBlur = 0; c.globalAlpha = 1;
+    }
+  }
+  function line(x, y, vx, vy, tail, w, col, a, hot) {
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x - vx * tail - .01, y - vy * tail);
+    c.strokeStyle = `rgba(${col},${(a * .24).toFixed(3)})`; c.lineWidth = w * 4; c.stroke();
+    c.strokeStyle = hot ? `rgba(255,255,255,${a.toFixed(3)})` : `rgba(${col},${a.toFixed(3)})`; c.lineWidth = w; c.stroke();
+  }
+  function dot(x, y, r, col, a) { c.fillStyle = `rgba(${col},${a.toFixed(3)})`; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill(); }
+  function start() {
+    if (cv) return;
+    W = innerWidth; H = innerHeight; t = 0; last = 0; shake = 0; sparks = []; rockets = []; flashes = []; year = null; plan = program();
+    cv = document.createElement('canvas'); cv.id = 'salute'; cv.setAttribute('aria-hidden', 'true');
+    const d = Math.min(2, devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; c = cv.getContext('2d');
+    glow = document.createElement('canvas'); glow.width = W / 9; glow.height = H / 9; gc = glow.getContext('2d'); gc.imageSmoothingQuality = 'high'; gc.filter = 'blur(1px)';
+    document.body.append(cv); void cv.offsetWidth; cv.classList.add('on');
+    // щелчок убирает салют и не доходит до кнопок под ним
+    cv.addEventListener('pointerdown', (e) => e.stopPropagation()); cv.addEventListener('click', stop);
+  }
+  function stop() {
+    if (!cv) return;
+    const old = cv; cv = null; cancelAnimationFrame(raf);
+    old.classList.remove('on'); setTimeout(() => old.remove(), 900);
+  }
+  function frame(now) {
+    if (!cv) return;
+    const dt = Math.min(.05, last ? (now - last) / 1000 : 0); last = now;
+    step(dt); draw();
+    if (t < END) raf = requestAnimationFrame(frame); else stop();
+  }
+  return {
+    play() { if (!cv) { start(); raf = requestAnimationFrame(frame); } },
+    one(dt) { if (!cv) start(); step(dt); draw(); },      // один кадр, для проверки
+  };
+})();
+// Салют — раз в год: в полночь, а если окно было закрыто — когда его впервые откроют 1 января
+let salutedAt = 0;
+function salute() {
+  const d = new Date(), y = d.getFullYear();
+  if (d.getMonth() || d.getDate() !== 1 || salutedAt === y || !root.classList.contains('open') || performance.now() - openedAt < 1500) return;
+  salutedAt = y;
+  try { if (localStorage.salute === String(y)) return; localStorage.salute = y; } catch { /* покажем ещё раз */ }
+  if (calm) toast(T('С Новым годом! 🎆')); else Salute.play();
 }
 season();
 
@@ -1669,6 +1835,7 @@ let secs = 0;
 setInterval(() => {
   secs++;
   if (document.hidden) return;
+  salute();
   if (st && st.left > 0) { st.left--; if (Night.asleep) paintTimer(); }
   if (!Night.asleep || secs % 5 === 0 || !st || st.left <= 0) refresh();
 }, 1000);

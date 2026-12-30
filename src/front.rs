@@ -35,6 +35,24 @@ fn app_id(h: HWND, pid: u32) -> Option<String> {
                 return Some(v);
             }
         }
+    }
+    store_id(pid)
+}
+
+fn exe_name(path: &str) -> String {
+    path.rsplit(['\\', '/']).next().unwrap_or("").to_lowercase()
+}
+
+/// Плеер назвался именем своей программы? Firefox называет себя номером своей папки.
+fn same_exe(exe: &str, app: &str) -> bool {
+    let app = app.to_lowercase();
+    let firefox = app.len() == 16 && app.bytes().all(|c| c.is_ascii_hexdigit());
+    !exe.is_empty() && (exe == app || exe.strip_suffix(".exe") == Some(app.as_str()) || firefox && exe == "firefox.exe")
+}
+
+/// Имя программы из магазина приложений.
+fn store_id(pid: u32) -> Option<String> {
+    unsafe {
         let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let (mut n, mut b) = (256u32, [0u16; 256]);
         let r = GetApplicationUserModelId(p, &mut n, Some(PWSTR(b.as_mut_ptr())));
@@ -43,12 +61,35 @@ fn app_id(h: HWND, pid: u32) -> Option<String> {
     }
 }
 
+unsafe extern "system" fn every(h: HWND, lp: LPARAM) -> BOOL {
+    unsafe { (*(lp.0 as *mut Vec<HWND>)).push(h) };
+    true.into()
+}
+
+/// Какие из этих процессов — программа, которая назвалась app. Звук у многих плееров играет отдельный процесс без окон,
+/// поэтому если имя не совпало, узнаём программу по её окну (и спрятанному тоже) и берём все процессы того же exe.
+pub fn pids_of(app: &str, pids: &[u32]) -> Vec<u32> {
+    let exe: Vec<(u32, String)> = pids.iter().filter_map(|p| Some((*p, crate::procs::exe_of(*p)?.to_lowercase()))).collect();
+    let direct: Vec<u32> = exe.iter().filter(|(p, e)| same_exe(&exe_name(e), app) || store_id(*p).is_some_and(|i| i.eq_ignore_ascii_case(app))).map(|x| x.0).collect();
+    if !direct.is_empty() || exe.is_empty() {
+        return direct;
+    }
+    let mut all: Vec<HWND> = vec![];
+    unsafe { let _ = EnumWindows(Some(every), LPARAM(&mut all as *mut _ as isize)); }
+    let mine = all.into_iter().find_map(|h| {
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+        let e = crate::procs::exe_of(pid)?.to_lowercase();
+        // чужие окна не спрашиваем: нужна только программа, у которой сейчас есть звук
+        (exe.iter().any(|x| x.1 == e) && app_id(h, pid)?.eq_ignore_ascii_case(app)).then_some(e)
+    });
+    exe.into_iter().filter(|x| Some(&x.1) == mine.as_ref()).map(|x| x.0).collect()
+}
+
 /// Окно плеера: своё у программы, а у браузера — лучше то, где в заголовке эта песня.
 fn find(app: &str, song: &str) -> Option<HWND> {
     let mut all: Vec<HWND> = vec![];
     unsafe { let _ = EnumWindows(Some(each), LPARAM(&mut all as *mut _ as isize)); }
-    // Firefox называет себя номером своей папки, а не именем
-    let firefox = app.len() == 16 && app.bytes().all(|c| c.is_ascii_hexdigit());
     let mine: Vec<(HWND, String)> = all.into_iter().filter_map(|h| {
         let name = title(h);
         if name.is_empty() {
@@ -56,10 +97,8 @@ fn find(app: &str, song: &str) -> Option<HWND> {
         }
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-        let exe = crate::procs::exe_of(pid).and_then(|p| p.rsplit(['\\', '/']).next().map(str::to_lowercase)).unwrap_or_default();
-        let app = app.to_lowercase();
-        let same = !exe.is_empty() && (exe == app || exe.strip_suffix(".exe") == Some(app.as_str()) || firefox && exe == "firefox.exe");
-        (same || app_id(h, pid).is_some_and(|i| i.eq_ignore_ascii_case(&app))).then_some((h, name))
+        let exe = crate::procs::exe_of(pid).map(|p| exe_name(&p)).unwrap_or_default();
+        (same_exe(&exe, app) || app_id(h, pid).is_some_and(|i| i.eq_ignore_ascii_case(app))).then_some((h, name))
     }).collect();
     mine.iter().find(|(_, n)| !song.is_empty() && n.contains(song)).or(mine.first()).map(|(h, _)| *h)
 }
@@ -86,6 +125,16 @@ pub fn player(app: &str, song: &str) -> bool {
 #[cfg(test)]
 mod tests {
     /// Только ищет окна, вперёд ничего не выводит: cargo test front -- --ignored --nocapture
+    #[test]
+    fn names_of_players() {
+        for (exe, app) in [("spotify.exe", "Spotify.exe"), ("chrome.exe", "Chrome"), ("firefox.exe", "308046B0AF4A39CB")] {
+            assert!(super::same_exe(exe, app), "{app}");
+        }
+        for (exe, app) in [("", ""), ("game.exe", "Chrome"), ("chrome.exe", "308046B0AF4A39CB"), ("game.exe", "ru.yandex.desktop.music")] {
+            assert!(!super::same_exe(exe, app), "{app}");
+        }
+    }
+
     #[test]
     #[ignore]
     fn finds_player() {
