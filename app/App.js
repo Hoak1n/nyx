@@ -19,7 +19,7 @@ import Icon from './src/icons';
 import { CatProvider, WinterSnow } from './src/cats';
 import SnowDrift, { snowHands } from './src/drift';
 import EyesBackdrop from './src/eyes';
-import { accentOf, Backdrop, CAT_ROOM, hasCat, Paws, PeekCat, touched, useSeason } from './src/seasons';
+import { accentOf, Backdrop, catRoom, hasCat, Paws, PeekCat, touched, useSeason } from './src/seasons';
 import { cleanOldPreviews } from './src/shots';
 import { SaverProvider, useSaver } from './src/saver';
 import AppLock from './src/AppLock';
@@ -43,7 +43,7 @@ import { getPrefs, usePrefs } from './src/prefs';
 import { stopTransfers } from './src/jobs';
 import { api, clearPcFiles, onStatus } from './src/api';
 import { useRemote } from './src/remote';
-import { feedWidget, useWidget } from './src/widget';
+import { feedWidget, useShareTargets, useWidget } from './src/widget';
 import { useUpdateCheck } from './src/updates';
 import { WhatsNew } from './src/UpdateCard';
 
@@ -72,7 +72,7 @@ export default function App() {
   const [tab, setTab] = useState(cameBack ? 'more' : 'home');
   const [settingsOpen, setSettingsOpen] = useState(cameBack);   // «Ещё» → «Настройки»
   const season = useSeason();
-  const [room, setRoom] = useState(0);                      // сколько пустого места под плитками главной
+  const [room, setRoom] = useState(null);                   // сколько пустого места под плитками главной; null — ещё не измерено
   const [homeEdit, setHomeEdit] = useState(false);           // настройка главного экрана
   const [filesOpen, setFilesOpen] = useState(false);         // «Ещё» → «Файлы»
   const closeFiles = useCallback(() => setFilesOpen(false), []);
@@ -145,6 +145,7 @@ export default function App() {
   const onHostChange = useCallback((host) => patchPc(dev, { host }), [dev]);
   useRemote(conn, patchPc, api.remoteHello);
   useWidget(byId(main));
+  useShareTargets(ready, list, active);
 
   const openFiles = useCallback(() => { setSettingsOpen(false); setPluginOpen(null); setFilesOpen(true); setTab('more'); }, []);
   const openShared = useCallback((id, got) => {
@@ -184,7 +185,7 @@ export default function App() {
     if (here && next) steamAnew(next);
   }
 
-  const peek = hasCat(season) && room >= CAT_ROOM && tab === 'home' && !homeEdit;
+  const peek = hasCat(season) && room >= catRoom(season) && tab === 'home' && !homeEdit;
   // шрифт не загрузился — не висим на пустом экране, показываем системным
   if ((!fontsLoaded && !fontError) || conn === undefined) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
@@ -199,7 +200,7 @@ export default function App() {
      <CatProvider shake={!screenOpen}>
       <Guard onForget={() => forget()}>
       <SafeAreaView style={s.root} edges={['top', 'bottom']} onTouchStart={touched} {...snowHands}>
-        {!screenOpen && <Season free={tab === 'home' && !homeEdit ? room : 0} />}
+        {!screenOpen && <Season free={(tab === 'home' && !homeEdit && room) || 0} />}
         {!conn || conn.needsKey || adding ? (
           <ConnectScreen key={adding ? 'add' : active} initial={conn} known={list} onConnected={onConnected} onPick={choosePc} onBack={adding ? stopAdding : undefined} />
         ) : screenOpen ? (
@@ -256,7 +257,7 @@ export default function App() {
                 );
               })}
               {peek && <Paws />}
-              {season === 'winter' && tab === 'home' && !homeEdit && <Drift />}
+              {(season === 'winter' || (season === 'frost' && room !== null && !peek)) && tab === 'home' && !homeEdit && <Drift />}
             </View>
             {pcsOpen && <PcSheet onClose={closePcs} onPick={choosePc} onAdd={() => setAdding(true)} onRemove={forget} />}
           </>
@@ -293,7 +294,7 @@ class Guard extends Component {
 function Season({ free }) {
   const { still } = useSaver();
   const season = useSeason();
-  if (hasCat(season)) return <Backdrop season={season} />;
+  if (hasCat(season)) return <><Backdrop season={season} free={free} />{season === 'frost' && !still && <WinterSnow />}</>;
   if (season === 'eyes') return <EyesBackdrop free={free} />;
   return season === 'winter' && !still ? <WinterSnow /> : null;
 }

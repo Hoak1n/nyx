@@ -19,7 +19,7 @@ export const DARK = {
   danger: '#FF8A7A',
   onDanger: '#1A0B12',      // надпись на красной кнопке
   label: '#D8C9FF',         // подписи под кнопками
-  nav: 'rgba(27,19,48,0.95)', navIdle: '#8A7FAA',
+  nav: '#1B1330', navIdle: '#8A7FAA',
   toast: '#241B3B',
   picked: '#24173F',        // выбранная строка
   track: '#43356B',         // выключенный переключатель
@@ -43,7 +43,7 @@ const LIGHT = {
   danger: '#C22F3A',
   onDanger: '#FFFFFF',
   label: '#4A3A6B',
-  nav: 'rgba(255,255,255,0.97)', navIdle: '#7B6D9A',
+  nav: '#FFFFFF', navIdle: '#7B6D9A',
   toast: '#FFFFFF',
   picked: '#EBDDFD',
   track: '#C3B3DE',

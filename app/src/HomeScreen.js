@@ -18,7 +18,8 @@ import { BUTTONS } from './homeTiles';
 import useMedia from './media';
 import { CatTile, ChartTile, favsOf, FavsTile, FAVS_MAX, GameTile, loadFavs, MusicTile, PcsTile, RecentTile, StorageTile } from './tiles';
 import { CATS, randomFun, SnowCap, useCats } from './cats';
-import { Branch, BRANCH_H, HeartString, useSeason } from './seasons';
+import { DaisyString, MapleBranch, Web } from './looks';
+import { Branch, BRANCH_H, catRoom, hasCat, HeartString, PeekCat, useSeason } from './seasons';
 import { colorOf } from './pcLook';
 import { nameOf, usePcs } from './pcs';
 import { canUnlock, unlockPc } from './unlock';
@@ -28,6 +29,7 @@ import { C, F, tempColor } from './theme';
 import { fromPc, LOCALE, T } from './lang';
 
 const POLL_MS = 3000;
+const TOPS = { spring: BRANCH_H - 8, autumn: BRANCH_H - 8, love: 26, summer: 26, halloween: 26 };   // место для украшения над именем ПК
 const SAVER_POLL_MS = 10000;        // температурам чаще не нужно, а Wi-Fi телефона успевает засыпать
 const REFIND_AFTER = 3;      // столько неудачных опросов подряд — ищем ПК по сети заново
 const REFIND_EVERY_MS = [60000, 5 * 60000, 15 * 60000];   // ПК выключен — ищем всё реже, не гоняя сеть зря
@@ -348,11 +350,14 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
   };
 
   // сколько пустого места под плитками: там сидит котик или глаза
-  const season = useSeason(), top = season === 'spring' ? BRANCH_H - 8 : season === 'love' ? 26 : 0;
+  const season = useSeason(), top = TOPS[season] || 0;
   const [pageH, setPageH] = useState(0);
   const [endY, setEndY] = useState(0);
   const room = !favs && endY > 0 ? Math.max(0, Math.round(pageH - endY)) : 0;
-  useEffect(() => { onRoom(room); return () => onRoom(0); }, [room, onRoom]);
+  const known = pageH > 0 && endY > 0;
+  useEffect(() => { onRoom(known ? room : null); return () => onRoom(null); }, [known, room, onRoom]);
+  const [atEnd, setAtEnd] = useState(false);          // долистали до котика в конце
+  const onScroll = (e) => setAtEnd(e.nativeEvent.contentOffset.y + pageH > endY + 14);
 
   if (favs) {
     return (
@@ -365,10 +370,14 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
   return (
     <FadeIn style={{ flex: 1 }}>
      <ScrollView contentContainerStyle={s.wrap} onLayout={(e) => setPageH(e.nativeEvent.layout.height)} showsVerticalScrollIndicator={false}
+                 onScroll={onScroll} scrollEventThrottle={100}
                  refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh}
                                                  tintColor={C.accent2} colors={[C.accent2]} progressBackgroundColor={C.card} />}>
       {season === 'spring' && <Branch />}
       {season === 'love' && <HeartString />}
+      {season === 'summer' && <DaisyString />}
+      {season === 'autumn' && <MapleBranch />}
+      {season === 'halloween' && <Web />}
       <View style={[s.head, top > 0 && { marginTop: top }]}>
         {/* сжимается обёртка: PressScale отдаёт flexShrink только внутреннему блоку, и длинное имя вытолкнуло бы «В сети» */}
         <View style={s.titleWrap}>
@@ -414,6 +423,8 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
         <Text style={s.editText}>{tiles.length ? T('Настроить главный экран') : T('Добавить плитки')}</Text>
       </PressScale>
       </View>
+      {/* плиток на весь экран: котик ждёт в самом конце, если долистать */}
+      {known && hasCat(season) && room < catRoom(season) && <View style={{ height: catRoom(season), marginBottom: -20 }}><PeekCat key={season} season={season} paused={!atEnd && room <= 14} /></View>}
      </ScrollView>
       <Toast text={toast} style={s.toast} textStyle={s.toastText} TextComponent={Text} />
       {shot && (

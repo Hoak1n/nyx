@@ -15,17 +15,18 @@ const clear = () => { try { Sharing.clearSharedPayloads(); } catch { /* нече
 try { const d = new Directory(Paths.cache, KEEP); if (d.exists) d.delete(); } catch { /* уберёт Android */ }
 
 let n = 0;
-/** { text } | { files: [{ key, file, name, size, temp }], lost — сколько не прочиталось, more — пока читали, прислали ещё } | null — ничего не присылали. */
+/** to — номер ПК, если выбрали прямо его. { text, to } | { files: [{ key, file, name, size, temp }], to, lost — сколько не прочиталось, more — пока читали, прислали ещё } | null — ничего не присылали. */
 export async function takeShared() {
   const got = raw();
   if (!got.length) return null;
   // Nyx открыли из списка недавних: Android повторяет старое «Поделиться», а с ним уже разобрались
   if (Native?.fromHistory?.()) { clear(); return null; }
+  const to = Native?.sharedTo?.() || null;
   // ссылки не «раскрываем»: getResolvedSharedPayloadsAsync пошёл бы по ним в интернет
   if (got.every(isText)) {
     clear();
     const text = got.map((x) => x.value).join('\n').trim();
-    return text ? { text } : null;
+    return text ? { text, to } : null;
   }
   const files = [];
   let all = [];
@@ -44,7 +45,7 @@ export async function takeShared() {
   // большой файл копируется долго, за это время могли прислать ещё — новое не стираем
   const more = JSON.stringify(raw()) !== JSON.stringify(got);
   if (!more) clear();
-  return { files, lost: got.filter((x) => !isText(x)).length - files.length, more };
+  return { files, to, lost: got.filter((x) => !isText(x)).length - files.length, more };
 }
 
 /** Отправили — копия больше не нужна. */

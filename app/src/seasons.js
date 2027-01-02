@@ -1,10 +1,13 @@
-// Украшения по времени года. Зимой — снег (cats.js), весной — сакура, 14 февраля — сердечки: фон,
-// то, что летает вокруг, и котик, который выглядывает из-за нижней панели главной. В обычные дни — глаза в темноте (eyes.js). Меняются сами, по дате.
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
+// Украшения по времени года: фон, то, что летает вокруг, и котик, который выглядывает из-за нижней панели главной.
+// Новый год — снег (cats.js), дальше тихая зима, весной — сакура, 14 февраля — сердечки, потом лето, осень и Хэллоуин (рисунки — looks.js).
+// Первые недели декабря — глаза в темноте (eyes.js). Меняются сами, по дате.
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Animated, AppState, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import NyxCat from './NyxCat';
+import { Bats, Butterfly, Fireflies, leafColor, MapleLeaf, Scenery, SnowStar, Tassel, WEAR } from './looks';
 import { useSaver } from './saver';
+import { getPrefs, onPrefs } from './prefs';
 import { light } from './theme';
 import useAppActive from './useAppActive';
 
@@ -12,10 +15,33 @@ export function seasonOf(d) {
   const m = d.getMonth() + 1, day = d.getDate();
   if ((m === 12 && day >= 20) || (m === 1 && day <= 15)) return 'winter';
   if (m === 2 && day >= 13 && day <= 15) return 'love';
-  if (m >= 3 && m <= 5) return 'spring';
+  if (m <= 2) return 'frost';
+  if (m <= 5) return 'spring';
+  if (m <= 8) return 'summer';
+  if (m === 10 && day >= 25) return 'halloween';
+  if (m <= 11) return 'autumn';
   return 'eyes';
 }
-export const useSeason = () => seasonOf(new Date());
+const DAYS = ['winter', 'love', 'halloween'];       // праздники; остальное — времена года
+// то же с учётом «Настройки» → «Визуал» → «Украшения»; 'none' — без украшений
+function chosen(d) {
+  const { decor } = getPrefs(), s = seasonOf(d);
+  return decor === 'off' ? 'none' : decor === 'days' && !DAYS.includes(s) ? 'eyes' : s;
+}
+// Один на всё приложение: иначе в полночь главная уже сменила бы образ, а фон ещё нет
+let now = chosen(new Date()), midnight = 0;
+const watchers = new Set();
+function check() {
+  const d = new Date(), next = chosen(d);
+  clearTimeout(midnight);
+  midnight = setTimeout(check, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 1) - d);
+  if (next !== now) { now = next; watchers.forEach((f) => f()); }
+}
+check();
+onPrefs(check);
+AppState.addEventListener('change', (st) => { if (st === 'active') check(); });
+const watch = (f) => { watchers.add(f); return () => watchers.delete(f); };
+export const useSeason = () => useSyncExternalStore(watch, () => now);
 
 // где коснулись экрана: туда смотрят глаза, оттуда начинается снежок
 const touches = new Set();
@@ -25,10 +51,12 @@ export const touched = (e) => touches.forEach((f) => f(e));
 // Украшения движутся всё время, пока приложение на экране: замирать без касаний пробовали — некрасиво.
 export const useAwake = useAppActive;
 
-const PINK = '#FFB7D9';
-// общее у весны и 14 февраля: фон сверху и снизу, цвет выбранной вкладки
-const LOOKS = light ? { spring: ['#FFDFEE', '#F6F1FC', '#C2377F'], love: ['#FFD6E4', '#F8F0F8', '#D61F69'] }
-  : { spring: ['#2B1633', '#0D0A18', PINK], love: ['#2A0F2C', '#0F0714', '#FF7DB2'] };
+const PINK = '#FFB7D9', GOLD = '#FFE27A';
+// у каждого образа с котиком: фон сверху и снизу, цвет выбранной вкладки
+const LOOKS = light ? { spring: ['#FFDFEE', '#F6F1FC', '#C2377F'], love: ['#FFD6E4', '#F8F0F8', '#D61F69'], frost: ['#D3E4FB', '#F3F6FD', '#2563A8'],
+  summer: ['#D9EEF7', '#F3F8EA', '#3B7A2B'], autumn: ['#FFE0C7', '#F9F1EC', '#B4481A'], halloween: ['#E8D6F8', '#FBF0E6', '#B4520A'] }
+  : { spring: ['#2B1633', '#0D0A18', PINK], love: ['#2A0F2C', '#0F0714', '#FF7DB2'], frost: ['#14284B', '#0A0E1E', '#9CC9FF'],
+    summer: ['#1C2358', '#0B1A1E', GOLD], autumn: ['#42201F', '#120A12', '#FFB066'], halloween: ['#2C1140', '#0B0610', '#FF9A3D'] };
 export const accentOf = (season) => LOOKS[season]?.[2];
 export const hasCat = (season) => season in LOOKS;
 const PETAL = 'M0 -10C7 -7 8 3 0 10C-8 3 -7 -7 0 -10z';
@@ -43,7 +71,7 @@ const Heart = memo(function Heart({ size, color = REDS[0] }) {
 
 // ---------- лепестки и сердечки на фоне ----------
 const rnd = (a, b) => a + Math.random() * (b - a);
-const Petal = memo(function Petal({ love, color, near, width, height, run }) {
+const Petal = memo(function Petal({ love, leaf, color, near, width, height, run }) {
   const cfg = useMemo(() => ({
     x: Math.random(), size: near ? rnd(13, 18) : rnd(7, 11), dur: near ? rnd(11e3, 15e3) : rnd(17e3, 24e3),
     opacity: near ? rnd(0.6, 0.85) : rnd(0.3, 0.5), drift: rnd(18, 46), at: Math.random(),
@@ -66,19 +94,22 @@ const Petal = memo(function Petal({ love, color, near, width, height, run }) {
       { translateX: v.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, cfg.drift, 0, -cfg.drift, 0] }) },
       { rotate: v.interpolate({ inputRange: [0, 1], outputRange: [love ? `${-cfg.turn}deg` : '0deg', `${cfg.turn}deg`] }) },
     ] }}>
-      {love ? <Heart size={cfg.size * 1.15} color={color} /> : <Leaf size={cfg.size} />}
+      {love ? <Heart size={cfg.size * 1.15} color={color} /> : leaf ? <MapleLeaf size={cfg.size * 1.5} color={color} /> : <Leaf size={cfg.size} />}
     </Animated.View>
   );
 });
 
-function Petals({ love }) {
+function Petals({ love, leaf }) {
   const { width, height } = useWindowDimensions();
   const run = useAwake();
-  return Array.from({ length: 12 }, (_, i) => <Petal key={i} love={love} color={REDS[i % 2]} near={i < 4} width={width} height={height} run={run} />);
+  return Array.from({ length: 12 }, (_, i) => <Petal key={i} love={love} leaf={leaf} color={leaf ? leafColor(i) : REDS[i % 2]} near={i < 4} width={width} height={height} run={run} />);
 }
 
+// что летает; снег тихой зимы рисует App: он в cats.js
+const MOVING = { summer: <Fireflies />, halloween: <Bats />, frost: null };
+
 // Фон остаётся и в экономии батареи: он стоит на месте. Лепестки — нет.
-export const Backdrop = memo(function Backdrop({ season }) {
+export const Backdrop = memo(function Backdrop({ season, free }) {
   const { still } = useSaver();
   const [top, bottom] = LOOKS[season];
   return (
@@ -91,7 +122,8 @@ export const Backdrop = memo(function Backdrop({ season }) {
         </Defs>
         <Rect width="100%" height="100%" fill="url(#season)" />
       </Svg>
-      {still ? null : <Petals key={season} love={season === 'love'} />}
+      {season in WEAR && free >= catRoom(season) && <Scenery season={season} free={free} />}
+      {still ? null : season in MOVING ? MOVING[season] : <Petals key={season} love={season === 'love'} leaf={season === 'autumn'} />}
     </View>
   );
 });
@@ -129,13 +161,17 @@ export const HeartString = memo(function HeartString() {
 
 // ---------- котик за нижней панелью ----------
 const CAT = 142, HIDDEN = 14;                 // рост и сколько подбородка прячется за панелью
-export const CAT_ROOM = CAT - HIDDEN + 6;     // столько пустого места ему нужно под плитками
+const UNIT = CAT / 1090;                      // размер котика: 1090 его единиц в высоту (NyxCat)
+// столько пустого места ему нужно под плитками; в шапке — больше
+export const catRoom = (season) => CAT - HIDDEN + 6 + Math.max(0, Math.round((80 - (WEAR[season]?.top ?? 80)) * UNIT));
+// что садится на нос
+const LANDS = { spring: <Leaf size={17} />, autumn: <MapleLeaf size={24} color="#F2B93B" />, frost: <SnowStar size={16} />, summer: <Butterfly size={24} /> };
 const NOSE = CAT * 0.74;
 
-export const PeekCat = memo(function PeekCat({ season }) {
-  const love = season === 'love';
+export const PeekCat = memo(function PeekCat({ season, paused }) {       // paused — до котика не долистали
+  const love = season === 'love', wear = WEAR[season];
   const { still } = useSaver();
-  const run = useAppActive() && !still;
+  const run = useAppActive() && !still && !paused;
   const up = useRef(new Animated.Value(still ? 1 : 0)).current;
   const fall = useRef(new Animated.Value(still ? 1 : 0)).current;      // 0 — вверху, 1 — на носу, 2 — слетел
   const [pose, setPose] = useState('calm');
@@ -147,7 +183,7 @@ export const PeekCat = memo(function PeekCat({ season }) {
     return () => a.stop();
   }, [up, still]);
 
-  // лепесток садится на нос, котик удивляется, потом сдувает его; через полминуты — снова
+  // лепесток (снежинка, бабочка, лист) садится на нос, котик удивляется, потом сдувает его; через полминуты — снова
   useEffect(() => {
     if (love) { setPose('happy'); return undefined; }
     if (!run) { fall.setValue(1); setPose('calm'); return undefined; }
@@ -169,12 +205,15 @@ export const PeekCat = memo(function PeekCat({ season }) {
   const at = (outputRange) => fall.interpolate({ inputRange: [0, 0.35, 0.7, 1, 2], outputRange });
   return (
     <View style={s.catWrap} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={{ transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [CAT, 0] }) }] }}>
-        <NyxCat pose={pose} size={CAT} />
+      <Animated.View style={{ transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [catRoom(season), 0] }) }] }}>
+        <View style={s.cat}>
+          <NyxCat pose={pose} size={CAT} wear={wear} paused={paused} />
+          {season === 'frost' && <><Tassel unit={UNIT} run={run} /><Tassel unit={UNIT} run={run} right /></>}
+        </View>
         {love ? <><View style={[s.cheek, { marginLeft: -78 }]} /><View style={[s.cheek, { marginLeft: 78 }]} /><View style={s.earHeart}><Heart size={34} /></View></> : <Animated.View style={[s.nose, { opacity: at([0, 0.9, 1, 1, 0]), transform: [
           { translateX: at([-46, 26, -14, 0, 70]) }, { translateY: at([-150, -95, -40, 0, -36]) }, { rotate: at(['-120deg', '-20deg', '20deg', '65deg', '300deg']) },
         ] }]}>
-          <Leaf size={17} />
+          {LANDS[season]}
         </Animated.View>}
       </Animated.View>
     </View>
@@ -207,6 +246,7 @@ export const Paws = memo(function Paws() {
 const s = StyleSheet.create({
   branch: { position: 'absolute', top: 0, right: 0 },
   catWrap: { position: 'absolute', left: 0, right: 0, bottom: -HIDDEN, height: CAT, alignItems: 'center' },
+  cat: { height: CAT, width: CAT, alignItems: 'center', justifyContent: 'flex-end' },
   nose: { position: 'absolute', alignSelf: 'center', top: NOSE - 8.5 },
   cheek: { position: 'absolute', alignSelf: 'center', top: CAT * 0.76, width: 16, height: 8, borderRadius: 8, backgroundColor: 'rgba(255,111,168,0.75)' },
   earHeart: { position: 'absolute', alignSelf: 'center', top: 6, marginLeft: 88, transform: [{ rotate: '18deg' }] },

@@ -12,7 +12,7 @@ import { useFileThumb, useOutThumb } from './pcImages';
 import { C, DARK, F } from './theme';
 import useFileSearch from './useFileSearch';
 import usePoll, { keep } from './usePoll';
-import { cancelUpload, listenUploads, sendFiles, startDownload, stopDownload, useDownload, useUploads } from './jobs';
+import { cancelUpload, dropFailed, listenUploads, sendFiles, startDownload, stopDownload, useDownload, useUploads } from './jobs';
 import { cleanInbox, fmtSize, isMedia } from './transfer';
 import { plainName } from './crypto';
 import { nameOf, usePcs } from './pcs';
@@ -346,7 +346,7 @@ export default function FilesScreen({ conn, onBack, incoming, onIncoming }) {
   const [inOutbox, setInOutbox] = useState(false);    // открыта папка «Для телефона»
   const [outbox, setOutbox] = useState(null);
   const [picked, setPicked] = useState([]);           // [{ key, file, name, size }] — выбрали, ещё не отправили
-  const { waiting, items: sending } = useUploads();   // ждём «Принять» на ПК; что сейчас отправляется
+  const { waiting, items: sending, failed } = useUploads();   // ждём «Принять» на ПК; что сейчас отправляется; что не вышло
   const ask = useDialog();
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
@@ -425,22 +425,26 @@ export default function FilesScreen({ conn, onBack, incoming, onIncoming }) {
   // «Отправить на ПК»: подтверждаем на телефоне → ждём «Принять» на ПК → отправляем ровно эти файлы
   const sendBusy = useRef(false);
   const send = () => sendNow(picked);
-  const sendNow = async (jobs) => {
+  const sendNow = async (jobs, again) => {
     if (!jobs.length || waiting || sendBusy.current) return;
     sendBusy.current = true;
-    try { await sendJobs(jobs); } finally { sendBusy.current = false; }
+    try { await sendJobs(jobs, again); } finally { sendBusy.current = false; }
   };
   const { list } = usePcs();
   const toPc = list.length > 1 ? `${T('ПК: {0}', nameOf(conn))}\n` : '';        // ПК несколько — пишем, на какой
-  const sendJobs = async (jobs) => {
+  // again — «Повторить»: эти файлы уже подтверждали, спрашиваем, только если уйдёт трафик
+  const sendJobs = async (jobs, again) => {
     const total = jobs.reduce((a, j) => a + j.size, 0), paid = thrifty();
-    const k = await ask({
+    const k = again && !paid ? 'ok' : await ask({
       title: T('Отправить {0} {1} на ПК?', jobs.length, plural(jobs.length, T('файл'), T('файла'), T('файлов'))),
       text: toPc + (paid ? `${T('Телефон на мобильном интернете — уйдёт трафик.')}\n` : '') + (pcFiles.auto_accept ? T('Всего {0}. ПК примет их без вопроса.', fmtSize(total)) : T('Всего {0}. На ПК всплывёт окно Nyx — там нужно нажать «Принять».', fmtSize(total))),
       buttons: [{ key: 'no', text: T('Отмена') }, { key: 'ok', text: T('Отправить'), primary: true }],
     });
     if (k !== 'ok') return;
-    await sendFiles(conn, jobs, () => setPicked((l) => (sameNames(l, jobs) ? [] : l.filter((x) => !jobs.some((j) => j.key === x.key)))), paid);
+    await sendFiles(conn, jobs, () => {
+      sendBusy.current = false;         // ПК принял: пока эти едут, можно отправить ещё или повторить
+      setPicked((l) => (sameNames(l, jobs) ? [] : l.filter((x) => !jobs.some((j) => j.key === x.key))));
+    }, paid);
   };
 
   useEffect(() => {
@@ -553,6 +557,27 @@ export default function FilesScreen({ conn, onBack, incoming, onIncoming }) {
                 </View>
               </View>
             )}
+            {failed.map((x) => (
+              <View key={x.key} style={s.row}>
+                <Thumb uri={isMedia(x.name) ? x.file.uri : null} name={x.name} />
+                <View style={{ flex: 1 }}>
+                  <Text style={s.name} numberOfLines={1}>{x.name}</Text>
+                  <Text style={[s.sub, { color: C.danger }]} numberOfLines={2}>{x.error}</Text>
+                </View>
+                {!waiting && (
+                  <PressScale style={s.iconBtn} scaleTo={0.9} accessibilityRole="button" accessibilityLabel={T('Убрать {0}', x.name)}
+                              onPress={() => dropFailed(x.key)}>
+                    <Text style={s.cancelX}>✕</Text>
+                  </PressScale>
+                )}
+              </View>
+            ))}
+            {failed.length > 0 && !waiting && (
+              <PressScale style={[s.row, s.again]} scaleTo={0.98} onPress={() => sendNow(failed, true)} accessibilityRole="button">
+                <Icon name="refresh" color={C.accent2} size={20} />
+                <Text style={s.name}>{failed.length > 1 ? T('Повторить ({0})', failed.length) : T('Повторить')}</Text>
+              </PressScale>
+            )}
             {picked.map((x) => (
               <View key={x.key} style={s.row}>
                 <Thumb uri={isMedia(x.name) ? x.file.uri : null} name={x.name} />
@@ -574,7 +599,7 @@ export default function FilesScreen({ conn, onBack, incoming, onIncoming }) {
                 <Text style={[s.name, { flex: 1 }]}>{picked.length ? T('Добавить ещё') : T('Выбрать файлы')}</Text>
               </PressScale>
             )}
-            {!picked.length && !sending.length && !waiting && (
+            {!picked.length && !sending.length && !failed.length && !waiting && (
               <Text style={s.emptySub}>{pcFiles.auto_accept ? T('Выбери файлы, проверь список и нажми «Отправить на ПК».') : T('Выбери файлы, проверь список и нажми «Отправить на ПК». На компьютере их нужно будет принять.')}</Text>
             )}
           </View>
@@ -654,6 +679,7 @@ const s = StyleSheet.create({
   rowFeature: { borderColor: C.accent },
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontFamily: F.black, fontSize: 12 },
+  again: { justifyContent: 'center', borderColor: C.accent2 },
   addRow: { borderStyle: 'dashed', borderColor: C.accent2, justifyContent: 'center' },
   addPlus: { color: C.accent2, fontFamily: F.black, fontSize: 24, width: 46, textAlign: 'center' },
   rowSel: { borderColor: C.accent, backgroundColor: C.picked },

@@ -23,6 +23,7 @@ const FPS = [[0, T('Авто')], [15, '15'], [30, '30'], [60, '60']];
 const QUALITY = [[0, T('Экономно')], [1, T('Обычно')], [2, T('Чётче')]];
 const TOUCH = [['pad', T('Тачпад')], ['touch', T('Касание')]];
 const THEMES = [['dark', T('Тёмная')], ['light', T('Светлая')]];
+const DECOR = [['all', T('Весь год')], ['days', T('Праздники')], ['off', T('Нет')]];
 const SPEEDS = [1.1, 1.6, 2.2, 3, 4];
 
 let wasBack = false;
@@ -73,7 +74,7 @@ export default function SettingsScreen({ conn, onBack, onEditHome, alertsOn, set
             <View style={{ flex: 1 }}><Text style={s.name}>{T('Плитки и кнопки')}</Text><Text style={s.sub}>{T('Что стоит на главной и в каком порядке')}</Text></View>
             <Icon name="chevron" color={C.dim} size={20} />
           </PressScale>
-          <Go text={T('Визуал')} sub={hasWidget ? T('Тема и кот на виджете') : T('Тема')} onPress={() => setLook(true)} />
+          <Go text={T('Визуал')} sub={hasWidget ? T('Тема, украшения и кот на виджете') : T('Тема и украшения')} onPress={() => setLook(true)} />
           <Toggle text={T('«Ещё» всегда с начала')} sub={T('Иначе вкладка помнит, что на ней было открыто')} value={p.moreFresh} onChange={(moreFresh) => setPref({ moreFresh })} />
           <Toggle text={T('Вибрация при нажатии')} value={p.haptic} onChange={(haptic) => setPref({ haptic })} />
         </Card>
@@ -131,6 +132,10 @@ function Look({ p, onBack }) {
       <ScrollView contentContainerStyle={s.page} showsVerticalScrollIndicator={false}>
         <Head title={T('Визуал')} onBack={onBack} />
         <Card title={T('Тема')}><Seg items={THEMES} value={theme} onChange={change} /></Card>
+        <Card title={T('Украшения')}>
+          <Text style={s.sub}>{T('Фон и котик меняются сами по дате. «Праздники» — только Новый год, 14 февраля и Хэллоуин')}</Text>
+          <Seg items={DECOR} value={p.decor} onChange={(decor) => setPref({ decor })} />
+        </Card>
         {hasWidget ? (
           <Card title={T('Кот на виджете')}><WidgetCats value={p.widgetCat} onChange={(widgetCat) => setPref({ widgetCat })} /></Card>
         ) : null}

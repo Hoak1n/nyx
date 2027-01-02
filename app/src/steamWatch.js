@@ -21,7 +21,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function face(loading) {
   const [g] = loading, more = loading.length - 1;
   if (!g) return [T('Steam качает игру'), '', -1];
-  return [T('Steam качает игру'), more > 0 ? T('{0}: {1}% и ещё {2}', g.name, g.pct, more) : `${g.name}: ${g.pct}%`, g.pct];
+  return [`Steam: ${g.name}`, more > 0 ? T('Скачано {0}%, ещё игр: {1}', g.pct, more) : T('Скачано {0}%', g.pct), g.pct];
 }
 
 // r — ответ games/done. Зовут, когда приложение открыто

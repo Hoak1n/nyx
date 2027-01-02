@@ -76,7 +76,8 @@ export function stopDownload(key) {
 }
 
 // ---------- телефон → ПК ----------
-let up = { waiting: false, items: [] };      // items: [{ key, name, p, info, queued }]
+// items: [{ key, name, p, info, queued }]; failed: [{ ...файл, error }] — не отправились, ждут «Повторить»
+let up = { waiting: false, items: [], failed: [] };
 const cancelled = new Set();
 let talk = null, missed = '';                // экрана нет — последнее сообщение покажем, когда его откроют
 const setUp = (v) => { up = { ...up, ...v }; changed(); };
@@ -93,6 +94,14 @@ export function listenUploads(fn) {
 export function cancelUpload(key) {
   cancelled.add(key);
   setUp({ items: up.items.filter((x) => x.key !== key) });
+}
+
+/** Не отправился и больше не нужен. */
+export function dropFailed(key) {
+  const j = up.failed.find((x) => x.key === key);
+  if (!j) return;
+  dropTemp(j);
+  setUp({ failed: up.failed.filter((x) => x.key !== key) });
 }
 
 let life = 0;      // +1 — отключились от ПК: всё, что шло, бросаем
@@ -123,7 +132,7 @@ export async function sendFiles(conn, jobs, onAccepted, paid) {
     return;
   }
   onAccepted?.();
-  setUp({ items: [...up.items, ...jobs.map((j) => ({ key: j.key, name: j.name, p: 0, info: '', queued: true }))] });
+  setUp({ failed: up.failed.filter((x) => !jobs.some((j) => j.key === x.key)), items: [...up.items, ...jobs.map((j) => ({ key: j.key, name: j.name, p: 0, info: '', queued: true }))] });
   let ok = 0, to = '';
   for (const j of jobs) {
     if (mine !== life) return;
@@ -139,7 +148,11 @@ export async function sendFiles(conn, jobs, onAccepted, paid) {
         dropTemp(j);
         to = fromPc(r?.to || 'Загрузки\\Nyx');
       } catch (e) {
-        if (e.message !== 'cancel' && !stop()) say(`${j.name}: ${e.message || T('не отправилось')}`);
+        if (e.message !== 'cancel' && !stop()) {
+          const error = e.message || T('не отправилось');
+          setUp({ failed: [...up.failed, { ...j, error }] });
+          say(`${j.name}: ${error}`);
+        }
       }
     }
     cancelled.delete(j.key);
@@ -156,5 +169,6 @@ export function stopTransfers() {
   downs.clear();
   cancelled.clear();
   missed = '';
-  setUp({ waiting: false, items: [] });
+  up.failed.forEach(dropTemp);
+  setUp({ waiting: false, items: [], failed: [] });
 }

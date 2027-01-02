@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { T } from './lang';
-import { C, F } from './theme';
+import { C, F, light } from './theme';
 
 const KNOB = 20;
 
@@ -84,6 +84,6 @@ const s = StyleSheet.create({
   hit: { height: 44, justifyContent: 'center' },
   bar: { height: 8, borderRadius: 4, backgroundColor: C.line, overflow: 'hidden' },
   fill: { position: 'absolute', top: 0, bottom: 0, borderRadius: 4, backgroundColor: C.accent },
-  knob: { position: 'absolute', left: -KNOB / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: '#fff' },
+  knob: { position: 'absolute', left: -KNOB / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: light ? C.accent : '#fff' },
   text: { fontFamily: F.bold, color: C.muted, fontSize: 13, minWidth: 44, textAlign: 'right' },
 });

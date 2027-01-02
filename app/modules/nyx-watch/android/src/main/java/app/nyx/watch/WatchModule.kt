@@ -10,6 +10,14 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class WatchModule : Module() {
   private val context get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
+  /** Что запомнил expo-sharing. Не у окна: у него остаётся старая метка, даже когда потом поделились по-настоящему. */
+  private fun shared(): Intent? = try {
+    val c = Class.forName("expo.modules.sharing.SharingSingleton")
+    c.getMethod("getIntent").invoke(c.getField("INSTANCE").get(null)) as? Intent
+  } catch (e: Exception) {
+    null
+  }
+
   override fun definition() = ModuleDefinition {
     Name("NyxWatch")
 
@@ -31,17 +39,11 @@ class WatchModule : Module() {
     /** Миллисекунды с включения телефона, вместе со сном: их, в отличие от часов, не переведёшь. */
     Function("uptime") { android.os.SystemClock.elapsedRealtime().toDouble() }
 
-    /** Nyx открыли из списка недавних, и Android повторил прошлое «Поделиться». Смотрим на то, что запомнил expo-sharing, а не на
-        окно: у окна остаётся старая метка, даже когда потом поделились по-настоящему. */
-    Function("fromHistory") {
-      try {
-        val c = Class.forName("expo.modules.sharing.SharingSingleton")
-        val i = c.getMethod("getIntent").invoke(c.getField("INSTANCE").get(null)) as? Intent
-        (i?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-      } catch (e: Exception) {
-        false
-      }
-    }
+    /** Nyx открыли из списка недавних, и Android повторил прошлое «Поделиться». */
+    Function("fromHistory") { (shared()?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 }
+
+    /** Какой ПК выбрали прямо в окне «Поделиться»; null — просто Nyx. */
+    Function("sharedTo") { shared()?.getStringExtra("android.intent.extra.shortcut.ID") }
 
     /** Прятать содержимое в списке недавних. До Android 13 так умеет только полный запрет снимков окна. */
     Function("hidePreview") { on: Boolean ->

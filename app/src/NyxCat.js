@@ -21,7 +21,7 @@ const mirror = (d) => d.replace(/([\d.]+) ([\d.]+)/g, (_, x, y) => `${(1250 - x)
 const WHISKERS = 'M222 932Q300 900 383 943Q300 920 222 932zM248 995Q310 945 405 972Q320 965 248 995z';
 const MOVE_MS = 240, BLINK_MS = 190;
 
-export default memo(function NyxCat({ pose = 'calm', size = 64, line = 26, whiskers = true }) {
+export default memo(function NyxCat({ pose = 'calm', size = 64, line = 26, whiskers = true, wear, paused }) {
   const [cur, setCur] = useState(POSES[pose]);
   const now = useRef(cur);
   const active = useAppActive();
@@ -45,7 +45,7 @@ export default memo(function NyxCat({ pose = 'calm', size = 64, line = 26, whisk
 
   // моргает, пока глаза открыты и экран перед человеком
   useEffect(() => {
-    if (!active || still || POSES[pose].o < 0.6) return undefined;
+    if (!active || still || paused || POSES[pose].o < 0.6) return undefined;
     let timer = 0, raf = 0;
     const blink = () => {
       const t0 = Date.now(), base = POSES[pose];
@@ -59,12 +59,15 @@ export default memo(function NyxCat({ pose = 'calm', size = 64, line = 26, whisk
     const plan = () => { timer = setTimeout(blink, 3500 + Math.random() * 5000); };
     plan();
     return () => { clearTimeout(timer); cancelAnimationFrame(raf); setCur(now.current); };
-  }, [pose, active, still]);
+  }, [pose, active, still, paused]);
 
   const d = catShape(cur), { o, p, x } = cur;
   const rx = p < 1 ? 13 * p : 13 + (p - 1) * 48, ry = 57 - (p - 1) * 25, lid = 16 * Math.max(0, 1 - o * 1.6);
+  // шапка (looks.js) выше и шире головы: холст растёт, а сам котик остаётся того же размера
+  const u = size / 1090, top = wear?.top ?? 80;
+  const box = wear ? { width: 1000 * u, height: (1170 - top) * u, viewBox: `125 ${top} 1000 ${1170 - top}` } : { width: size * 0.8, height: size, viewBox: '185 80 880 1090' };
   return (
-    <Svg width={size * 0.8} height={size} viewBox="185 80 880 1090" fill="none">
+    <Svg {...box} fill="none">
       <Defs>
         <LinearGradient id="ear" gradientUnits="userSpaceOnUse" x1="0" y1="180" x2="0" y2="645">
           <Stop offset="0.1" stopColor="#7A05C9" /><Stop offset="0.6" stopColor="#C026F5" /><Stop offset="1" stopColor="#FF4DF5" />
@@ -74,6 +77,7 @@ export default memo(function NyxCat({ pose = 'calm', size = 64, line = 26, whisk
         </LinearGradient>
         <ClipPath id="eyes"><Path d={d.eye + mirror(d.eye)} /></ClipPath>
       </Defs>
+      {wear?.back}
       <Path d={d.head} fill="#14051F" stroke={LILAC} strokeWidth={line} strokeLinejoin="round" />
       <Path d={d.in1} fill="url(#ear)" /><Path d={d.in2} fill="url(#ear)" transform={MIRROR} />
       {whiskers && <><Path d={WHISKERS} fill={LILAC} /><Path d={WHISKERS} fill={LILAC} transform={MIRROR} /></>}
@@ -85,6 +89,7 @@ export default memo(function NyxCat({ pose = 'calm', size = 64, line = 26, whisk
           {[476, 802].map((cx) => <Circle key={cx} cx={cx + x} cy="782" r="11" fill="#fff" />)}
         </G>
       )}
+      {wear?.front}
     </Svg>
   );
 });

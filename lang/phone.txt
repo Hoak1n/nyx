@@ -418,7 +418,8 @@ Steam докачал игру ⇒ Steam finished a download
 Плеер открыт на ПК ⇒ The player is open on the PC
 Открыть плеер на ПК ⇒ Open the player on the PC
 Steam качает игру ⇒ Steam is downloading a game
-{0}: {1}% и ещё {2} ⇒ {0}: {1}% and {2} more
+Скачано {0}% ⇒ {0}% downloaded
+Скачано {0}%, ещё игр: {1} ⇒ {0}% downloaded, more games: {1}
 Показать ещё {0} ⇒ Show {0} more
 Связь оборвалась в самом конце — проверь, есть ли файл на ПК ⇒ The connection dropped at the very end — check whether the file is on the PC
 Через интернет ⇒ Over the internet
@@ -467,7 +468,13 @@ Wi-Fi пропал, а файл большой. Чтобы передать ег
 Розовый ⇒ Pink
 Дымчатый ⇒ Smoky
 Визуал ⇒ Look
-Тема и кот на виджете ⇒ Theme and the cat on the widget
+Тема, украшения и кот на виджете ⇒ Theme, decorations and the widget cat
+Тема и украшения ⇒ Theme and decorations
+Украшения ⇒ Decorations
+Нет ⇒ None
+Весь год ⇒ All year
+Праздники ⇒ Holidays
+Фон и котик меняются сами по дате. «Праздники» — только Новый год, 14 февраля и Хэллоуин ⇒ The background and the cat change with the date. “Holidays” means only New Year, Valentine’s Day and Halloween
 Тема ⇒ Theme
 Тёмная ⇒ Dark
 Светлая ⇒ Light
@@ -557,3 +564,7 @@ GitHub не отдал список версий. Попробуй позже �
 Было жарко больше минуты. Сейчас {0}°. ⇒ It was hot for over a minute. Now {0}°.
 Все подключённые ПК и их температура ⇒ All connected PCs and their temperatures
 Добавь второй ПК, и он появится здесь ⇒ Add another PC and it will show up here
+Повторить ({0}) ⇒ Try again ({0})
+Включено «Тихо»: процессор сбавил скорость и остывает. ⇒ Quiet is on: the processor has slowed down and is cooling off.
+Остудить ПК ⇒ Cool the PC down
+Процессор снова работает в полную силу. ⇒ The processor is back to full speed.

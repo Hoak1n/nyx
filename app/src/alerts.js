@@ -8,7 +8,9 @@ import { api } from './api';
 import { slower } from './usePoll';
 import { loadPref, savePref } from './storage';
 import { getPrefs } from './prefs';
-import { far, pcNow } from './remote';
+import { far, find, pcNow, rested } from './remote';
+import { moving } from './jobs';
+import { activePc, idOf, loadPcs, pcById } from './pcs';
 import { walkHeat } from './heat';
 import { T } from './lang';
 
@@ -40,12 +42,43 @@ async function noted(conn) {
   const was = await loadPref(keyOf(conn), {}) || {};
   return (k) => !!was[k]?.sent && Math.abs(pcSec(conn) - was[k].at) < FRESH_S;         // старое не считается: могло остыть и нагреться снова
 }
-async function tell(k, t, body) {
+// кнопка под уведомлением работает и при закрытом Nyx: calm — «Тихо», fast — вернуть скорость
+async function show(identifier, title, body, button) {
   await channel();
+  const kind = button ? `heat${button}` : undefined;
+  if (kind) await Notifications.setNotificationCategoryAsync(kind, [{
+    identifier: button, buttonTitle: button === 'calm' ? T('Остудить ПК') : T('Вернуть скорость'), options: { opensAppToForeground: false },
+  }]).catch(() => {});
   await Notifications.scheduleNotificationAsync({
-    content: { title: k === 'cpu' ? T('Процессор {0}° 🔥', Math.round(t)) : T('Видеокарта {0}° 🔥', Math.round(t)), body },
+    identifier, content: { title, body, categoryIdentifier: kind },          // то же имя — новое уведомление встаёт на место старого
     trigger: Platform.OS === 'android' ? { channelId: 'heat' } : null,
   });
+}
+const tell = (conn, k, t, body, calm) => show(`heat_${k}_${idOf(conn)}`,
+  k === 'cpu' ? T('Процессор {0}° 🔥', Math.round(t)) : T('Видеокарта {0}° 🔥', Math.round(t)), body, calm ? undefined : 'calm');
+
+let pressed = '';
+/** Нажали кнопку под уведомлением. Android может рассказать об этом дважды, и второй раз — спустя часы, когда откроют Nyx. */
+export async function heatAction(r) {
+  const act = r?.actionIdentifier, id = r?.notification?.request?.identifier;
+  if ((act !== 'calm' && act !== 'fast') || !id?.startsWith('heat_')) return;
+  const mark = `${id}|${r.notification.date}|${act}`;
+  if (pressed === mark) return;
+  pressed = mark;
+  if (await loadPref('heat_pressed', '') === mark) return;
+  await savePref('heat_pressed', mark);
+  const on = act === 'calm';
+  try {
+    await loadPcs();
+    const conn = pcById(id.split('_').slice(2).join('_'));
+    if (!conn || conn.needsKey) throw new Error(T('Подключись к ПК заново'));
+    if (conn === activePc()) await find(conn, true);          // Nyx могли разбудить с нуля: где ПК, ещё неизвестно
+    await api.calm(conn, on);
+    await show(id, on ? T('Теперь тише') : T('Скорость как раньше'),
+      on ? T('Включено «Тихо»: процессор сбавил скорость и остывает.') : T('Процессор снова работает в полную силу.'), on ? 'fast' : undefined);
+  } catch (e) {
+    await show(id, T('Не получилось'), e.message || T('ПК не ответил'), act).catch(() => {});
+  } finally { if (!moving()) await rested(); }
 }
 
 /** Nyx закрыт: что было с температурой с прошлой проверки. */
@@ -59,7 +92,7 @@ export async function heatInBack(conn) {
     const { st, peak } = walkHeat(was[k], h.t, vals, limit);
     next[k] = st;
     if (peak == null) continue;
-    await tell(k, peak, now == null || now >= limit ? T('Держится больше минуты. Проверь охлаждение или сбавь нагрузку.')
+    await tell(conn, k, peak, now == null || now >= limit ? T('Держится больше минуты. Проверь охлаждение или сбавь нагрузку.')
       : T('Было жарко больше минуты. Сейчас {0}°.', Math.round(now)));
   }
   await savePref(keyOf(conn), next);
@@ -132,7 +165,7 @@ export function useHeatAlerts(conn, enabled) {
             since.current[k] ??= now;
             if (!sent.current[k] && now - since.current[k] >= HOLD_MS) {
               sent.current[k] = true;
-              await tell(k, t, T('Держится больше минуты. Проверь охлаждение или сбавь нагрузку.'));
+              await tell(conn, k, t, T('Держится больше минуты. Проверь охлаждение или сбавь нагрузку.'), st?.calm);
               await note(conn, k, true);
             }
           } else {

@@ -20,6 +20,7 @@ let st = { ready: false, list: [], active: '', main: '', first: '' };
 let unread = [];                       // не прочитались сейчас — из списка не выкидываем, вдруг прочтутся в другой раз
 const subs = new Set();
 const get = (id) => st.list.find((c) => idOf(c) === id) || null;
+export const pcById = get;
 export const activePc = () => get(st.active);
 export const mainPc = () => get(st.main);
 

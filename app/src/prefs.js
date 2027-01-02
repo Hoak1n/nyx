@@ -17,6 +17,7 @@ const DEFAULTS = {
   appLock: false,               // вход по отпечатку
   widgetCat: 'night',           // кот на виджете (widgetCats.json)
   theme: 'dark',                // 'dark' | 'light'; меняет setTheme (lang.js)
+  decor: 'all',                 // украшения: 'all' — весь год, 'days' — только праздники, 'off'
   haptic: false,                // вибрация при нажатии
   moreFresh: false,             // вкладка «Ещё» каждый раз открывается с начала
   steamDone: true,              // уведомление «Steam докачал»
@@ -29,7 +30,7 @@ const TILE_IDS = ['screen', 'buttons', 'temps', 'cat', 'music', 'game', 'favs', 
 const BUTTON_IDS = ['lock', 'sleep', 'shot', 'off', 'play', 'mute', 'files', 'steam', 'dark', 'quiet', 'calm'];
 const OK = {
   unlockPcs: Array.isArray, tiles: Array.isArray, buttons: Array.isArray,
-  theme: (v) => v === 'dark' || v === 'light',
+  theme: (v) => v === 'dark' || v === 'light', decor: (v) => ['all', 'days', 'off'].includes(v),
   perRow: (v) => v === 3 || v === 4,
   heatCpu: (v) => v >= 60 && v <= 105, heatGpu: (v) => v >= 60 && v <= 105, quality: (v) => [0, 1, 2].includes(v),
   touch: (v) => v === 'pad' || v === 'touch', sens: (v) => v >= 0.8 && v <= 5,
@@ -58,4 +59,5 @@ export function setPref(patch) {
   subs.forEach((f) => f());
   return SecureStore.setItemAsync(KEY, JSON.stringify(prefs)).catch(() => {});
 }
-export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, getPrefs);
+export const onPrefs = (f) => { subs.add(f); return () => subs.delete(f); };
+export const usePrefs = () => useSyncExternalStore(onPrefs, getPrefs);

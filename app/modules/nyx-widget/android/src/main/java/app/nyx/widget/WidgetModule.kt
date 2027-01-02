@@ -24,6 +24,9 @@ class WidgetModule : Module() {
       NyxWidget.draw(context)
     }
 
+    /** ПК в верхнем ряду «Поделиться». */
+    AsyncFunction("shareTargets") { json: String -> ShareTargets.set(context, json) }
+
     /** Какой кот на виджете. */
     AsyncFunction("skin") { id: String ->
       if (Store.setSkin(context, id)) NyxWidget.draw(context)

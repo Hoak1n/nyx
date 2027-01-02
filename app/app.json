@@ -80,6 +80,7 @@
           }
         }
       ],
+      "./plugins/share-target",
       [
         "expo-sharing",
         {

@@ -3,7 +3,7 @@
 import { isRunningInExpoGo } from 'expo';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
-import { heatInBack } from './alerts';
+import { heatAction, heatInBack } from './alerts';
 import { loadConnection } from './pcs';
 import { getPrefs, usePrefs } from './prefs';
 import { moving } from './jobs';
@@ -12,6 +12,7 @@ import { steamInBack } from './steamDone';
 import { loadPref, savePref } from './storage';
 
 const TASK = 'nyx-steam-done';       // имя старое: под ним задача уже записана в телефонах
+const PRESS = 'nyx-heat-press';       // кнопка под уведомлением, пока Nyx не на экране
 const REST_MS = 55 * 60e3;       // чуть меньше часа: Android будит не минута в минуту
 // в Expo Go фоновых задач нет, и сама загрузка этих модулей там может упасть — работает только проверка в открытом приложении
 const BackgroundTask = isRunningInExpoGo() ? null : require('expo-background-task');
@@ -43,11 +44,18 @@ TaskManager?.defineTask(TASK, async () => {
   return BackgroundTask.BackgroundTaskResult.Success;
 });
 
+TaskManager?.defineTask(PRESS, ({ data }) => heatAction(data).catch(() => {}));
+
 /** alertsOn: null — настройка ещё читается, conn: undefined — подключение ещё читается; задачу пока не трогаем. */
 export function useBackground(conn, alertsOn) {
   const { steamDone } = usePrefs();
   const ready = conn !== undefined && alertsOn != null;
   const on = !!conn && !conn.needsKey && (steamDone || !!alertsOn);
+  useEffect(() => {
+    if (TaskManager) Notifications.registerTaskAsync(PRESS).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => { heatAction(r).catch(() => {}); });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     if (!ready || !TaskManager) return;
     // по очереди: быстро выключили и включили — последнее слово за последним

@@ -372,7 +372,7 @@ export const WinterSnow = memo(function WinterSnow() {
 // Снежная шапка поверх текста (имя ПК зимой): волнистый снежок по верху букв с капельками
 export function SnowCap({ width }) {
   const season = useSeason();
-  if (season !== 'winter' || !width) return null;
+  if ((season !== 'winter' && season !== 'frost') || !width) return null;
   const W = width + 8;
   return (
     <Svg width={W} height={16} viewBox="0 0 100 16" preserveAspectRatio="none" style={[s.cap, { width: W }]} pointerEvents="none">

@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { b64, sharedKey } from './crypto';
 import { T } from './lang';
 import { idOf, mainPc, nameOf } from './pcs';
+import { colorOf } from './pcLook';
 import { usePrefs } from './prefs';
 import { baseUrl, secretOf } from './remote';
 
@@ -32,6 +33,13 @@ export function useWidget(conn) {
       key: b64(sharedKey(conn.pcPk, conn.sk)), remote: conn.remoteId || '', secret: conn.remoteId ? b64(secretOf(conn)) : '', texts: texts(),
     }))).catch(() => {});
   }, [conn, ask]);
+}
+
+/** ПК в верхнем ряду «Поделиться»: выбранный — первым. */
+export function useShareTargets(ready, list, active) {
+  const json = JSON.stringify(list.filter((c) => !c.needsKey).sort((a, b) => (idOf(b) === active) - (idOf(a) === active))
+    .map((c) => ({ id: idOf(c), name: nameOf(c), color: colorOf(c) })));
+  useEffect(() => { if (ready) Native?.shareTargets(json).catch((e) => console.warn(`share targets: ${e.message}`)); }, [ready, json]);
 }
 
 /** Свежая сводка ПК — заодно и на виджет. */

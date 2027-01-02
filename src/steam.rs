@@ -66,6 +66,30 @@ fn progress(flags: u64, todo: u64, done: u64) -> Option<u64> {
         .then(|| if done >= todo { 100 } else { ((done as f64 * 100.0 / todo as f64) as u64).min(99) })
 }
 
+/// Сколько байт загрузки уже пришло, по журналу Steam. В файл игры он пишет это лишь при паузе, и час загрузки там стоит 0.
+/// В журнале — с чего начал («update started : download 140/36466») и раз в минуту средняя скорость за неё.
+fn logged(log: &str, app: u64) -> Option<u64> {
+    let secs = |l: &str| -> Option<i64> {
+        let mut t = l.get(12..20)?.split(':').map(|x| x.parse::<i64>().ok());
+        Some(t.next()?? * 3600 + t.next()?? * 60 + t.next()??)
+    };
+    let mine = format!(" AppID {app} update started : download ");
+    let lines: Vec<&str> = log.lines().collect();
+    let from = lines.iter().rposition(|l| l.contains(&mine))?;
+    let mut done = lines[from].split_once(&mine)?.1.split('/').next()?.parse::<u64>().ok()? as f64;
+    let (mut at, stop) = (secs(lines[from])?, format!(" AppID {app} update canceled"));
+    for l in &lines[from + 1..] {
+        if l.contains(&stop) || l.contains(" update started : download ") {
+            break;                     // пауза или очередь другой игры: дальше скорость не наша
+        }
+        let Some((_, rate)) = l.split_once("] Current download rate: ") else { continue };
+        let (Some(t), Some(mbps)) = (secs(l), rate.split(' ').next().and_then(|r| r.parse::<f64>().ok())) else { continue };
+        done += mbps * 125_000.0 * (t - at).rem_euclid(86_400).min(120) as f64;
+        at = t;
+    }
+    Some(done as u64)
+}
+
 static GAMES: Mutex<Option<(Instant, Vec<Value>)>> = Mutex::new(None);
 
 /// Установленные игры: [{id, name, last, update?}], недавние первыми. Кэш 5 с (видно, как идёт загрузка).
@@ -78,6 +102,7 @@ pub fn games() -> Vec<Value> {
     }
     let mut out: Vec<(i64, String, Value)> = vec![];
     let mut seen = std::collections::HashSet::new();
+    let mut log: Option<String> = None;        // журнал читаем, только если что-то качается
     for lib in libraries() {
         let apps = lib.join("steamapps");
         let Ok(rd) = std::fs::read_dir(&apps) else { continue };
@@ -96,7 +121,13 @@ pub fn games() -> Vec<Value> {
             let last = num("LastPlayed") as i64;
             let mut game = json!({"id": id_n, "name": name, "last": last, "dir": acf.get("installdir").cloned().unwrap_or_default()});
             let (flags, todo, done) = (num("StateFlags"), num("BytesToDownload"), num("BytesDownloaded"));
-            if let Some(pct) = progress(flags, todo, done) {
+            if let Some(mut pct) = progress(flags, todo, done) {
+                if pct < 99 {
+                    let log = log.get_or_insert_with(|| steam_dir().map(|d| read(&d.join("logs").join("content_log.txt"))).unwrap_or_default());
+                    // оценка: «всё скачано» по ней не говорим
+                    let guess = logged(log, id_n).unwrap_or(0).min(todo - 1);
+                    pct = progress(flags, todo, done.max(guess)).unwrap_or(pct);
+                }
                 game["update"] = json!(pct);
             }
             // 4 — установлена полностью; Steam сам пишет, когда закончил и сколько качал
@@ -264,6 +295,21 @@ mod tests {
     fn playtime_is_of_the_right_game() {
         let v = "\"apps\"\n{\n\"92\"\n{\n\"cloud\"\n{\n\"x\"\t\"1\"\n}\n}\n\"920\"\n{\n\"LastPlayed\"\t\t\"17\"\n\"Playtime\"\t\t\"350\"\n}\n\"20\"\n{\n\"Playtime\"\t\t\"5\"\n}\n}";
         assert_eq!((playtime_in(v, 920), playtime_in(v, 20), playtime_in(v, 92), playtime_in(v, 1)), (Some(350), Some(5), None, None));
+    }
+
+    #[test]
+    fn progress_from_the_log() {
+        let log = "[2027-01-02 23:58:50] AppID 7 update started : download 0/9000000000, store 0/0\n\
+                   [2027-01-02 23:59:00] Current download rate: 80.000 Mbps\n\
+                   [2027-01-02 23:59:30] AppID 7 update canceled : Disabled (Suspended)\n\
+                   [2027-01-02 23:59:40] AppID 7 update started : download 300000000/9000000000, store 0/0\n\
+                   [2027-01-02 23:59:50] Current download rate: 80.000 Mbps\n\
+                   [2027-01-03 00:00:50] Current download rate: 160.000 Mbps\n\
+                   [2027-01-03 00:00:55] stats: (CDN, 11) x: 5 Bytes\n\
+                   [2027-01-03 00:01:00] AppID 77 update started : download 0/500, store 0/0\n\
+                   [2027-01-03 00:01:50] Current download rate: 800.000 Mbps\n";
+        assert_eq!(logged(log, 7), Some(300_000_000 + 100_000_000 + 1_200_000_000)); // через полночь, чужая скорость не в счёт
+        assert_eq!((logged(log, 1), logged("", 7), logged("мусор AppID 7 update started : download x/", 7)), (None, None, None));
     }
 
     #[test]
