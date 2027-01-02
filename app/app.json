@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nyx",
     "slug": "nyx",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -21,7 +21,7 @@
         "REQUEST_INSTALL_PACKAGES"
       ],
       "package": "app.nyx.remote",
-      "versionCode": 10004,
+      "versionCode": 10005,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
