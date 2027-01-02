@@ -1,6 +1,6 @@
 // Уведомление «ПК перегревается»: процессор или видеокарта выше порога из настроек дольше минуты.
-// Проверяем раз в 15 с, пока приложение открыто (у свёрнутого Android останавливает таймеры;
-// настоящую фоновую проверку сделаем в собранном apk). Выключается в «Ещё» → «Настройки».
+// Проверяем раз в 15 с, пока приложение открыто. У свёрнутого Android останавливает таймеры, поэтому там
+// background.js изредка зовёт heatInBack, и та смотрит историю температур ПК. Выключается в «Ещё» → «Настройки».
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -8,7 +8,8 @@ import { api } from './api';
 import { slower } from './usePoll';
 import { loadPref, savePref } from './storage';
 import { getPrefs } from './prefs';
-import { far } from './remote';
+import { far, pcNow } from './remote';
+import { walkHeat } from './heat';
 import { T } from './lang';
 
 const HOLD_MS = 60e3;
@@ -25,6 +26,43 @@ function channel() {
     name: T('Перегрев ПК'), importance: Notifications.AndroidImportance.HIGH,
   }).catch(() => {});
   return channelReady;
+}
+
+const keyOf = (conn) => `heat_${String(conn.pcId || 'pc').replace(/[^\w.-]/g, '')}`;
+const pcSec = (conn) => Math.round(pcNow(conn.pcPk) / 1000);
+/** Открытое приложение и фоновая проверка помнят одно и то же: о чём уже сказано и что с тех пор остыло. */
+async function note(conn, k, sent) {
+  const was = await loadPref(keyOf(conn), {}) || {};
+  await savePref(keyOf(conn), { ...was, [k]: { at: pcSec(conn), since: null, sent } });
+}
+const FRESH_S = 30 * 60;
+async function noted(conn) {
+  const was = await loadPref(keyOf(conn), {}) || {};
+  return (k) => !!was[k]?.sent && Math.abs(pcSec(conn) - was[k].at) < FRESH_S;         // старое не считается: могло остыть и нагреться снова
+}
+async function tell(k, t, body) {
+  await channel();
+  await Notifications.scheduleNotificationAsync({
+    content: { title: k === 'cpu' ? T('Процессор {0}° 🔥', Math.round(t)) : T('Видеокарта {0}° 🔥', Math.round(t)), body },
+    trigger: Platform.OS === 'android' ? { channelId: 'heat' } : null,
+  });
+}
+
+/** Nyx закрыт: что было с температурой с прошлой проверки. */
+export async function heatInBack(conn) {
+  if (AppState.currentState === 'active' || !(await Notifications.getPermissionsAsync()).granted) return;
+  const h = await api.history(conn, 3600);
+  if (!Array.isArray(h?.t) || !h.t.length) return;
+  const was = await loadPref(keyOf(conn), {}) || {}, next = {}, p = getPrefs();
+  for (const [k, limit] of [['cpu', p.heatCpu], ['gpu', p.heatGpu]]) {
+    const vals = h[k] || [], now = vals[vals.length - 1];
+    const { st, peak } = walkHeat(was[k], h.t, vals, limit);
+    next[k] = st;
+    if (peak == null) continue;
+    await tell(k, peak, now == null || now >= limit ? T('Держится больше минуты. Проверь охлаждение или сбавь нагрузку.')
+      : T('Было жарко больше минуты. Сейчас {0}°.', Math.round(now)));
+  }
+  await savePref(keyOf(conn), next);
 }
 
 // спросить могут сразу двое (перегрев и Steam) — окно Android одно
@@ -62,6 +100,12 @@ export function useHeatAlerts(conn, enabled) {
   const since = useRef({ cpu: null, gpu: null });     // с какого момента выше порога
   const seen = useRef(0);                              // когда ПК отвечал в прошлый раз
   const sent = useRef({ cpu: false, gpu: false });    // уже предупредили — ждём, пока остынет
+  const pc = conn?.pcPk;
+  useEffect(() => {            // выбрали другой ПК — минуту считаем заново
+    since.current = { cpu: null, gpu: null };
+    sent.current = { cpu: false, gpu: false };
+    seen.current = 0;
+  }, [pc]);
   useEffect(() => {
     if (!conn || conn.needsKey || !enabled) return undefined;
     let alive = true, timer = null, running = false, fails = 0;
@@ -72,6 +116,10 @@ export function useHeatAlerts(conn, enabled) {
       running = true;
       try {
         const st = await api.recentStatus(conn);
+        // пока нас не было, о перегреве могла сказать фоновая проверка
+        const told = Date.now() - seen.current > 90e3 ? await noted(conn) : null;
+        if (!alive) return;
+        if (told) for (const k of ['cpu', 'gpu']) sent.current[k] ||= told(k);
         fails = 0;
         const now = Date.now(), p = getPrefs(), limits = { cpu: p.heatCpu, gpu: p.heatGpu };
         // был перерыв (ПК спал, приложение свёрнуто) — что было в это время, не знаем, минуту считаем заново
@@ -84,18 +132,12 @@ export function useHeatAlerts(conn, enabled) {
             since.current[k] ??= now;
             if (!sent.current[k] && now - since.current[k] >= HOLD_MS) {
               sent.current[k] = true;
-              await channel();
-              await Notifications.scheduleNotificationAsync({
-                content: {
-                  title: k === 'cpu' ? T('Процессор {0}° 🔥', Math.round(t)) : T('Видеокарта {0}° 🔥', Math.round(t)),
-                  body: T('Держится больше минуты. Проверь охлаждение или сбавь нагрузку.'),
-                },
-                trigger: Platform.OS === 'android' ? { channelId: 'heat' } : null,
-              });
+              await tell(k, t, T('Держится больше минуты. Проверь охлаждение или сбавь нагрузку.'));
+              await note(conn, k, true);
             }
           } else {
             since.current[k] = null;
-            if (t < limits[k] - 5) sent.current[k] = false;   // остыл — в следующий раз снова предупредим
+            if (t < limits[k] - 5 && sent.current[k]) { sent.current[k] = false; await note(conn, k, false); }   // остыл — в следующий раз снова предупредим
           }
         }
       } catch { fails++; /* ПК не ответил — проверим позже */ }

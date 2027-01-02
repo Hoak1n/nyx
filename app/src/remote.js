@@ -46,6 +46,22 @@ export const thrifty = () => route.away && route.metered;
 
 const metered = () => { try { return !!Native?.metered(); } catch { return false; } };
 
+// ---------- выбранный ПК
+let cur;                   // номер телефона на выбранном ПК; undefined — ещё не сказали, null — ПК нет
+let gen = 0;               // +1 — выбрали другой ПК: поиск, начатый для прежнего, больше ничего не меняет
+const foreign = (conn) => cur !== undefined && conn.deviceId !== cur;
+/** Дорога и поиск — только для этого ПК. К остальным ходим просто по их домашнему адресу. */
+export function serve(dev) {
+  if (dev === cur) return;
+  const first = cur === undefined;
+  cur = dev;
+  gen += 1;
+  finding = null; rest = 0; misses = 0; heard = 0; homes = [];
+  if (first) return;
+  setRoute({ dev: null, away: false, port: 0, metered: false });
+  closeRoad().catch(() => {});
+}
+
 // ---------- дорога
 let turn = Promise.resolve();        // открываем и закрываем строго по очереди
 const inTurn = (f) => { const p = turn.then(f); turn = p.catch(() => {}); return p; };
@@ -62,7 +78,7 @@ export function secretOf(conn) {
 }
 let opened = 0;            // порт последней дороги
 // Открыта — вернётся она же; без дела дорога закрывается сама (IDLE_S в lib.rs), тогда откроется новая
-const openRoad = (conn) => inTurn(async () => { opened = await Native.start(secretOf(conn), conn.remoteId); return opened; });
+const openRoad = (conn) => inTurn(async () => { if (foreign(conn)) return 0; opened = await Native.start(secretOf(conn), conn.remoteId); return opened; });
 const closeRoad = () => inTurn(async () => {
   if (!opened) return;
   opened = 0;
@@ -100,7 +116,7 @@ export async function bodyOf(res, max) {
 }
 
 /** По этому адресу точно наш ПК? Открытому /api/ping верить нельзя, ключ ПК может повторить кто угодно:
- *  просим зашифрованный ответ именно на этот вопрос. */
+ *  просим зашифрованный ответ именно на этот вопрос. false — не он; иначе его ответ { s — код, r — короткая сводка }. */
 export async function hears(conn, base, ms) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
@@ -117,7 +133,7 @@ export async function hears(conn, base, ms) {
     const { s, r, q } = JSON.parse(fromUtf8(plain, 1));
     if (q !== n) return false;
     if (s === 425) setClock(conn.pcPk, r?.time);
-    return true;
+    return { s, r };
   } catch {
     return false;
   } finally {
@@ -133,11 +149,13 @@ let finding = null, rest = 0, misses = 0, cell = false, homes = [];      // cell
 let patch = () => {};          // записать новое о ПК в подключение (адрес, номер)
 
 function goHome(conn, host) {
+  if (foreign(conn)) return;
+  const mine = gen;
   hostNow.set(conn.deviceId, host);
   setRoute({ dev: conn.deviceId, away: false, port: 0, metered: false });
   if (host !== conn.host) patch(conn, { host });
   // начатое ещё едет старой дорогой — даём доехать
-  setTimeout(() => { if (!route.away) closeRoad().catch(() => {}); }, 15e3);
+  setTimeout(() => { if (!route.away && mine === gen) closeRoad().catch(() => {}); }, 15e3);
 }
 
 async function look(conn) {
@@ -154,12 +172,15 @@ async function look(conn) {
     if (!left) done(null);
     near.forEach((h) => hears(conn, baseUrl(h, conn.port), LAN_MS).then((ok) => { left -= 1; if (ok) done(h); else if (!left) done(null); }));
   });
+  if (foreign(conn)) return false;
   if (host) { goHome(conn, host); return true; }
   for (;;) {
     const before = opened;
     const port = await openRoad(conn);
     const old = !!port && port === before;
-    if (port && await hears(conn, `http://127.0.0.1:${port}`, old && Date.now() - heard > 15e3 ? AWAY_MS / 3 : AWAY_MS)) {
+    const ok = !!port && await hears(conn, `http://127.0.0.1:${port}`, old && Date.now() - heard > 15e3 ? AWAY_MS / 3 : AWAY_MS);
+    if (foreign(conn)) return false;       // пока искали, выбрали другой ПК — его дорогу не трогаем
+    if (ok) {
       setRoute({ dev: conn.deviceId, away: true, port, metered: metered() });
       return true;
     }
@@ -170,22 +191,26 @@ async function look(conn) {
 
 /** Найти ПК заново. Один поиск на всех; true — нашли. now — не ждать передышки после неудачи. */
 export function find(conn, now = false) {
-  if (!conn.remoteId || !conn.deviceId || !canRemote()) return Promise.resolve(false);
+  if (!conn.remoteId || !conn.deviceId || foreign(conn) || !canRemote()) return Promise.resolve(false);
   if (finding) return finding;
   if (!now && Date.now() < rest) return Promise.resolve(false);
-  finding = look(conn).catch(() => false).then((ok) => {
+  const mine = gen;
+  const job = look(conn).catch(() => false).then((ok) => {
+    if (mine !== gen) return false;
     const was = misses;
     misses = ok ? 0 : misses + 1;
     rest = ok ? 0 : Date.now() + REST_MS[Math.min(misses, REST_MS.length) - 1];
     if (ok && was) setRoute({ n: route.n + 1 });      // только если ПК правда пропадал: иначе один медленный запрос гонял бы всех по кругу
     return ok;
-  }).finally(() => { finding = null; });
-  return finding;
+  }).finally(() => { if (finding === job) finding = null; });
+  finding = job;
+  return job;
 }
 
 let asked = 0;
 /** Адрес ПК для запроса. Идёт поиск — ждём его: незачем стучаться туда, где ПК уже не слышно. null — всё ещё не нашли. */
 export async function where(conn) {
+  if (foreign(conn)) return { base: baseUrl(conn.host, conn.port), away: false };       // hostNow — только про выбранный
   asked = Date.now();
   // далеко и в прошлый раз не нашли: во время передышки не беспокоим ни сеть, ни батарею, потом ищем снова
   if (conn.remoteId && conn.deviceId && misses && !finding && (isAway(conn) || (cell && HOME_IP.test(hostOf(conn))))) {
@@ -246,6 +271,7 @@ export function useRemote(conn, save, hello) {
       if (net.type === Network.NetworkStateType.CELLULAR || net.type === Network.NetworkStateType.NONE) return;
       // роутер мог дать ПК новый адрес — каждый раз узнаём его у самого ПК
       const r = await hello(conn, Native.publicId(secretOf(conn))).catch(() => null);
+      if (foreign(conn)) return;
       if (r?.hosts) homes = r.hosts;
       for (const h of [...new Set([conn.host, ...homes])]) {
         if (await hears(conn, baseUrl(h, conn.port), LAN_MS)) { if (route.away) goHome(conn, h); return; }

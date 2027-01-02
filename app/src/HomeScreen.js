@@ -1,7 +1,7 @@
 // Главная: превью экрана (пока заглушка), 4 кнопки, сводка температур.
 // Данные обновляются раз в 2 секунды, пока экран открыт.
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, screenShot } from './api';
 import { b64 } from './crypto';
 import { findPc, phoneSubnet } from './discovery';
@@ -16,9 +16,11 @@ import { loadPref, saveData } from './storage';
 import { PickFavs } from './AppsScreen';
 import { BUTTONS } from './homeTiles';
 import useMedia from './media';
-import { CatTile, ChartTile, FavsTile, FAVS_MAX, GameTile, loadFavs, MusicTile, RecentTile, StorageTile } from './tiles';
+import { CatTile, ChartTile, favsOf, FavsTile, FAVS_MAX, GameTile, loadFavs, MusicTile, PcsTile, RecentTile, StorageTile } from './tiles';
 import { CATS, randomFun, SnowCap, useCats } from './cats';
 import { Branch, BRANCH_H, HeartString, useSeason } from './seasons';
+import { colorOf } from './pcLook';
+import { nameOf, usePcs } from './pcs';
 import { canUnlock, unlockPc } from './unlock';
 import { openInGallery, saveScreenshot } from './shots';
 import { UpdateBanner } from './UpdateCard';
@@ -40,7 +42,7 @@ const sameStatus = (a, b) => a && b && same(a.cpu?.temp, b.cpu?.temp) && same(a.
   && a.locked === b.locked && a.dark === b.dark && a.quiet === b.quiet && a.calm === b.calm
   && JSON.stringify(a.shutdown_when) === JSON.stringify(b.shutdown_when);
 
-export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, onOpenScreen, onAuthError, onHostChange, shutdownAt, setShutdownAt, onRoom }) {
+export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, onOpenScreen, onAuthError, onHostChange, onOpenPcs, onPickPc, shutdownAt, setShutdownAt, onRoom }) {
   const [status, setStatus] = useState(null);
   const [online, setOnline] = useState(null); // null — ещё не знаем
   const [toast, setToast] = useState('');
@@ -70,8 +72,8 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     }
   }, [online, showCat]);
 
-  // тайная пасхалка: 7 быстрых тапов по имени ПК — дождь из котиков
-  function tapTitle() {
+  // тайная пасхалка: 7 быстрых тапов по «В сети» — дождь из котиков
+  function tapState() {
     const now = Date.now();
     taps.current = [...taps.current.filter((t) => now - t < 2500), now];
     if (taps.current.length >= 7) {
@@ -140,6 +142,10 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     return () => { alive = false; clearTimeout(timer); };
   }, [conn, active, saver, onAuthError, onHostChange, away, n, metered]);
 
+  // ПК несколько — в вопросах пишем имя, чтобы не выключить не тот
+  const { list } = usePcs();
+  const named = list.length > 1 ? nameOf(conn) : '';
+
   async function run(fn, okText) {
     try {
       const r = await fn(conn);
@@ -158,7 +164,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
   // «Отменить таймер» живёт в отдельной плашке, которая появляется, пока таймер идёт.
   async function askShutdown() {
     const k = await ask({
-      title: T('Выключить ПК?'), text: T('Несохранённое в программах может пропасть.'),
+      title: named ? T('Выключить {0}?', named) : T('Выключить ПК?'), text: T('Несохранённое в программах может пропасть.'),
       buttons: [{ key: 'now', text: T('Сейчас'), danger: true }, { key: 'later', text: T('Через 30 мин'), primary: true },
                 { key: 'game', text: T('Когда закроется игра') }, { key: 'steam', text: T('Когда Steam докачает') },
                 { key: 'no', text: T('Не надо') }],
@@ -176,7 +182,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
 
   async function askLock() {
     if (getPrefs().askLock) {
-      const k = await ask({ title: T('Заблокировать ПК?'), buttons: [{ key: 'no', text: T('Не надо') }, { key: 'yes', text: T('Блок'), primary: true }] });
+      const k = await ask({ title: named ? T('Заблокировать {0}?', named) : T('Заблокировать ПК?'), buttons: [{ key: 'no', text: T('Не надо') }, { key: 'yes', text: T('Блок'), primary: true }] });
       if (k !== 'yes') return;
     }
     if (!await run(api.lock, T('Блокирую'))) return;
@@ -199,7 +205,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
 
   async function askSleep() {
     const k = !getPrefs().askSleep ? 'yes' : await ask({
-      title: T('Усыпить ПК?'), text: T('Если на нём кто-то работает, всё остановится.'),
+      title: named ? T('Усыпить {0}?', named) : T('Усыпить ПК?'), text: T('Если на нём кто-то работает, всё остановится.'),
       buttons: [{ key: 'no', text: T('Не надо') }, { key: 'yes', text: T('Усыпить'), primary: true }],
     });
     if (k === 'yes' && await run(api.sleep, T('Усыпляю'))) showCat('sleep', T('Спокойной ночи, ПК 💤'));
@@ -216,7 +222,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
   };
   const toggleDark = switchPc('dark', (c, off) => api.pcScreen(c, !off, off && getPrefs().darkHold), (off) => (off ? T('Гашу экран') : T('Включаю экран')));
   const toggleQuiet = switchPc('quiet', api.quiet, (on) => (on ? T('Отдых') : T('Возвращаю')), async () => await ask({
-    title: T('Включить отдых?'),
+    title: named ? T('Включить отдых на {0}?', named) : T('Включить отдых?'),
     text: T('ПК запрётся, погасит экран и будет экономить, но останется на связи. Батарею тратит быстрее, чем сон. Это эксперимент.'),
     buttons: [{ key: 'no', text: T('Не надо') }, { key: 'yes', text: T('Включить'), primary: true }],
   }) === 'yes');
@@ -261,11 +267,11 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
   const { tiles, buttons, perRow } = usePrefs();
   const [favs, setFavs] = useState(null);          // открыт выбор любимых — их список, иначе null
   const closeFavs = useCallback(() => setFavs(null), []);
-  const pickFavs = useCallback(() => { loadFavs().then(setFavs); }, []);
+  const pickFavs = useCallback(() => { loadFavs(conn).then(setFavs); }, [conn]);
   const changeFavs = (l) => {
     if (l.length > FAVS_MAX) { showToast(T('Не больше {0}', FAVS_MAX)); return; }
     setFavs(l);
-    saveData('favs', l).then((ok) => { if (!ok) showToast(T('Не получилось сохранить список')); });
+    saveData(favsOf(conn), l).then((ok) => { if (!ok) showToast(T('Не получилось сохранить список')); });
   };
 
   // музыку спрашиваем, только если на главной есть плитка или кнопка для неё
@@ -338,6 +344,7 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
     chart: () => <ChartTile conn={conn} onOpen={onOpenSystem} />,
     storage: () => <StorageTile conn={conn} status={status} />,
     files: () => <RecentTile conn={conn} off={denied('files')} onToast={showToast} onOpenFiles={onOpenFiles} />,
+    pcs: () => <PcsTile onPick={onPickPc} onOpenPcs={onOpenPcs} />,
   };
 
   // сколько пустого места под плитками: там сидит котик или глаза
@@ -363,17 +370,24 @@ export default function HomeScreen({ conn, onOpenSystem, onOpenFiles, onEdit, on
       {season === 'spring' && <Branch />}
       {season === 'love' && <HeartString />}
       <View style={[s.head, top > 0 && { marginTop: top }]}>
+        {/* сжимается обёртка: PressScale отдаёт flexShrink только внутреннему блоку, и длинное имя вытолкнуло бы «В сети» */}
         <View style={s.titleWrap}>
-          <Text ref={titleRef} style={s.title} numberOfLines={1} onPress={tapTitle} suppressHighlighting
-                onTextLayout={(e) => setTitleW(e.nativeEvent.lines[0]?.width || 0)}>{conn.pcName || T('Мой ПК')}</Text>
+        <PressScale style={s.pcPick} scaleTo={0.97} hitSlop={8} onPress={onOpenPcs} accessibilityRole="button" accessibilityLabel={T('{0}, выбрать другой ПК', nameOf(conn))}>
+        {named ? <View style={[s.stripe, { backgroundColor: colorOf(conn) }]} /> : null}
+        <View style={s.titleWrap}>
+          <Text ref={titleRef} style={s.title} numberOfLines={1}
+                onTextLayout={(e) => setTitleW(e.nativeEvent.lines[0]?.width || 0)}>{nameOf(conn)}</Text>
           <SnowCap width={titleW} />
         </View>
-        <View style={s.dotRow}>
+        <View style={s.down}><Icon name="chevron" color={C.dim} size={18} /></View>
+        </PressScale>
+        </View>
+        <Pressable style={s.dotRow} onPress={tapState} hitSlop={10}>
           <View style={[s.dot, { backgroundColor: online ? C.ok : C.dim }]} />
           <Text style={[s.dotText, { color: online ? C.ok : C.dim }]}>
             {online == null ? T('Подключаюсь') : online ? (away ? T('Через интернет') : T('В сети')) : T('Не в сети')}
           </Text>
-        </View>
+        </Pressable>
       </View>
 
       <UpdateBanner />
@@ -491,10 +505,13 @@ function Cell({ label, value, color }) {
 
 const s = StyleSheet.create({
   wrap: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20, gap: 14 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, marginBottom: -2 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginTop: 12, marginBottom: -2 },
+  pcPick: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stripe: { width: 4, height: 22, borderRadius: 2, marginRight: 4, marginTop: 4 },
+  down: { transform: [{ rotate: '90deg' }], marginTop: 4 },
   titleWrap: { flexShrink: 1 },
   title: { fontFamily: F.black, fontSize: 26, color: C.text, flexShrink: 1 },
-  dotRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  dotRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 7 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   // includeFontPadding/lineHeight: у Nunito сверху лишний отступ — без этого текст ниже точки
   dotText: { fontFamily: F.bold, fontSize: 13, lineHeight: 16, includeFontPadding: false, textAlignVertical: 'center' },
@@ -512,7 +529,7 @@ const s = StyleSheet.create({
   timerText: { flex: 1, fontFamily: F.bold, color: C.danger, fontSize: 14 },
   timerBtn: { backgroundColor: C.danger, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
   timerBtnText: { fontFamily: F.black, color: C.onDanger, fontSize: 13 },
-  previewEmpty: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  previewEmpty: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 8 },
   // отступы между кнопками — внутри них самих, поэтому ряд чуть шире остальных плиток
   btns: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, marginHorizontal: -5 },
   btnWrap: { alignItems: 'center', gap: 7 },

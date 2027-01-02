@@ -19,6 +19,9 @@ const PATHS = {
   pulse: (c) => <Path d="M3 12h4l3-8 4 16 3-8h4" stroke={c} />,
   qr: (c) => (<><Rect x="3" y="3" width="7" height="7" rx="1.5" stroke={c} /><Rect x="14" y="3" width="7" height="7" rx="1.5" stroke={c} /><Rect x="3" y="14" width="7" height="7" rx="1.5" stroke={c} /><Path d="M14 14h3v3M21 14v.01M14 21h.01M17.5 21H21v-3.5" stroke={c} /></>),
   laptop: (c) => (<><Rect x="4" y="5" width="16" height="11" rx="2" stroke={c} /><Path d="M2 19h20" stroke={c} /></>),
+  // ПК в списке: экран — мордочка с ушками
+  catLaptop: (c) => (<><Path d="M4.5 8.5V3.2l3.6 2.6h7.8l3.6-2.6V13a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z" fill={c} fillOpacity={0.2} stroke={c} /><Path d="M9.3 10h.01M14.7 10h.01" stroke={c} strokeWidth={2.2} /><Path d="M11.2 12.2l.8.6.8-.6" stroke={c} strokeWidth={1.3} /><Path d="M2 18h20l-.7 1.3a1.6 1.6 0 0 1-1.4.8H4.1a1.6 1.6 0 0 1-1.4-.8z" fill={c} fillOpacity={0.2} stroke={c} /></>),
+  catPc: (c) => (<><Path d="M2.5 8V2.6l4 2.8h11l4-2.8V14a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill={c} fillOpacity={0.2} stroke={c} /><Path d="M8.6 10h.01M15.4 10h.01" stroke={c} strokeWidth={2.3} /><Path d="M11 12.6l1 .8 1-.8" stroke={c} strokeWidth={1.4} /><Path d="M12 16v4.2M8 20.2h8" stroke={c} /></>),
   refresh: (c) => (<><Path d="M20 11a8 8 0 0 0-14.5-4.5L4 8" stroke={c} /><Path d="M4 4v4h4" stroke={c} /><Path d="M4 13a8 8 0 0 0 14.5 4.5L20 16" stroke={c} /><Path d="M20 20v-4h-4" stroke={c} /></>),
   back: (c) => <Path d="M15 5l-7 7 7 7" stroke={c} />,
   chevron: (c) => <Path d="M9 5l7 7-7 7" stroke={c} />,

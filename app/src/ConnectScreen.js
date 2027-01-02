@@ -10,10 +10,14 @@ import { api, DEFAULT_PORT, isNyx } from './api';
 import { firstReachable, scanNetwork } from './discovery';
 import { fingerprint } from './crypto';
 import Icon from './icons';
+import { colorOf, iconOf, picOf } from './pcLook';
+import { idOf, nameOf } from './pcs';
 import { C, F } from './theme';
 import { T } from './lang';
 
-export default function ConnectScreen({ initial, onConnected }) {
+// initial — ПК, который нас отключил (подключаемся к нему заново); known — все знакомые ПК; onPick — выбрать знакомый;
+// onBack — есть, когда добавляют ещё один ПК
+export default function ConnectScreen({ initial, known, onConnected, onPick, onBack }) {
   const [mode, setMode] = useState('list'); // list | scan | verify | code | password | manual
   const [pcs, setPcs] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -21,6 +25,8 @@ export default function ConnectScreen({ initial, onConnected }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const scanId = useRef(0);
+  const here = useRef(true);                // экран ещё открыт
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
 
   const search = useCallback(async () => {
     const id = ++scanId.current;
@@ -35,29 +41,38 @@ export default function ConnectScreen({ initial, onConnected }) {
 
   useEffect(() => { search(); return () => { scanId.current++; }; }, [search]);
 
+  const mine = (p) => known.find((c) => c.pcPk === p.pcPk);
+  const ready = known.filter((c) => !c.needsKey);
+
   function choose(p) {
+    if (busy) return;                       // уже подключаемся
+    const old = mine(p);
+    if (old && !old.needsKey) { onPick(idOf(old)); return; }       // уже подключены
     setPc(p);
     setError('');
     try { checkKnown(p); } catch (e) { setError(e.message); setMode('list'); return; }
     // ключ уже знаком — это тот самый ПК; иначе сначала сверяем отпечаток: код и пароль уходят тому, чей это ключ
-    setMode(initial?.pcPk && p.pcPk === initial.pcPk ? 'code' : 'verify');
+    setMode(old ? 'code' : 'verify');
   }
 
   function back() {
+    if (busy) return;
     setError('');
     setMode('list');
   }
 
   // «Назад» на Android: со сканера/кода/пароля — на шаг назад, а не выход из приложения
   useEffect(() => {
-    if (mode === 'list') return undefined;
+    if (mode === 'list' && !onBack) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (mode === 'list') { onBack(); return true; }
+      if (busy) return true;
       setError('');
       setMode(mode === 'password' ? 'code' : 'list');
       return true;
     });
     return () => sub.remove();
-  }, [mode]);
+  }, [mode, onBack, busy]);
 
   async function finish(fn) {
     setBusy(true);
@@ -74,12 +89,12 @@ export default function ConnectScreen({ initial, onConnected }) {
   // Этот ПК уже был подключён, а ключ у него теперь другой? Тогда это может быть подделка в сети —
   // код и пароль ему не отдаём, только заново по QR (в QR ключ настоящего ПК).
   function checkKnown(target) {
-    if (initial?.pcPk && target.pcId === initial.pcId && target.pcPk !== initial.pcPk) {
+    if (known.some((c) => c.pcId && c.pcId === target.pcId && c.pcPk !== target.pcPk)) {
       throw new Error(T('Ключ этого ПК изменился. Подключись заново по QR-коду из окна Nyx.'));
     }
   }
-  const submitCode = (code) => finish(async () => { checkKnown(pc); onConnected(await api.pair(pc, code)); });
-  const submitPassword = (pw) => finish(async () => { checkKnown(pc); onConnected(await api.login(pc, pw)); });
+  const submitCode = (code) => finish(async () => { checkKnown(pc); onConnected(await api.pair(pc, code), !here.current); });
+  const submitPassword = (pw) => finish(async () => { checkKnown(pc); onConnected(await api.login(pc, pw), !here.current); });
 
   async function onQr(data) {
     let q;
@@ -93,7 +108,7 @@ export default function ConnectScreen({ initial, onConnected }) {
     await finish(async () => {
       const hit = await firstReachable(q.h, q.p || DEFAULT_PORT, q.id, q.k);
       if (!hit) throw new Error(T('ПК не отвечает. Телефон и ноутбук в одной Wi-Fi сети?'));
-      onConnected(await api.pair(hit, q.c));
+      onConnected(await api.pair(hit, q.c), !here.current);
     });
   }
 
@@ -104,9 +119,10 @@ export default function ConnectScreen({ initial, onConnected }) {
       <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         {mode === 'list' && (
           <>
-            <Text style={s.logo}>Nyx</Text>
+            {onBack ? <Pressable onPress={onBack} hitSlop={12} style={s.back} accessibilityRole="button" accessibilityLabel={T('Назад')}><Icon name="back" color={C.muted} /></Pressable> : null}
+            <Text style={s.logo}>{onBack ? T('Новый ПК') : 'Nyx'}</Text>
             <Text style={s.lead}>
-              {initial?.needsKey
+              {onBack ? T('Поставь Nyx на второй ПК и открой его окно кликом по значку в трее. Прежний ПК останется в списке.') : initial?.needsKey
                 ? T('Этот телефон отключили от ПК. Подключись заново.')
                 : T('Подключи телефон к ПК. Окно Nyx на ПК открывается кликом по значку в трее.')}
             </Text>
@@ -118,6 +134,19 @@ export default function ConnectScreen({ initial, onConnected }) {
             </Pressable>
             {error ? <Text style={s.error}>{error}</Text> : null}
 
+            {!onBack && initial?.needsKey && ready.length ? (
+              <>
+                <Text style={[s.section, { marginTop: 34, marginBottom: 10 }]}>{T('Мои ПК')}</Text>
+                {ready.map((c) => (
+                  <Pressable key={idOf(c)} style={({ pressed }) => [s.pc, pressed && s.pressed]} disabled={busy} onPress={() => onPick(idOf(c))} accessibilityRole="button">
+                    <Icon name={picOf(iconOf(c))} color={colorOf(c)} />
+                    <Text style={[s.pcName, { flex: 1 }]} numberOfLines={1}>{nameOf(c)}</Text>
+                    <Icon name="chevron" color={C.dim} size={18} />
+                  </Pressable>
+                ))}
+              </>
+            ) : null}
+
             <View style={s.sectionRow}>
               <Text style={s.section}>{T('Или выбери ПК и введи код')}</Text>
               {searching ? <ActivityIndicator color={C.muted} size="small" /> : (
@@ -126,10 +155,10 @@ export default function ConnectScreen({ initial, onConnected }) {
             </View>
             {pcs.map((p) => (
               <Pressable key={p.host} style={({ pressed }) => [s.pc, pressed && s.pressed]} onPress={() => choose(p)}>
-                <Icon name="laptop" color={C.accent2} />
+                <Icon name={picOf(iconOf(mine(p) || p))} color={mine(p) ? colorOf(mine(p)) : C.accent2} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.pcName}>{p.pcName || T('ПК')}</Text>
-                  <Text style={s.pcHost}>{p.host}{initial?.pcPk && p.pcPk === initial.pcPk ? T(' · твой ПК') : ''}</Text>
+                  <Text style={s.pcHost}>{p.host}{mine(p) ? T(' · твой ПК') : ''}</Text>
                 </View>
                 <Icon name="chevron" color={C.dim} size={18} />
               </Pressable>
@@ -146,7 +175,7 @@ export default function ConnectScreen({ initial, onConnected }) {
         {mode === 'manual' && <ManualHost onBack={back} onFound={choose} />}
 
         {mode === 'verify' && pc && (
-          <Verify pc={pc} other={!!initial?.pcPk} onBack={back} onYes={() => setMode('code')}
+          <Verify pc={pc} other={!onBack && !!initial?.pcPk} onBack={back} onYes={() => setMode('code')}
                   onNo={() => { setError(T('Код и пароль сюда не вводи: это может быть чужое устройство. Подключись по QR-коду из окна Nyx.')); setMode('list'); }} />
         )}
 
@@ -324,7 +353,7 @@ const s = StyleSheet.create({
   input: { backgroundColor: C.card, borderColor: C.line, borderWidth: 1, borderRadius: 16, color: C.text,
            fontFamily: F.medium, fontSize: 16, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 8 },
   scanWrap: { flex: 1, backgroundColor: '#000' },
-  scanOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 60 },
+  scanOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 60 },
   scanText: { fontFamily: F.bold, fontSize: 16, color: '#fff', backgroundColor: 'rgba(10,7,19,0.7)', paddingHorizontal: 16,
               paddingVertical: 8, borderRadius: 14, overflow: 'hidden' },
   scanFrame: { width: 250, height: 250, borderRadius: 28, borderWidth: 3, borderColor: C.accent2 },

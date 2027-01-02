@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { api, pcFiles } from './api';
 import { fromPc, T } from './lang';
 import { trafficGuard } from './traffic';
+import { dropTemp } from './share';
 import { download, saveToPhone, upload } from './transfer';
 
 const subs = new Set();
@@ -135,6 +136,7 @@ export async function sendFiles(conn, jobs, onAccepted, paid) {
           onProgress: (p) => setUp({ items: up.items.map((x) => (x.key === j.key ? { ...x, p, queued: false, info: meter(p * j.size) } : x)) }),
         });
         ok++;
+        dropTemp(j);
         to = fromPc(r?.to || 'Загрузки\\Nyx');
       } catch (e) {
         if (e.message !== 'cancel' && !stop()) say(`${j.name}: ${e.message || T('не отправилось')}`);

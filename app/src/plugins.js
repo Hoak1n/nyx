@@ -23,6 +23,8 @@ function channel() {
 export function usePlugins(conn, notifyOn, visible) {
   const [list, setList] = useState([]);
   const seen = useRef(null);                    // ключи уведомлений, которые уже показали
+  const pc = conn?.pcPk;
+  useEffect(() => { setList([]); }, [pc]);        // у другого ПК плагины свои
   useEffect(() => {
     if (!conn || conn.needsKey) { setList([]); return undefined; }
     let alive = true, timer = null, running = false;

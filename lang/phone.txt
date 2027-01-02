@@ -517,3 +517,43 @@ GitHub не отдал список версий. Попробуй позже �
 Показать ⇒ Show
 Показать всё ⇒ Show all
 Только программы ⇒ Programs only
+Мои ПК ⇒ My PCs
+Добавить ПК ⇒ Add a PC
+Новый ПК ⇒ New PC
+Поставь Nyx на второй ПК и открой его окно кликом по значку в трее. Прежний ПК останется в списке. ⇒ Install Nyx on the other PC and open its window by clicking the tray icon. The PC you already have stays in the list.
+Основной ⇒ Main
+Сделать основным ⇒ Make main
+Имя ПК ⇒ PC name
+Видно только на этом телефоне. Оставь пустым, чтобы вернуть имя из Windows. ⇒ Shown only on this phone. Leave it empty to go back to the Windows name.
+Виджет и кнопка в шторке всегда работают с основным ПК. ⇒ The widget and the Quick Settings button always use the main PC.
+Не виден в этой сети ⇒ Not seen on this network
+Нужно подключиться заново ⇒ Needs to be connected again
+ПК пропадёт из списка. Чтобы вернуть его, подключись заново. ⇒ The PC will disappear from the list. To get it back, connect again.
+Отключиться от {0}? ⇒ Disconnect from {0}?
+Отключиться ⇒ Disconnect
+Остановить передачу файлов? ⇒ Stop the file transfer?
+Файлы ещё передаются. Если выбрать другой ПК, передача прервётся. ⇒ Files are still being transferred. Choosing another PC will stop them.
+Остановить ⇒ Stop
+Действия: {0} ⇒ Actions: {0}
+{0}, выбрать другой ПК ⇒ {0}, choose another PC
+Выключить {0}? ⇒ Shut down {0}?
+Заблокировать {0}? ⇒ Lock {0}?
+Усыпить {0}? ⇒ Put {0} to sleep?
+Включить отдых на {0}? ⇒ Turn on rest mode on {0}?
+Имя, значок и цвет ⇒ Name, icon and colour
+Изменить ⇒ Edit
+Ноутбук ⇒ Laptop
+Обычный ПК ⇒ Desktop
+Цвет {0} ⇒ Colour {0}
+Был в сети в {0} ⇒ Last online at {0}
+Был в сети вчера в {0} ⇒ Last online yesterday at {0}
+Был в сети {0} ⇒ Last online {0}
+На какой ПК отправить? ⇒ Which PC should get it?
+ПК: {0} ⇒ PC: {0}
+Скопировать на ПК? ⇒ Copy to the PC?
+Скопировать ⇒ Copy
+Не получилось прочитать файл ⇒ Could not read the file
+Не получилось прочитать файлов: {0} ⇒ Files that could not be read: {0}
+Было жарко больше минуты. Сейчас {0}°. ⇒ It was hot for over a minute. Now {0}°.
+Все подключённые ПК и их температура ⇒ All connected PCs and their temperatures
+Добавь второй ПК, и он появится здесь ⇒ Add another PC and it will show up here

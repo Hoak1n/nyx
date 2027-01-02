@@ -12,7 +12,8 @@ const DEFAULTS = {
   askSleep: true, askLock: false,
   darkHold: false,              // погашенный экран ПК включает только телефон
   appUpdate: true,              // раз в день смотреть, вышла ли новая версия приложения
-  unlockPc: '',                 // для какого ПК (его ключ) сохранён пароль Windows; сам пароль — в unlock.js
+  unlockPcs: [],                // для каких ПК (их ключи) сохранён пароль Windows; сами пароли — в unlock.js
+  unlockPc: '',                 // то же до 1.1, когда ПК был один
   appLock: false,               // вход по отпечатку
   widgetCat: 'night',           // кот на виджете (widgetCats.json)
   theme: 'dark',                // 'dark' | 'light'; меняет setTheme (lang.js)
@@ -24,10 +25,10 @@ const DEFAULTS = {
   buttons: ['lock', 'sleep', 'shot', 'off'],
   perRow: 4,                    // быстрых кнопок в ряду
 };
-const TILE_IDS = ['screen', 'buttons', 'temps', 'cat', 'music', 'game', 'favs', 'chart', 'storage', 'files'];
+const TILE_IDS = ['screen', 'buttons', 'temps', 'cat', 'music', 'game', 'favs', 'chart', 'storage', 'files', 'pcs'];
 const BUTTON_IDS = ['lock', 'sleep', 'shot', 'off', 'play', 'mute', 'files', 'steam', 'dark', 'quiet', 'calm'];
 const OK = {
-  tiles: Array.isArray, buttons: Array.isArray,
+  unlockPcs: Array.isArray, tiles: Array.isArray, buttons: Array.isArray,
   theme: (v) => v === 'dark' || v === 'light',
   perRow: (v) => v === 3 || v === 4,
   heatCpu: (v) => v >= 60 && v <= 105, heatGpu: (v) => v >= 60 && v <= 105, quality: (v) => [0, 1, 2].includes(v),

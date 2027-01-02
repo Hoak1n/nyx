@@ -1,28 +1,4 @@
-// Адрес ПК и ключ храним в защищённом хранилище телефона (Android Keystore),
-// а не в обычных настройках: ключ даёт право выключать ПК.
 import * as SecureStore from 'expo-secure-store';
-
-const KEY = 'nyx_connection';
-
-export async function loadConnection() {
-  try {
-    const raw = await SecureStore.getItemAsync(KEY);
-    const c = raw ? JSON.parse(raw) : null;
-    if (!c || typeof c !== 'object' || typeof c.host !== 'string') return null;
-    for (const k of ['pcName', 'pcId']) if (typeof c[k] !== 'string') c[k] = '';
-    return c;
-  } catch {
-    return null;
-  }
-}
-
-export async function saveConnection(conn) {
-  await SecureStore.setItemAsync(KEY, JSON.stringify(conn));
-}
-
-export async function clearConnection() {
-  await SecureStore.deleteItemAsync(KEY);
-}
 
 // Мелкие настройки приложения (не секретные), например «Плавность» экрана
 export async function loadPref(name, fallback) {

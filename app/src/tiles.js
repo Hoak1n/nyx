@@ -12,8 +12,13 @@ import { fromPc, T } from './lang';
 import { PressScale } from './motion';
 import { useMediaArt } from './pcImages';
 import { getPrefs } from './prefs';
+import { useLeaveFiles } from './PcSheet';
+import { colorOf, iconOf, picOf } from './pcLook';
+import { idOf, listName, nameOf, usePcs } from './pcs';
+import { useOnline } from './pcsOnline';
+import { seenText } from './seen';
 import { loadData, saveData } from './storage';
-import { C, F } from './theme';
+import { C, F, tempColor } from './theme';
 import usePoll, { keep } from './usePoll';
 import Volume from './Volume';
 
@@ -148,11 +153,12 @@ export const GameTile = memo(function GameTile({ conn, status }) {
 
 // ---------- любимые игры и программы ----------
 export const FAVS_MAX = 8;
-export const loadFavs = () => loadData('favs', []).then((l) => (Array.isArray(l) ? l : []));
+export const favsOf = (conn) => listName(conn, 'favs');
+export const loadFavs = (conn) => loadData(favsOf(conn), []).then((l) => (Array.isArray(l) ? l : []));
 export const FavsTile = memo(function FavsTile({ conn, off, onToast, onAdd }) {
   const ask = useDialog();
   const [favs, setFavs] = useState(null);
-  useEffect(() => { loadFavs().then(setFavs); }, []);
+  useEffect(() => { loadFavs(conn).then(setFavs); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const open = async (f) => {
     if (off) { onToast(T('Это выключено в настройках Nyx на ПК')); return; }
     try { onToast(fromPc((await (f.game ? api.launchGame(conn, f.id) : api.openApp(conn, f.id))).message)); } catch (e) { onToast(e.message); }
@@ -163,7 +169,7 @@ export const FavsTile = memo(function FavsTile({ conn, off, onToast, onAdd }) {
     if (k !== 'yes') return;
     const next = favs.filter((x) => x !== f);
     setFavs(next);
-    if (!await saveData('favs', next)) onToast(T('Не получилось сохранить список'));
+    if (!await saveData(favsOf(conn), next)) onToast(T('Не получилось сохранить список'));
   };
   return (
     <Tile title={T('Любимое')}>
@@ -263,7 +269,41 @@ export const RecentTile = memo(function RecentTile({ conn, off, onToast, onOpenF
   );
 });
 
+// ---------- мои ПК ----------
+export const PcsTile = memo(function PcsTile({ onPick, onOpenPcs }) {
+  const { list, active } = usePcs();
+  const online = useOnline(list, active, 20e3, 10 * 60e3);
+  const leaveFiles = useLeaveFiles();
+  const pick = async (id) => { if (id !== active && await leaveFiles()) onPick(id); };
+  return (
+    <Tile title={T('Мои ПК')} right={
+      <PressScale onPress={onOpenPcs} hitSlop={10} accessibilityRole="button"><Text style={s.link}>{T('Изменить')}</Text></PressScale>}>
+      {list.map((c) => {
+        const id = idOf(c), on = id === active, live = online[id];
+        const about = c.needsKey ? T('Нужно подключиться заново') : live === undefined ? T('Проверяю…') : live ? T('В сети') : seenText(c) || T('Не в сети');
+        return (
+          <PressScale key={id} style={[s.pc, on && { borderColor: colorOf(c) }]} scaleTo={0.98} onPress={() => pick(id)} accessibilityRole="button"
+                      accessibilityState={{ selected: on }} accessibilityLabel={`${nameOf(c)}, ${about}`}>
+            <Icon name={picOf(iconOf(c))} color={colorOf(c)} size={26} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.pcName} numberOfLines={1}>{nameOf(c)}</Text>
+              <Text style={[s.sub, { color: live ? C.ok : C.dim }]} numberOfLines={1}>{about}</Text>
+            </View>
+            {live ? [['cpu', T('ЦП')], ['gpu', T('ГП')]].map(([k, text]) => (live[k] == null ? null : (
+              <View key={k} style={s.pcTemp}><Text style={s.sub}>{text}</Text><Text style={[s.big, { color: tempColor(live[k], k) }]}>{live[k]}°</Text></View>
+            ))) : null}
+          </PressScale>
+        );
+      })}
+      {list.length < 2 ? <Note text={T('Добавь второй ПК, и он появится здесь')} /> : null}
+    </Tile>
+  );
+});
+
 const s = StyleSheet.create({
+  pc: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.card2 },
+  pcName: { fontFamily: F.bold, color: C.text, fontSize: 15 },
+  pcTemp: { alignItems: 'center', minWidth: 38 },
   tile: { backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, gap: 10 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   title: { fontFamily: F.black, color: C.text, fontSize: 16, flexShrink: 1 },

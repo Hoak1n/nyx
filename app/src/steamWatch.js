@@ -7,7 +7,7 @@ import { T } from './lang';
 import { getPrefs } from './prefs';
 import { moving } from './jobs';
 import { far, rested } from './remote';
-import { loadConnection } from './storage';
+import { loadConnection } from './pcs';
 
 const Watch = requireOptionalNativeModule('NyxWatch');
 const EVERY_MS = 15e3, HIDDEN_MS = 45e3;     // свёрнуты — реже: загрузка бывает на часы, а каждый запрос будит Wi-Fi

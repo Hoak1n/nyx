@@ -9,6 +9,7 @@ import { useDialog } from './dialog';
 import Icon from './icons';
 import { FadeIn, PressScale, Toast } from './motion';
 import { useAppIcon, useGameCover } from './pcImages';
+import { listName } from './pcs';
 import { loadData, saveData } from './storage';
 import { C, DARK, F } from './theme';
 import { fromPc, T } from './lang';
@@ -228,7 +229,7 @@ export default function AppsScreen({ conn, onAuthError }) {
   // закреплённые: из памяти телефона; при самом первом заходе — подберём знакомые программы
   useEffect(() => {
     let alive = true;
-    loadData('pinned', null).then(async (saved) => {
+    loadData(listName(conn, 'pinned'), null).then(async (saved) => {
       if (Array.isArray(saved)) { if (alive) setPinned(saved); return; }
       try {
         const { apps } = await api.launcherList(conn);
@@ -236,7 +237,7 @@ export default function AppsScreen({ conn, onAuthError }) {
           .map((a) => ({ id: a.id, name: a.name }));
         if (!alive) return;
         setPinned(start);
-        saveData('pinned', start);
+        saveData(listName(conn, 'pinned'), start);
       } catch {
         if (alive) setPinned([]);   // ПК не ответил — пустой список, но не запоминаем: в другой раз подберём
       }
@@ -246,8 +247,8 @@ export default function AppsScreen({ conn, onAuthError }) {
 
   const savePinned = useCallback((next) => {
     setPinned(next);
-    saveData('pinned', next).then((ok) => { if (!ok) showToast(T('Не получилось сохранить список')); });
-  }, [showToast]);
+    saveData(listName(conn, 'pinned'), next).then((ok) => { if (!ok) showToast(T('Не получилось сохранить список')); });
+  }, [conn, showToast]);
 
   // «Назад» телефона: из полки/добавления — обратно в сетку
   useEffect(() => {

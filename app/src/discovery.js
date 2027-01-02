@@ -60,6 +60,20 @@ export async function findPc(conn, cancelled = () => false) {
   return hit;
 }
 
+/** То же сразу для нескольких ПК, одним обходом сети: открытый ключ ПК → адрес, где он ответил нашим шифром. */
+export async function findPcs(conns, cancelled = () => false) {
+  const hits = new Map();
+  for (const port of new Set(conns.map((c) => c.port))) {
+    const mine = conns.filter((c) => c.port === port), checks = [];
+    await scanNetwork((pc) => {
+      const c = mine.find((x) => x.pcPk === pc.pcPk);
+      if (c) checks.push(hears(c, baseUrl(pc.host, port), 3000).then((ok) => { if (ok) hits.set(c.pcPk, pc.host); }));
+    }, () => cancelled() || mine.every((c) => hits.has(c.pcPk)), port);
+    await Promise.all(checks);
+  }
+  return hits;
+}
+
 // Из QR: пробуем все адреса ПК сразу, берём первый, кто ответил с тем же ключом, что в QR.
 export async function firstReachable(hosts, port, pcId, pcPk) {
   const tries = hosts.slice(0, 6).map(async (host) => {

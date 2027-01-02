@@ -29,6 +29,8 @@ Runs at 30 frames per second. Tap the button to switch to 60.
 
 Browse folders on the PC, save what you need to the phone, or send files back.
 
+Sending a photo or a link? Press Share in any app on the phone and pick Nyx.
+
 Search by name looks through every drive. Copied text goes both ways too.
 
 <br clear="both">
@@ -41,6 +43,8 @@ Search by name looks through every drive. Copied text goes both ways too.
 Find out what is slowing the PC down and close an app that hangs. Launch a program or a Steam game from the sofa.
 
 CPU and GPU temperature, load, memory and drives, with charts.
+
+If the PC runs hot for over a minute, the phone tells you. With the app closed it checks about every 15 minutes, sometimes less often: Android decides.
 
 <br clear="both">
 <br>
@@ -59,6 +63,10 @@ Came back? Unlock the PC with your fingerprint. It is off until you turn it on i
 
 <br clear="both">
 <br>
+
+### More than one PC
+
+Tap the PC name on the home screen to add another one and switch between them. Each gets its own name, icon and colour. The widget and the Quick Settings button always use the main PC.
 
 ### Without opening the app
 

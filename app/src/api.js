@@ -139,6 +139,8 @@ async function connect(target, path, body) {
 }
 
 export let pcFiles = {};
+/** Выбрали другой ПК: про его папки ещё не знаем. */
+export const clearPcFiles = () => { pcFiles = {}; };
 let tell = null;
 // Пароль Windows шифруем ещё и одноразовым ключом ПК: записанный трафик потом не откроет никто
 async function withPassword(conn, path, pw, timeout) {

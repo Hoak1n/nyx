@@ -79,7 +79,7 @@ export default function UnlockPage({ conn, onBack }) {
             ) : null}
             {note ? <Text style={[s.text, note.bad && { color: C.danger }]} accessibilityLiveRegion="polite">{note.text}</Text> : null}
             {has ? (
-              <PressScale style={[s.btn, s.plain]} onPress={() => { setNote(null); forgetPassword(); }} accessibilityRole="button">
+              <PressScale style={[s.btn, s.plain]} onPress={() => { setNote(null); forgetPassword(conn); }} accessibilityRole="button">
                 <Text style={[s.btnText, { color: C.text }]}>{T('Забыть пароль')}</Text>
               </PressScale>
             ) : null}

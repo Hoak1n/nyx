@@ -12,6 +12,7 @@ export const TILES = {
   chart: { icon: 'pulse', name: T('График температуры'), about: T('За последний час') },
   storage: { icon: 'drive', name: T('Память и диски'), about: T('Сколько занято и свободно') },
   files: { icon: 'file', name: T('Последние файлы с ПК'), about: T('Рабочий стол, Загрузки, Документы и другие папки') },
+  pcs: { icon: 'laptop', name: T('Мои ПК'), about: T('Все подключённые ПК и их температура') },
 };
 
 export const BUTTONS = {

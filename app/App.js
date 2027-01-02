@@ -24,20 +24,24 @@ import { cleanOldPreviews } from './src/shots';
 import { SaverProvider, useSaver } from './src/saver';
 import AppLock from './src/AppLock';
 import HomeEdit from './src/HomeEdit';
-import { useSteamDone } from './src/steamDone';
+import { steamAnew, useSteamDone } from './src/steamDone';
 import SettingsScreen from './src/SettingsScreen';
 import FilesScreen from './src/FilesScreen';
 import PluginScreen from './src/PluginScreen';
 import { usePlugins } from './src/plugins';
 import { useAlertsPref, useHeatAlerts } from './src/alerts';
+import { useBackground } from './src/background';
+import Incoming from './src/Incoming';
 import { FadeIn, PressScale } from './src/motion';
-import { clearConnection, loadConnection, saveConnection } from './src/storage';
+import PcSheet from './src/PcSheet';
+import { activePc, addPc, askKey, idOf, loadPcs, patchPc, pickPc, removePc, usePcs } from './src/pcs';
+import { forgetSeen, sawPc } from './src/seen';
 import { forgetPassword } from './src/unlock';
 import { C, F, light } from './src/theme';
 import { cameBack, fromPc, T } from './src/lang';
 import { getPrefs, usePrefs } from './src/prefs';
 import { stopTransfers } from './src/jobs';
-import { api, onStatus } from './src/api';
+import { api, clearPcFiles, onStatus } from './src/api';
 import { useRemote } from './src/remote';
 import { feedWidget, useWidget } from './src/widget';
 import { useUpdateCheck } from './src/updates';
@@ -54,11 +58,17 @@ const LEAVE_MS = 2500;
 
 // один раз при запуске: убрать временные кадры, оставшиеся от старых версий
 cleanOldPreviews();
-onStatus(feedWidget);
+onStatus((c, st) => { feedWidget(c, st); sawPc(c); });
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({ Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_900Black });
-  const [conn, setConn] = useState(undefined); // undefined — ещё читаем из памяти, null — нет подключения
+  const { ready, list, active, main } = usePcs();
+  const byId = (id) => (ready ? list.find((c) => idOf(c) === id) || null : undefined);
+  const conn = byId(active);         // выбранный ПК: undefined — ещё читаем из памяти, null — нет подключения
+  const [pcsOpen, setPcsOpen] = useState(false);            // список ПК
+  const [adding, setAdding] = useState(false);              // подключаем ещё один ПК
+  const addingRef = useRef(false);
+  useEffect(() => { addingRef.current = adding; }, [adding]);
   const [tab, setTab] = useState(cameBack ? 'more' : 'home');
   const [settingsOpen, setSettingsOpen] = useState(cameBack);   // «Ещё» → «Настройки»
   const season = useSeason();
@@ -66,58 +76,83 @@ export default function App() {
   const [homeEdit, setHomeEdit] = useState(false);           // настройка главного экрана
   const [filesOpen, setFilesOpen] = useState(false);         // «Ещё» → «Файлы»
   const closeFiles = useCallback(() => setFilesOpen(false), []);
+  const [shared, setShared] = useState(null);               // прислали через «Поделиться» — «Файлы» предложат отправить
+  const tookShared = useCallback(() => setShared(null), []);
   const [pluginOpen, setPluginOpen] = useState(null);       // «Ещё» → плагин ПК (если на ПК они есть)
   const closePlugin = useCallback(() => setPluginOpen(null), []);
   const [screenOpen, setScreenOpen] = useState(false);
   // когда ПК выключится по таймеру — живёт здесь, а не на главной, чтобы «Отменить» не терялось при смене вкладки
   const [shutdownAt, setShutdownAt] = useState(null);
 
-  const connRef = useRef(null);
-  connRef.current = conn;
   const [alertsOn, setAlertsOn] = useAlertsPref();
   useHeatAlerts(conn, alertsOn);
   useSteamDone(conn);
+  useBackground(conn, alertsOn);
   useUpdateCheck();
   const plugins = usePlugins(conn, usePrefs().pluginNotes, tab === 'more');
 
-  useEffect(() => { loadConnection().then(setConn, () => setConn(null)); }, []);
+  useEffect(() => { loadPcs(); }, []);
 
   // «Назад» на Android: с других вкладок — на главную; с главной — как обычно (выйти)
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (adding) return false;                          // у экрана подключения своя «Назад»
       if (settingsOpen && tab === 'more') { setSettingsOpen(false); return true; }
       if (tab === 'more' && !screenOpen && (filesOpen || pluginOpen)) return false;     // у них своя «Назад»
       if (conn && !conn.needsKey && !screenOpen && tab !== 'home') { setTab('home'); return true; }
       return false;
     });
     return () => sub.remove();
-  }, [conn, screenOpen, tab, settingsOpen, filesOpen, pluginOpen]);
+  }, [conn, screenOpen, tab, settingsOpen, filesOpen, pluginOpen, adding]);
 
-  const onConnected = useCallback(async (c) => {
-    await saveConnection(c);
-    setConn(c);
+  // другой ПК — всё, что относилось к прежнему, закрываем
+  const fresh = useCallback(() => {
+    stopTransfers();
+    clearPcFiles();
+    setAdding(false); setPcsOpen(false); setScreenOpen(false);
+    setSettingsOpen(false); setFilesOpen(false); setPluginOpen(null); setHomeEdit(false);
+    setShutdownAt(null);
+    setTab('home');
   }, []);
+  const choosePc = useCallback((id) => {
+    const was = activePc();
+    if (was && idOf(was) === id) { setAdding(false); return; }
+    fresh();
+    pickPc(id);
+    const now = activePc();
+    if (now) steamAnew(now);
+  }, [fresh]);
+  // left — экран подключения закрыли, не дождавшись: ПК уже запомнил телефон, поэтому в список берём, но не переключаемся
+  const onConnected = useCallback(async (c, left) => {
+    const same = activePc()?.pcPk === c.pcPk;
+    if (!left) fresh();
+    const old = await addPc(c, !left);
+    if (!same && !left) steamAnew(c);
+    for (const o of old) {
+      // ПК уже был подключён: пусть уберёт прежнюю запись о телефоне; ключ у ПК другой — и пароль Windows под него не годится
+      if (o.pcPk !== c.pcPk) forgetPassword(o); else if (!o.needsKey && o.deviceId !== c.deviceId) api.leave(o).catch(() => {});
+    }
+  }, [fresh]);
 
   // Ключ перестал подходить (например, на ПК его сменили) — снова экран подключения.
+  const dev = conn?.deviceId;
   const onAuthError = useCallback(() => {
-    setScreenOpen(false);
-    setConn((c) => (c ? { ...c, needsKey: true } : c));
-  }, []);
+    if (activePc()?.deviceId === dev) setScreenOpen(false);
+    askKey(dev);
+  }, [dev]);
 
   // узнали о ПК новое (адрес, номер для связи не из дома) — запоминаем
-  const patchConn = useCallback((deviceId, p) => {
-    const c = connRef.current;
-    if (!c || c.deviceId !== deviceId) return;
-    const next = { ...c, ...p };
-    connRef.current = next;
-    setConn(next);
-    saveConnection(next).catch(() => {});
-  }, []);
-  const onHostChange = useCallback((host) => patchConn(connRef.current?.deviceId, { host }), [patchConn]);
-  useRemote(conn, patchConn, api.remoteHello);
-  useWidget(conn);
+  const onHostChange = useCallback((host) => patchPc(dev, { host }), [dev]);
+  useRemote(conn, patchPc, api.remoteHello);
+  useWidget(byId(main));
 
   const openFiles = useCallback(() => { setSettingsOpen(false); setPluginOpen(null); setFilesOpen(true); setTab('more'); }, []);
+  const openShared = useCallback((id, got) => {
+    choosePc(id);              // тот же самый — ничего не меняет
+    setScreenOpen(false); setPcsOpen(false); setHomeEdit(false);
+    setShared(got);
+    openFiles();
+  }, [choosePc, openFiles]);
   // «Ещё» ещё раз — к её началу; с других вкладок возвращаемся туда, где были, если в настройках не выбрано иначе
   const openTab = (key) => {
     if (key === 'more' && (tab === 'more' || getPrefs().moreFresh)) { setSettingsOpen(false); setFilesOpen(false); setPluginOpen(null); }
@@ -129,16 +164,24 @@ export default function App() {
   const openSystem = useCallback(() => setTab('system'), []);
   const closeScreen = useCallback(() => setScreenOpen(false), []);
 
-  async function forget() {
-    stopTransfers();
+  const openPcs = useCallback(() => setPcsOpen(true), []);
+  const stopAdding = useCallback(() => setAdding(false), []);
+  const closePcs = useCallback(() => setPcsOpen(false), []);
+
+  async function forget(id = active) {
+    const c = byId(id), here = id === active;
+    if (!c) return;
+    if (here) stopTransfers();
     // пусть ПК уберёт телефон из своего списка; не отвечает — отключаемся и без него
-    if (conn) await Promise.race([api.leave(conn).catch(() => {}), new Promise((done) => setTimeout(done, LEAVE_MS))]);
-    connRef.current = null;             // чтобы patchConn не записал подключение обратно
-    setScreenOpen(false);
-    setTab('home');
-    setConn(null);
-    await clearConnection();
-    await forgetPassword();             // пароль Windows без ПК не нужен
+    const left = api.leave(c).catch(() => {});
+    if (here) await Promise.race([left, new Promise((done) => setTimeout(done, LEAVE_MS))]);
+    // пока ждали, могли выбрать другой ПК или добавлять новый — его экраны не трогаем
+    if (here && idOf(activePc() || c) === id && !addingRef.current) fresh();
+    await removePc(id).catch(() => {});
+    forgetSeen(c);
+    await forgetPassword(c);            // пароль Windows без ПК не нужен
+    const next = activePc();
+    if (here && next) steamAnew(next);
   }
 
   const peek = hasCat(season) && room >= CAT_ROOM && tab === 'home' && !homeEdit;
@@ -152,25 +195,26 @@ export default function App() {
      <SaverProvider>
      <DialogProvider>
      <WhatsNew />
+     {conn && !conn.needsKey && <Incoming list={list} active={active} onOpen={openShared} />}
      <CatProvider shake={!screenOpen}>
-      <Guard onForget={forget}>
+      <Guard onForget={() => forget()}>
       <SafeAreaView style={s.root} edges={['top', 'bottom']} onTouchStart={touched} {...snowHands}>
         {!screenOpen && <Season free={tab === 'home' && !homeEdit ? room : 0} />}
-        {!conn || conn.needsKey ? (
-          <ConnectScreen initial={conn} onConnected={onConnected} />
+        {!conn || conn.needsKey || adding ? (
+          <ConnectScreen key={adding ? 'add' : active} initial={conn} known={list} onConnected={onConnected} onPick={choosePc} onBack={adding ? stopAdding : undefined} />
         ) : screenOpen ? (
-          <ScreenScreen conn={conn} onClose={closeScreen} onAuthError={onAuthError} />
+          <ScreenScreen key={active} conn={conn} onClose={closeScreen} onAuthError={onAuthError} />
         ) : (
           <>
-            <View style={{ flex: 1 }}>
+            <View key={active} style={{ flex: 1 }}>
               {peek && <PeekCat key={season} season={season} />}
               {tab === 'home' && homeEdit && <HomeEdit onBack={closeEdit} />}
-              {tab === 'home' && !homeEdit && <HomeScreen conn={conn} onOpenSystem={openSystem} onOpenFiles={openFiles} onEdit={openEdit} onOpenScreen={() => setScreenOpen(true)} onAuthError={onAuthError} onHostChange={onHostChange}
+              {tab === 'home' && !homeEdit && <HomeScreen conn={conn} onOpenSystem={openSystem} onOpenFiles={openFiles} onEdit={openEdit} onOpenScreen={() => setScreenOpen(true)} onAuthError={onAuthError} onHostChange={onHostChange} onOpenPcs={openPcs} onPickPc={choosePc}
                                               shutdownAt={shutdownAt} setShutdownAt={setShutdownAt} onRoom={setRoom} />}
               {tab === 'apps' && <AppsScreen conn={conn} onAuthError={onAuthError} />}
               {tab === 'system' && <SystemScreen conn={conn} onAuthError={onAuthError} />}
               {tab === 'more' && settingsOpen && <SettingsScreen conn={conn} onBack={() => setSettingsOpen(false)} onEditHome={openEdit} alertsOn={alertsOn} setAlertsOn={setAlertsOn} plugins={plugins.length > 0} />}
-              {tab === 'more' && filesOpen && <FilesScreen conn={conn} onBack={closeFiles} />}
+              {tab === 'more' && filesOpen && <FilesScreen conn={conn} onBack={closeFiles} incoming={shared} onIncoming={tookShared} />}
               {tab === 'more' && pluginOpen && <PluginScreen conn={conn} plugin={pluginOpen} onBack={closePlugin} />}
               {tab === 'more' && !settingsOpen && !filesOpen && !pluginOpen && (
                 <Soon title={T('Ещё')} text="">
@@ -194,7 +238,7 @@ export default function App() {
                     <Text style={s.menuText}>{T('Настройки')}</Text>
                     <Icon name="chevron" color={C.dim} size={20} />
                   </PressScale>
-                  <Pressable style={s.forget} onPress={forget}>
+                  <Pressable style={s.forget} onPress={() => forget()}>
                     <Text style={s.forgetText}>{T('Отключиться от ПК')}</Text>
                   </Pressable>
                 </Soon>
@@ -214,6 +258,7 @@ export default function App() {
               {peek && <Paws />}
               {season === 'winter' && tab === 'home' && !homeEdit && <Drift />}
             </View>
+            {pcsOpen && <PcSheet onClose={closePcs} onPick={choosePc} onAdd={() => setAdding(true)} onRemove={forget} />}
           </>
         )}
       </SafeAreaView>

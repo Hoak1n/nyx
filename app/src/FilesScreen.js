@@ -15,6 +15,7 @@ import usePoll, { keep } from './usePoll';
 import { cancelUpload, listenUploads, sendFiles, startDownload, stopDownload, useDownload, useUploads } from './jobs';
 import { cleanInbox, fmtSize, isMedia } from './transfer';
 import { plainName } from './crypto';
+import { nameOf, usePcs } from './pcs';
 import { fromPc, plural, T } from './lang';
 import { thrifty } from './remote';
 import { mayDownload } from './traffic';
@@ -339,7 +340,8 @@ const Browser = memo(function Browser({ conn, onToast, top, more }) {
 
 const sameNames = (a, b) => a.length === b.length && a.every((x, i) => x.key === b[i].key);
 
-export default function FilesScreen({ conn, onBack }) {
+// incoming — прислали через «Поделиться» (share.js); onIncoming() — забрали
+export default function FilesScreen({ conn, onBack, incoming, onIncoming }) {
   const [tab, setTab] = useState('pc');               // 'pc' — папки ПК; 'phone' — отправка с телефона
   const [inOutbox, setInOutbox] = useState(false);    // открыта папка «Для телефона»
   const [outbox, setOutbox] = useState(null);
@@ -422,22 +424,51 @@ export default function FilesScreen({ conn, onBack }) {
 
   // «Отправить на ПК»: подтверждаем на телефоне → ждём «Принять» на ПК → отправляем ровно эти файлы
   const sendBusy = useRef(false);
-  const send = async () => {
-    const jobs = picked;
+  const send = () => sendNow(picked);
+  const sendNow = async (jobs) => {
     if (!jobs.length || waiting || sendBusy.current) return;
     sendBusy.current = true;
     try { await sendJobs(jobs); } finally { sendBusy.current = false; }
   };
+  const { list } = usePcs();
+  const toPc = list.length > 1 ? `${T('ПК: {0}', nameOf(conn))}\n` : '';        // ПК несколько — пишем, на какой
   const sendJobs = async (jobs) => {
     const total = jobs.reduce((a, j) => a + j.size, 0), paid = thrifty();
     const k = await ask({
       title: T('Отправить {0} {1} на ПК?', jobs.length, plural(jobs.length, T('файл'), T('файла'), T('файлов'))),
-      text: (paid ? `${T('Телефон на мобильном интернете — уйдёт трафик.')}\n` : '') + (pcFiles.auto_accept ? T('Всего {0}. ПК примет их без вопроса.', fmtSize(total)) : T('Всего {0}. На ПК всплывёт окно Nyx — там нужно нажать «Принять».', fmtSize(total))),
+      text: toPc + (paid ? `${T('Телефон на мобильном интернете — уйдёт трафик.')}\n` : '') + (pcFiles.auto_accept ? T('Всего {0}. ПК примет их без вопроса.', fmtSize(total)) : T('Всего {0}. На ПК всплывёт окно Nyx — там нужно нажать «Принять».', fmtSize(total))),
       buttons: [{ key: 'no', text: T('Отмена') }, { key: 'ok', text: T('Отправить'), primary: true }],
     });
     if (k !== 'ok') return;
     await sendFiles(conn, jobs, () => setPicked((l) => (sameNames(l, jobs) ? [] : l.filter((x) => !jobs.some((j) => j.key === x.key)))), paid);
   };
+
+  useEffect(() => {
+    if (!incoming) return;
+    onIncoming();
+    const { text, files, lost } = incoming;
+    (async () => {
+      if (text) {
+        const k = await ask({
+          title: T('Скопировать на ПК?'), text: `${toPc}«${text.length > 200 ? `${text.slice(0, 200)}…` : text}»`,
+          buttons: [{ key: 'no', text: T('Отмена') }, { key: 'ok', text: T('Скопировать'), primary: true }],
+        });
+        if (k === 'ok') api.clipSet(conn, text).then(() => onToast(T('На ПК: «{0}» — вставь Ctrl+V', short(text))), (e) => onToast(e.message));
+        return;
+      }
+      if (lost > 0) onToast(files.length ? T('Не получилось прочитать файлов: {0}', lost) : T('Не получилось прочитать файл'));
+      if (!files.length) return;
+      // к тому, что уже выбрано и ещё не отправлено
+      const all = [...picked, ...files], jobs = all.slice(0, 50);
+      if (all.length > 50) onToast(T('За раз — не больше 50 файлов'));
+      setTab('phone');
+      setPicked(jobs);
+      if (waiting || sendBusy.current) return;         // ПК ещё не ответил про прошлые — эти подождут в списке
+      // принимает ли ПК без вопроса — от этого зависит, что написать
+      if (pcFiles.auto_accept === undefined) await api.fileRoots(conn).catch(() => {});
+      await sendNow(jobs);
+    })();
+  }, [incoming]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const fresh = (outbox || []).filter((f) => !f.got).length;
   const outboxEntry = useMemo(() => (
